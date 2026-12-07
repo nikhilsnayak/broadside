@@ -1,0 +1,44 @@
+{
+  "name": "create-email",
+  "version": "1.2.8",
+  "description": "The easiest way to get started with React Email",
+  "main": "src/index.js",
+  "files": [
+    "src/**/*.js",
+    "template/emails",
+    "template/package.json",
+    "template/readme.md",
+    "template/tsconfig.json"
+  ],
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "commander": "catalog:",
+    "fs-extra": "^11.3.3",
+    "picospinner": "catalog:"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/resend/react-email.git",
+    "directory": "packages/create-email"
+  },
+  "keywords": [
+    "react",
+    "email"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "create-email": "src/index.js"
+  },
+  "devDependencies": {
+    "nypm": "catalog:",
+    "react": "catalog:",
+    "tsconfig": "workspace:*",
+    "typescript": "catalog:"
+  }
+}
