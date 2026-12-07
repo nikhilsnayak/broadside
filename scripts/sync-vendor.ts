@@ -6,9 +6,18 @@ import process from 'node:process';
 type Vendor = {
   readonly repository: string;
   readonly prefix: string;
-  readonly dependency: string;
   readonly releaseTag: (version: string) => string;
-};
+} & (
+  | {
+      /** A catalog dependency: the vendored release follows its catalog version. */
+      readonly dependency: string;
+    }
+  | {
+      /** Reference material only, never installed: the release is pinned here. */
+      readonly name: string;
+      readonly version: string;
+    }
+);
 
 const vendors = {
   effect: {
@@ -17,21 +26,37 @@ const vendors = {
     releaseTag: (version) => `effect@${version}`,
     prefix: 'vendor/effect',
   },
+  'react-email': {
+    repository: 'https://github.com/resend/react-email.git',
+    name: 'react-email',
+    version: '6.11.19',
+    releaseTag: (version) => `react-email@${version}`,
+    prefix: 'vendor/react-email',
+  },
 } satisfies Record<string, Vendor>;
 
 function git(...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8' }).trim();
 }
 
-function vendorRef({ dependency, releaseTag }: Vendor) {
-  const version = execFileSync('pnpm', ['config', 'get', `catalog.${dependency}`], {
-    encoding: 'utf8',
-  }).trim();
-  if (!/^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/.test(version)) {
-    throw new Error(`Pin ${dependency} to an exact release in the pnpm workspace catalog.`);
+const exactRelease = /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/;
+
+function vendorRef(vendor: Vendor) {
+  if ('version' in vendor) {
+    if (!exactRelease.test(vendor.version)) {
+      throw new Error(`Pin ${vendor.name} to an exact release in scripts/sync-vendor.ts.`);
+    }
+    return `refs/tags/${vendor.releaseTag(vendor.version)}`;
   }
 
-  return `refs/tags/${releaseTag(version)}`;
+  const version = execFileSync('pnpm', ['config', 'get', `catalog.${vendor.dependency}`], {
+    encoding: 'utf8',
+  }).trim();
+  if (!exactRelease.test(version)) {
+    throw new Error(`Pin ${vendor.dependency} to an exact release in the pnpm workspace catalog.`);
+  }
+
+  return `refs/tags/${vendor.releaseTag(version)}`;
 }
 
 function syncVendor({ repository, prefix }: Vendor, ref: string) {
