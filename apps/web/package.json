@@ -1,0 +1,27 @@
+{
+  "name": "@cave-stack/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#modules/*": "./src/modules/*",
+    "#theme/*": "./src/theme/*"
+  },
+  "scripts": {
+    "test": "vp test"
+  },
+  "dependencies": {
+    "@cave-stack/client-runtime": "workspace:*",
+    "@cave-stack/contracts": "workspace:*",
+    "@stylexjs/stylex": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/ui-devtools": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@stylexjs/unplugin": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}
