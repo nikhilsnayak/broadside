@@ -1,7 +1,8 @@
 # Code layout and naming
 
-These rules apply to the app packages: contracts, client-runtime, backend and web. When a rule and
-the code disagree, fix one of them in the same change.
+These rules apply to the app packages: contracts, client-runtime, backend and web. The library
+package, `packages/email`, follows [Library package](#library-package) instead. When a rule and the
+code disagree, fix one of them in the same change.
 
 ## Terms
 
@@ -199,3 +200,76 @@ and provide only platform layers.**
   without the `.ts` (`"./modules/*": "./src/modules/*.ts"`), and entry points by name (`./AppRpcs`,
   `./AppRpcClient`, `./AppRpcTestClient`). Other packages import the exact file:
   `@cave-stack/contracts/modules/Todo/Schemas`.
+
+## Library package
+
+`packages/email` publishes `effect-ui-email`: an effect/ui element vocabulary for email, with
+react-email's components rebuilt on it. effect/ui decides how the library is built and named;
+react-email decides what the email words mean and what the output is. Each change follows a
+vendored precedent and names it:
+
+| Precedent                          | Vendored at                                               |
+| ---------------------------------- | --------------------------------------------------------- |
+| A vocabulary, its head and server  | `vendor/effect/packages/effect/src/ui/html/`              |
+| A vocabulary outside HTML          | `vendor/effect/packages/ui/opentui/src/OpenTui.ts`        |
+| A vocabulary that ships a kit      | `vendor/effect/packages/ui/native/src/kit/`               |
+| A kit component as a view function | `vendor/effect/packages/effect/src/ui/kit/Button.ts`      |
+| Email components and their output  | `vendor/react-email/packages/react-email/src/components/` |
+
+### Modules
+
+```
+packages/email/src/
+  index.ts                     the package entry: Email, EmailHead, EmailRender
+  Email.ts                     the vocabulary: tags on h, element builders, Host, component
+  EmailHead.ts                 head entries and the fold that merges them
+  EmailRender.ts               render and RenderError
+  kit/index.ts                 the kit entry
+  kit/<Name>.ts                one react-email component
+  internal/                    the serializer and what it needs; never exported
+```
+
+- `Email.ts` holds the vocabulary only. Every other module is `Email<Concern>.ts`, as `Html` has
+  `HtmlHead` and `HtmlServer`, and `OpenTui` has `OpenTuiHost`.
+- `exports` are `.`, `./kit` and `./kit/*`. `./internal/*` and `./kit/internal/*` map to `null`.
+- A library needs an entry, so the app rule against barrel files doesn't apply here. `index.ts`
+  exports each module as a namespace. `kit/index.ts` exports each component with `export *`, in
+  alphabetical order, because a namespace isn't callable. Native's kit does the same.
+- The library has no third-party runtime dependencies, as effect/ui has none.
+
+### Names
+
+- `Email.ts` uses Html's names: `Host`, `Elements`, `H<Msg>`, `Tags`, `Element`, `VoidElement`,
+  `Style`, `containerTags`, `voidTags`, `name`, `tags`, `vocabulary` and `component`. It has no
+  `ref`, because an email is never mounted.
+- `EmailHead.ts` uses HtmlHead's names for what both have: `Entry`, `style`, `meta`, `lang`, `dir`,
+  `merge` and `head`. `preview` and `font` are react-email's.
+- Kit components, their props and the `<Name>Props` types keep react-email's names. So do `render`
+  and its `pretty` and `plainText` options.
+- A function takes effect/ui's argument order: the component, its props, then options, as
+  `Renderer.prerender` does.
+
+### Kit components
+
+- A kit component is a CapitalCase view function, `(h, options)`. `options` is `{ props, element? }`,
+  as in effect/ui's kit `Button`. It types `h` by the tags it uses.
+- It returns the builder, so the caller chains `style`, `attr` and `children` on it. What depends on
+  the caller's chain, such as styles derived from padding, is written in `forward`.
+- The kit has no stateful components.
+
+### Output
+
+- The HTML is byte-for-byte what react-email renders, without React's `<!--$-->` and `<!--/$-->`
+  markers. Tests port react-email's spec snapshots as their expected output.
+- The one difference is a safety rule taken from `Html`: an `href` or `src` holding a `javascript:`
+  or `vbscript:` URL is omitted.
+- `render` never renders a fallback. Any failure, or a head conflict no ancestor settles, fails it
+  with `RenderError`.
+
+### Documentation
+
+- Every public export has JSDoc in effect/ui's form: a summary, then `**Details**`, `**Example**`
+  and `**Gotchas**` sections as needed, and `@stability experimental`, `@category` and `@since`.
+  `@since` is this package's version, starting at `0.1.0`.
+- There are no other comments, in internal code either.
+- Code ported from react-email credits it, under its MIT license, in the package `README.md`.
