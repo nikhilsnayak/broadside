@@ -227,11 +227,15 @@ packages/email/src/
   kit/index.ts                 the kit entry
   kit/<Name>.ts                one react-email component
   internal/                    the serializer and what it needs; never exported
+packages/email/test/
+  <Module>.test.ts             the tests of one module, as effect's packages keep them
 ```
 
 - `Email.ts` holds the vocabulary only. Every other module is `Email<Concern>.ts`, as `Html` has
   `HtmlHead` and `HtmlServer`, and `OpenTui` has `OpenTuiHost`.
-- `exports` are `.`, `./kit` and `./kit/*`. `./internal/*` and `./kit/internal/*` map to `null`.
+- `exports` follow opentui's and native's: `./package.json`, `.`, `./*` for each module, `./kit`
+  and `./kit/*`. `./internal/*`, `./kit/internal/*`, `./index` and `./*/index` map to `null`.
+- Tests live in `test/`, not beside their file, as in effect's packages.
 - A library needs an entry, so the app rule against barrel files doesn't apply here. `index.ts`
   exports each module as a namespace. `kit/index.ts` exports each component with `export *`, in
   alphabetical order, because a namespace isn't callable. Native's kit does the same.
@@ -261,6 +265,9 @@ packages/email/src/
 
 - The HTML is byte-for-byte what react-email renders, without React's `<!--$-->` and `<!--/$-->`
   markers. Tests port react-email's spec snapshots as their expected output.
+- `Email.Style` accepts the CSS properties Gmail supports, partly or fully, in caniemail.com's latest
+  results, with their longhands, plus `Webkit*`, `Moz*`, `ms*` and `mso*` keys. A property is added
+  or removed only on caniemail's evidence.
 - The one difference is a safety rule taken from `Html`: an `href` or `src` holding a `javascript:`
   or `vbscript:` URL is omitted.
 - `render` never renders a fallback. Any failure, or a head conflict no ancestor settles, fails it

@@ -1,0 +1,393 @@
+/**
+ * The email element vocabulary for `effect/ui`: email-safe HTML tags on `h`,
+ * inline styles that merge, and `h.mso` for Outlook-only markup.
+ *
+ * Define an email template with `Email.component`, and type reusable view
+ * functions with `Email.H<Msg>`.
+ *
+ * **Example** (A template)
+ *
+ * ```ts
+ * import { Email } from "effect-ui-email"
+ * import { Schema } from "effect"
+ *
+ * export const Welcome = Email.component({
+ *   name: "Welcome",
+ *   props: Schema.Struct({ name: Schema.String }),
+ *   model: Schema.Struct({}),
+ *   message: Schema.Never
+ * }).make({
+ *   init: () => ({}),
+ *   update: {},
+ *   view: (h) => h.body(h.p.style({ fontSize: 14 }).children(`Hi ${h.props.name}`))
+ * })
+ * ```
+ *
+ * @stability experimental
+ * @since 0.1.0
+ */
+import { Context } from 'effect';
+import { Component, View } from 'effect/ui';
+
+import type { CssProperty } from './internal/cssProperty.ts';
+
+/**
+ * The email host marker. An email is rendered, never mounted, so the marker
+ * has no operations.
+ *
+ * @stability experimental
+ * @category services
+ * @since 0.1.0
+ */
+export class Host extends Context.Service<Host, Record<never, never>>()(
+  'effect-ui-email/Email/Host',
+) {}
+
+/**
+ * An inline CSS value. A number is a length in pixels, except for unitless
+ * properties such as `lineHeight` and `fontWeight`. `false`, `null` and `""`
+ * omit the declaration.
+ *
+ * @stability experimental
+ * @category attributes
+ * @since 0.1.0
+ */
+export type StyleValue = string | number | false | null | undefined;
+
+/**
+ * Inline styles: the camelCase CSS properties Gmail supports, as caniemail.com
+ * reports them, vendor-prefixed properties such as `WebkitTextSizeAdjust`,
+ * and Outlook's `mso*` properties such as `msoPaddingAlt`.
+ *
+ * **Gotchas**
+ *
+ * A property Gmail drops, such as `position` or `textShadow`, isn't here.
+ * Set it with `attr("style", ...)` when another client should still see it.
+ *
+ * @stability experimental
+ * @category attributes
+ * @since 0.1.0
+ */
+export type Style = { readonly [K in CssProperty]?: StyleValue } & {
+  readonly [
+    K in
+      | `Webkit${Capitalize<string>}`
+      | `Moz${Capitalize<string>}`
+      | `ms${Capitalize<string>}`
+      | `mso${Capitalize<string>}`
+  ]?: StyleValue;
+};
+
+/**
+ * One class token for `class`: a class string, or `false`, `null` or
+ * `undefined` for a class that is left out.
+ *
+ * @stability experimental
+ * @category attributes
+ * @since 0.1.0
+ */
+export type ClassToken = string | false | null | undefined;
+
+const joinClassTokens = (tokens: ReadonlyArray<ClassToken>): string =>
+  tokens.filter((token): token is string => Boolean(token)).join(' ');
+
+const mergeStyle = <B extends View.ElementBuilder<any, any, any, any>>(
+  builder: B,
+  style: Style,
+): B => {
+  const current = builder.elementProps.style as Readonly<Record<string, StyleValue>> | undefined;
+  let next: Record<string, StyleValue> | undefined;
+  for (const [property, value] of Object.entries(style)) {
+    if (
+      value === undefined &&
+      (current === undefined || !Object.hasOwn(next ?? current, property))
+    ) {
+      continue;
+    }
+    next ??= { ...current };
+    if (value === undefined) {
+      Reflect.deleteProperty(next, property);
+    } else {
+      next[property] = value;
+    }
+  }
+  if (next === undefined) {
+    return builder;
+  }
+  const props: Record<string, unknown> = { ...builder.elementProps };
+  if (Object.keys(next).length === 0) {
+    Reflect.deleteProperty(props, 'style');
+  } else {
+    props.style = next;
+  }
+  return View.withFields(builder, { elementProps: props });
+};
+
+/**
+ * A builder without children, such as `h.img` or `h.hr`. Extends the core
+ * builder with `id`, `style` and `class`. `Element` adds children.
+ *
+ * **Details**
+ *
+ * Every method returns a copy. A builder is itself a valid child or view, so
+ * `h.hr` needs no terminal call.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
+export class VoidElement<
+  out Msg,
+  out R = never,
+  out Tag extends string = string,
+> extends View.ElementBuilder<Msg, R, Record<never, never>, unknown, Tag> {
+  /**
+   * Phantom: keeps the email methods through `View.WithRequirements`.
+   *
+   * @since 0.1.0
+   */
+  declare readonly '~With'?: VoidElement<Msg, R | this['~Add'], Tag>;
+  /**
+   * Sets the `id` attribute.
+   *
+   * @since 0.1.0
+   */
+  id(id: string): this {
+    return this.attr('id', id);
+  }
+  /**
+   * Merges inline styles into the ones set before.
+   *
+   * **Details**
+   *
+   * A property set again keeps its place and takes the new value, as an
+   * object spread does. `undefined` removes a property. The styles are
+   * written to the `style` attribute when the email is rendered.
+   *
+   * @since 0.1.0
+   */
+  style(style: Style): this {
+    return mergeStyle(this, style);
+  }
+  /**
+   * Appends class tokens to the `class` attribute, skipping `false`, `null`,
+   * `undefined` and `""`.
+   *
+   * @since 0.1.0
+   */
+  class(...tokens: ReadonlyArray<ClassToken>): this {
+    const added = joinClassTokens(tokens);
+    const current = this.elementAttrs.class;
+    return this.attr(
+      'class',
+      current && added ? `${current} ${added}` : current || added || undefined,
+    );
+  }
+}
+
+/**
+ * A builder that takes children, such as `h.td` or `h.a`.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
+export class Element<out Msg, out R = never, out Tag extends string = string> extends VoidElement<
+  Msg,
+  R,
+  Tag
+> {
+  /**
+   * Phantom: keeps `children` through `View.WithRequirements`.
+   *
+   * @since 0.1.0
+   */
+  declare readonly '~With'?: Element<Msg, R | this['~Add'], Tag>;
+  /**
+   * Adds children after the ones the builder holds, and returns the builder:
+   * nodes, builders, text, arrays to flatten, and holes (`false`, `null`,
+   * `undefined`).
+   *
+   * @since 0.1.0
+   */
+  children<This, const C extends ReadonlyArray<View.Input<Msg, unknown>>>(
+    this: This,
+    ...inputs: C
+  ): View.WithRequirements<This, View.Requirements<C[number]>>;
+  children(...inputs: ReadonlyArray<View.Input<Msg, unknown>>): unknown {
+    return View.withContent(this, inputs);
+  }
+}
+
+/**
+ * The tags that take children. `body` is the one document-level tag: the
+ * renderer writes `<html>` and `<head>` around it.
+ *
+ * @stability experimental
+ * @category vocabulary
+ * @since 0.1.0
+ */
+export const containerTags = [
+  'a',
+  'b',
+  'blockquote',
+  'body',
+  'center',
+  'code',
+  'div',
+  'em',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'i',
+  'li',
+  'ol',
+  'p',
+  'pre',
+  's',
+  'span',
+  'strong',
+  'table',
+  'tbody',
+  'td',
+  'th',
+  'thead',
+  'tr',
+  'u',
+  'ul',
+] as const;
+
+/**
+ * The tags that take no children.
+ *
+ * @stability experimental
+ * @category vocabulary
+ * @since 0.1.0
+ */
+export const voidTags = ['br', 'hr', 'img'] as const;
+
+/**
+ * A tag that takes children.
+ *
+ * @stability experimental
+ * @category vocabulary
+ * @since 0.1.0
+ */
+export type ContainerTag = (typeof containerTags)[number];
+
+/**
+ * A tag that takes no children.
+ *
+ * @stability experimental
+ * @category vocabulary
+ * @since 0.1.0
+ */
+export type VoidTag = (typeof voidTags)[number];
+
+/**
+ * The element names the vocabulary adds to `h`, bound to a component's
+ * message type.
+ *
+ * **Details**
+ *
+ * `h.mso(...)` holds markup only Outlook shows: its children are written
+ * inside `<!--[if mso]>` and `<![endif]-->`. Any other tag is `h.el(tag)`.
+ *
+ * @stability experimental
+ * @category vocabulary
+ * @since 0.1.0
+ */
+export type Tags<Msg> = {
+  readonly [K in ContainerTag]: View.Shorthand<Element<Msg, never, K>>;
+} & {
+  readonly [K in VoidTag]: VoidElement<Msg, never, K>;
+} & {
+  readonly mso: View.Shorthand<
+    View.ContainerBuilder<Msg, never, Record<never, never>, unknown, 'mso'>
+  >;
+};
+
+/**
+ * The type-level email vocabulary.
+ *
+ * @stability experimental
+ * @category vocabulary
+ * @since 0.1.0
+ */
+export interface Elements extends View.Elements {
+  readonly Tags: Tags<this['Msg']>;
+  readonly Host: Host;
+}
+
+/**
+ * The view helper for reusable view functions, without a component
+ * definition: `<M>(h: Email.H<M>, ...)`.
+ *
+ * @stability experimental
+ * @category utility types
+ * @since 0.1.0
+ */
+export type H<Msg> = View.WithTags<Msg, unknown, Elements>;
+
+/**
+ * Phantom: carries `Elements` on the module, so the module namespace is a
+ * `View.Vocabulary<Elements>`. It's `undefined` at runtime.
+ *
+ * @stability experimental
+ * @category vocabulary
+ * @since 0.1.0
+ */
+export const Elements: Elements | undefined = undefined;
+
+/**
+ * The vocabulary's name.
+ *
+ * @stability experimental
+ * @category vocabulary
+ * @since 0.1.0
+ */
+export const name = 'email';
+
+const makeTags = (): Readonly<Record<string, View.ElementBuilder<unknown, never>>> => {
+  const out: Record<string, View.ElementBuilder<unknown, never>> = {};
+  for (const tag of containerTags) {
+    out[tag] = View.shorthand(new Element(tag));
+  }
+  for (const tag of voidTags) {
+    out[tag] = new VoidElement(tag);
+  }
+  out.mso = View.shorthand(new View.ContainerBuilder('mso'));
+  return out;
+};
+
+/**
+ * The root element builders installed on `h`, one per tag.
+ *
+ * @stability experimental
+ * @category vocabulary
+ * @since 0.1.0
+ */
+export const tags: Readonly<Record<string, View.ElementBuilder<unknown, never>>> = makeTags();
+
+/**
+ * The vocabulary alone: its name and its tags. `Email.component` passes it
+ * to `Component.define`.
+ *
+ * @stability experimental
+ * @category vocabulary
+ * @since 0.1.0
+ */
+export const vocabulary: View.Vocabulary<Elements> = { name, tags };
+
+/**
+ * Defines an email template with the email vocabulary already supplied,
+ * equivalent to `Component.define({ ...options, elements: Email.vocabulary })`.
+ *
+ * @stability experimental
+ * @category constructors
+ * @since 0.1.0
+ */
+export const component: Component.Define<Elements> = Component.withElements(vocabulary);
