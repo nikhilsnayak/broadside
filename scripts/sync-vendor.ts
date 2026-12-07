@@ -59,6 +59,31 @@ function vendorRef(vendor: Vendor) {
   return `refs/tags/${vendor.releaseTag(version)}`;
 }
 
+function remoteCommit(repository: string, ref: string) {
+  // An annotated tag lists its own object, then the commit it points to as `<ref>^{}`.
+  const lines = git('ls-remote', repository, ref, `${ref}^{}`).split('\n');
+  const entries = new Map(
+    lines.flatMap((line) => {
+      const [sha, name] = line.split('\t');
+      return sha && name ? [[name, sha] as const] : [];
+    }),
+  );
+  const commit = entries.get(`${ref}^{}`) ?? entries.get(ref);
+  if (!commit || !/^[0-9a-f]{40}$/.test(commit)) {
+    throw new Error(`${repository} has no ${ref}.`);
+  }
+  return commit;
+}
+
+function isAncestor(commit: string, of: string) {
+  try {
+    execFileSync('git', ['merge-base', '--is-ancestor', commit, of], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function syncVendor({ repository, prefix }: Vendor, ref: string) {
   const exists = existsSync(prefix);
   const split = () => {
@@ -77,14 +102,23 @@ function syncVendor({ repository, prefix }: Vendor, ref: string) {
     throw new Error(`${prefix} exists without git subtree metadata.`);
   }
 
+  // Resolve the release to a commit without reading FETCH_HEAD: any other git process, such as an
+  // editor's background fetch, can rewrite FETCH_HEAD between our fetch and our read of it.
+  const commit = remoteCommit(repository, ref);
+  if (exists && previous === commit) {
+    console.log(`${prefix} is already at ${ref} (${commit}).`);
+    return;
+  }
+
   console.log(`Fetching ${repository} at ${ref} for ${prefix}...`);
   execFileSync('git', ['fetch', '--depth=1', '--no-tags', '--progress', repository, ref], {
     stdio: 'inherit',
   });
-  const commit = git('rev-parse', '--verify', 'FETCH_HEAD^{commit}');
-  if (exists && previous === commit) {
-    console.log(`${prefix} is already at ${ref} (${commit}).`);
-    return;
+  git('rev-parse', '--verify', `${commit}^{commit}`);
+  // Upstream commits enter only as squashes, so a vendored release is never in our own history.
+  // One that is would merge this repository into its own vendor folder.
+  if (isAncestor(commit, 'HEAD')) {
+    throw new Error(`${commit} is part of this repository's history, not ${repository} at ${ref}.`);
   }
 
   const modes = git('ls-tree', '-r', '--format=%(objectmode)', commit);
