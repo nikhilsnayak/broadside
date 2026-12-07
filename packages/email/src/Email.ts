@@ -29,6 +29,7 @@
 import { Context } from 'effect';
 import { Component, View } from 'effect/ui';
 
+import * as EmailHead from './EmailHead.ts';
 import type { CssProperty } from './internal/cssProperty.ts';
 
 /**
@@ -320,6 +321,8 @@ export type Tags<Msg> = {
 export interface Elements extends View.Elements {
   readonly Tags: Tags<this['Msg']>;
   readonly Host: Host;
+  readonly Head: EmailHead.Entry;
+  readonly HeadValue: EmailHead.EmailHead;
 }
 
 /**
@@ -373,14 +376,14 @@ const makeTags = (): Readonly<Record<string, View.ElementBuilder<unknown, never>
 export const tags: Readonly<Record<string, View.ElementBuilder<unknown, never>>> = makeTags();
 
 /**
- * The vocabulary alone: its name and its tags. `Email.component` passes it
- * to `Component.define`.
+ * The vocabulary alone: its name, its tags and how it folds its head.
+ * `Email.component` passes it to `Component.define`.
  *
  * @stability experimental
  * @category vocabulary
  * @since 0.1.0
  */
-export const vocabulary: View.Vocabulary<Elements> = { name, tags };
+export const vocabulary: View.Vocabulary<Elements> = { name, tags, head: EmailHead.head };
 
 /**
  * Defines an email template with the email vocabulary already supplied,

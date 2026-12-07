@@ -268,7 +268,9 @@ packages/email/test/
 - `Email.Style` accepts the CSS properties Gmail supports, partly or fully, in caniemail.com's latest
   results, with their longhands, plus `Webkit*`, `Moz*`, `ms*` and `mso*` keys. A property is added
   or removed only on caniemail's evidence.
-- The one difference is a safety rule taken from `Html`: an `href` or `src` holding a `javascript:`
+- An email has one `<title>`: the `Head.title`, else the preview when its `useTitleTag` is on.
+  react-email writes a second one when an email has both.
+- The other difference is a safety rule taken from `Html`: an `href` or `src` holding a `javascript:`
   or `vbscript:` URL is omitted.
 - `render` never renders a fallback. Any failure, or a head conflict no ancestor settles, fails it
   with `RenderError`.
@@ -279,4 +281,5 @@ packages/email/test/
   and `**Gotchas**` sections as needed, and `@stability experimental`, `@category` and `@since`.
   `@since` is this package's version, starting at `0.1.0`.
 - There are no other comments, in internal code either.
-- Code ported from react-email credits it, under its MIT license, in the package `README.md`.
+- Code ported from react-email or from Effect credits its project, under its MIT license, in the
+  package `README.md`.
