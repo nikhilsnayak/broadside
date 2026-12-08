@@ -64,11 +64,24 @@ export type Length = number | string;
  *
  * Shorthands expand to their longhands where they appear: `margin`,
  * `padding`, `gap` and `flex` take one to four values, as in
- * CSS. `rem` is 18 points, and `vh` and `vw` are relative to the page's
+ * CSS, and `borderWidth`, `borderColor`, `borderStyle` and `borderRadius`
+ * set every side. `rem` is 18 points, and `vh` and `vw` are relative to the page's
  * size. `px` converts at the page's `dpi`.
  *
  * Children are laid out in a column unless `flexDirection` says otherwise,
  * and `flex: 1` means `flexGrow: 1, flexShrink: 1, flexBasis: 0`.
+ *
+ * Colors are names, `#rgb`, `#rrggbb` with an optional alpha, `rgb()`,
+ * `rgba()`, `hsl()`, `hsla()` or `hwb()`; a color that doesn't parse is
+ * black. `border` and its sides take `"width style color"`, such as
+ * `"1 solid #ccc"`. A border is drawn wherever it has a width, black and
+ * solid unless set. `borderRadius` takes a length or a percentage of the
+ * box's shorter side.
+ *
+ * `transform` takes `scale`, `scaleX`, `scaleY`, `rotate` (in degrees, or
+ * `rad`), `translate`, `translateX`, `translateY`, `skew`, `skewX`, `skewY`
+ * and `matrix`, applied about `transformOrigin`, the center by default.
+ * Children inherit `opacity` unless they set their own.
  *
  * @stability experimental
  * @category styles
@@ -143,7 +156,50 @@ export interface Style {
   readonly gap?: Length | undefined;
   readonly rowGap?: Length | undefined;
   readonly columnGap?: Length | undefined;
+
+  readonly backgroundColor?: string | undefined;
+  readonly opacity?: number | string | undefined;
+
+  readonly border?: Length | undefined;
+  readonly borderTop?: Length | undefined;
+  readonly borderRight?: Length | undefined;
+  readonly borderBottom?: Length | undefined;
+  readonly borderLeft?: Length | undefined;
+  readonly borderWidth?: Length | undefined;
+  readonly borderTopWidth?: Length | undefined;
+  readonly borderRightWidth?: Length | undefined;
+  readonly borderBottomWidth?: Length | undefined;
+  readonly borderLeftWidth?: Length | undefined;
+  readonly borderColor?: string | undefined;
+  readonly borderTopColor?: string | undefined;
+  readonly borderRightColor?: string | undefined;
+  readonly borderBottomColor?: string | undefined;
+  readonly borderLeftColor?: string | undefined;
+  readonly borderStyle?: BorderStyle | undefined;
+  readonly borderTopStyle?: BorderStyle | undefined;
+  readonly borderRightStyle?: BorderStyle | undefined;
+  readonly borderBottomStyle?: BorderStyle | undefined;
+  readonly borderLeftStyle?: BorderStyle | undefined;
+  readonly borderRadius?: Length | undefined;
+  readonly borderTopLeftRadius?: Length | undefined;
+  readonly borderTopRightRadius?: Length | undefined;
+  readonly borderBottomRightRadius?: Length | undefined;
+  readonly borderBottomLeftRadius?: Length | undefined;
+
+  readonly transform?: string | undefined;
+  readonly transformOrigin?: string | undefined;
+  readonly transformOriginX?: Length | undefined;
+  readonly transformOriginY?: Length | undefined;
 }
+
+/**
+ * How a border is drawn.
+ *
+ * @stability experimental
+ * @category styles
+ * @since 0.1.0
+ */
+export type BorderStyle = 'solid' | 'dashed' | 'dotted';
 
 /**
  * A named page size, at 72 points to the inch.

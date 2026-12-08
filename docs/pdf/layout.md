@@ -1,8 +1,8 @@
 # PDF layout
 
 Owns how a document is laid out: styles, units, flexbox, fonts, text and page breaking. Page sizes,
-units and the flexbox layout of views are built; the rest is not yet: [Status](../status.md) tracks
-it.
+units, the flexbox layout of views and the styles boxes are drawn with are built; the rest is not
+yet: [Status](../status.md) tracks it.
 
 The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hyphenate` packages
 (`vendor/react-pdf/packages/`) and pdfkit's fonts (`vendor/pdfkit/lib/font`).
@@ -18,6 +18,12 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   is a dependency.
 - Styles and units follow react-pdf's stylesheet: `pt` by default, and `in`, `mm`, `cm`, `px`, `vh`,
   `vw` and `rem`. Media queries in styles are left out until someone needs them.
+- Colors are parsed once, while styles resolve, into channels and an opacity, as react-pdf's
+  stylesheet and renderer parse them between them with `color-string`. That package and its
+  named colors are ported rather than depended on.
+- After layout, percentage radii resolve against the box's shorter side and transform origins
+  against its size, and children inherit `opacity`, as in react-pdf. A border width is set on the
+  yoga node, so it takes room; a percentage border width is a defect.
 - Fonts are the 12 standard fonts react-pdf can use: Helvetica, Times and Courier, each regular,
   bold, italic and bold italic. Their metrics and kerning are pdfkit's pre-converted tables, ported
   as data. A character outside the WinAnsi encoding has no glyph, as in react-pdf.

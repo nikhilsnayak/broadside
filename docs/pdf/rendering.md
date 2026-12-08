@@ -13,7 +13,12 @@ The references are react-pdf's `render` package and the parts of pdfkit it drive
 - `creationDate` defaults to the `Clock`'s time, so a test with `TestClock` renders the same bytes
   each run.
 - Drawing produces each page's content as a list of PDF operators, a value the writer then
-  serializes, rather than calling a drawing context as react-pdf calls pdfkit.
+  serializes, rather than calling a drawing context as react-pdf calls pdfkit. A page also lists
+  the resources its content names, in the order it first names them.
+- Drawing ports react-pdf's backgrounds, borders, overflow clipping and transforms. pdfkit numbers
+  opacity states across the document and writes each when it is first used, before the page that
+  uses it; drawing keeps the same numbering, and the writer writes each state before the first
+  page that names it.
 - The writer ports the parts of pdfkit that react-pdf drives: objects, pages, the cross-reference
   table, metadata, standard fonts, images, links and vector drawing. It uses web APIs only:
   `CompressionStream("deflate")` compresses, so writing is asynchronous.
@@ -27,7 +32,8 @@ With `compress` off, the output matches react-pdf 4.9.2's byte for byte for the 
 given a fixed `creationDate` and an explicit `creator` and `producer`. The expected bytes come from
 react-pdf run in a scratch project whose `toBuffer` is patched to render with compression off,
 since its public API always compresses. The tests keep them as goldens, as email's tests keep
-react-email's HTML.
+react-email's HTML: short ones inline, and the drawing cases, thousands of lines each, as the PDF
+files react-pdf wrote, in `packages/pdf/test/fixtures`.
 
 pdfkit compresses a PNG's transparency even with compression off, so those streams are compared
 after decompression.

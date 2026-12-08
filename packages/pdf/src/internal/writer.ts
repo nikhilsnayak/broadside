@@ -19,10 +19,17 @@ export interface Info {
   readonly ModificationDate?: Date | undefined;
 }
 
+export interface Resource {
+  readonly category: 'ExtGState';
+  readonly name: string;
+  readonly value: Dictionary;
+}
+
 export interface Page {
   readonly size: readonly [width: number, height: number];
   readonly userUnit?: number | undefined;
   readonly content: ReadonlyArray<string>;
+  readonly resources?: ReadonlyArray<Resource> | undefined;
 }
 
 export interface Document {
@@ -113,15 +120,28 @@ const objects = (document: Document) => {
 
   const written: Array<IndirectObject> = [];
   const kids: Array<PdfRef> = [];
+  const shared = new Map<string, PdfRef>();
   for (const {
     size: [width, height],
     userUnit = 1,
     content,
+    resources: used = [],
   } of document.pages) {
     const contents = ref();
     const resources = ref();
     const page = ref();
     const flip = `${[1, 0, 0, -1, 0, height].map(number).join(' ')} cm`;
+    const categories: Record<string, Record<string, PdfRef>> = {};
+    for (const { category, name, value } of used) {
+      const key = `${category}/${name}`;
+      let target = shared.get(key);
+      if (target === undefined) {
+        target = ref();
+        shared.set(key, target);
+        written.push({ ref: target, value });
+      }
+      (categories[category] ??= {})[name] = target;
+    }
     written.push(
       {
         ref: page,
@@ -136,7 +156,11 @@ const objects = (document: Document) => {
       },
       {
         ref: resources,
-        value: { ProcSet: ['PDF', 'Text', 'ImageB', 'ImageC', 'ImageI'], ColorSpace: {} },
+        value: {
+          ProcSet: ['PDF', 'Text', 'ImageB', 'ImageC', 'ImageI'],
+          ...categories,
+          ColorSpace: {},
+        },
       },
       { ref: contents, value: {}, stream: latin1(lines([flip, ...content])) },
     );

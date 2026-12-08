@@ -9,15 +9,12 @@ links to them. Remove an entry once it's resolved.
 private until the last one lands. Its rules are in [Product](product.md#pdf) and the
 [PDF topics](README.md#find-the-owner).
 
-1. Drawing boxes: colors, backgrounds, opacity, borders and their radii, rounded clipping,
-   transforms and `debug`: [Layout](pdf/layout.md), [Vocabulary](pdf/vocabulary.md). Border widths
-   land here rather than with the layout, because react-pdf draws a border wherever one has a
-   width.
-2. Text: the standard fonts, line breaking, hyphenation, floats and drawing:
+1. Text: the standard fonts, line breaking, hyphenation, floats, drawing and `debug`:
    [Layout](pdf/layout.md). The fonts land here because pdfkit writes a font only once text uses
-   it, and floats because they shape the text around them.
-3. Images, links and `PdfAssets`: [Assets](pdf/assets.md).
-4. Page breaking: [Layout](pdf/layout.md).
+   it, floats because they shape the text around them, and `debug` because it labels each box with
+   its size in text.
+2. Images, links and `PdfAssets`: [Assets](pdf/assets.md).
+3. Page breaking: [Layout](pdf/layout.md).
 
 ## Open questions
 

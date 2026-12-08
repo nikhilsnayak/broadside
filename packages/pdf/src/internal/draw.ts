@@ -1,64 +1,587 @@
 // Ported from react-pdf's render (packages/render/src: primitives/renderNode,
-// primitives/renderPage, operations/clipNode), MIT License, Copyright (c) 2017-present Diego
-// Muracciole.
+// primitives/renderPage, primitives/renderBackground, primitives/renderBorders,
+// operations/clipNode, operations/transform), MIT License, Copyright (c) 2017-present Diego
+// Muracciole, and pdfkit's vector and color operators (lib/mixins/vector.js,
+// lib/mixins/color.js), MIT License, Copyright (c) 2014 Devon Govett.
 
-import type { Box, Laid, LaidPage } from './layout.ts';
+import { black } from './color.ts';
+import type { Color } from './color.ts';
+import type { Box, Laid, LaidPage, Point, Radii } from './layout.ts';
 import { number } from './object.ts';
-import type { Page } from './writer.ts';
+import type { Transform } from './style.ts';
+import type { Page, Resource } from './writer.ts';
 
 const kappa = 4 * ((Math.sqrt(2) - 1) / 3);
 
 const points = (...values: ReadonlyArray<number>) => values.map(number).join(' ');
 
-const translate = (x: number, y: number) =>
-  x === 0 && y === 0 ? [] : [`${points(1, 0, 0, 1, x, y)} cm`];
+type Opacities = Map<string, string>;
 
-interface Radii {
-  readonly topLeft: number;
-  readonly topRight: number;
-  readonly bottomRight: number;
-  readonly bottomLeft: number;
-}
+const canvas = (opacities: Opacities) => {
+  const content: Array<string> = [];
+  const resources: Array<Resource> = [];
+  const used = new Set<string>();
 
-const square: Radii = { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 };
+  const opacity = (fill: number | undefined, stroke: number | undefined) => {
+    const ca = fill === undefined ? undefined : Math.max(0, Math.min(1, fill));
+    const CA = stroke === undefined ? undefined : Math.max(0, Math.min(1, stroke));
+    const key = `${ca}_${CA}`;
+    let name = opacities.get(key);
+    if (name === undefined) {
+      name = `Gs${opacities.size + 1}`;
+      opacities.set(key, name);
+    }
+    if (!used.has(name)) {
+      used.add(name);
+      resources.push({ category: 'ExtGState', name, value: { Type: 'ExtGState', ca, CA } });
+    }
+    content.push(`/${name} gs`);
+  };
 
-const clip = ({ top, left, width, height }: Box, radii: Radii) => {
-  const radius = (value: number) => Math.min(value, 0.5 * width, 0.5 * height);
-  const rtr = radius(radii.topRight);
-  const ctr = rtr * (1 - kappa);
-  const rbr = radius(radii.bottomRight);
-  const cbr = rbr * (1 - kappa);
-  const rbl = radius(radii.bottomLeft);
-  const cbl = rbl * (1 - kappa);
-  const rtl = radius(radii.topLeft);
-  const ctl = rtl * (1 - kappa);
-  return [
-    `${points(left + rtr, top)} m`,
-    `${points(left + width - rtr, top)} l`,
-    `${points(left + width - ctr, top, left + width, top + ctr, left + width, top + rtr)} c`,
-    `${points(left + width, top + height - rbr)} l`,
-    `${points(left + width, top + height - cbr, left + width - cbr, top + height, left + width - rbr, top + height)} c`,
-    `${points(left + rbl, top + height)} l`,
-    `${points(left + cbl, top + height, left, top + height - cbl, left, top + height - rbl)} c`,
-    `${points(left, top + rtl)} l`,
-    `${points(left, top + ctl, left + ctl, top, left + rtl, top)} c`,
-    'h',
-    'W n',
-  ];
+  const color = ({ rgb }: Color, stroke: boolean) => {
+    content.push(
+      `/DeviceRGB ${stroke ? 'CS' : 'cs'}`,
+      `${rgb.map((channel) => channel / 255).join(' ')} ${stroke ? 'SCN' : 'scn'}`,
+    );
+  };
+
+  const transform = (...matrix: readonly [number, number, number, number, number, number]) => {
+    const [a, b, c, d, e, f] = matrix;
+    if (!(a === 1 && b === 0 && c === 0 && d === 1 && e === 0 && f === 0)) {
+      content.push(`${points(...matrix)} cm`);
+    }
+  };
+
+  return {
+    content,
+    resources,
+    save: () => content.push('q'),
+    restore: () => content.push('Q'),
+    transform,
+    translate: (x: number, y: number) => transform(1, 0, 0, 1, x, y),
+    moveTo: (x: number, y: number) => content.push(`${points(x, y)} m`),
+    lineTo: (x: number, y: number) => content.push(`${points(x, y)} l`),
+    bezierCurveTo: (a: number, b: number, c: number, d: number, x: number, y: number) =>
+      content.push(`${points(a, b, c, d, x, y)} c`),
+    rect: (x: number, y: number, width: number, height: number) =>
+      content.push(`${points(x, y, width, height)} re`),
+    closePath: () => content.push('h'),
+    clip: () => content.push('W n'),
+    fill: () => content.push('f'),
+    stroke: () => content.push('S'),
+    lineWidth: (width: number) => content.push(`${points(width)} w`),
+    dash: (length: number, space: number) => {
+      if (!(Number.isFinite(length) && length > 0 && Number.isFinite(space) && space > 0)) {
+        throw new Error(`dash(${length}) invalid, lengths must be numeric and greater than zero`);
+      }
+      content.push(`[${points(length, space)}] 0 d`);
+    },
+    undash: () => content.push('[] 0 d'),
+    fillColor: (value: Color) => color(value, false),
+    strokeColor: (value: Color) => color(value, true),
+    fillOpacity: (value: number) => opacity(value, undefined),
+    strokeOpacity: (value: number) => opacity(undefined, value),
+  };
 };
 
-const node = ({ style, box, children }: Laid): ReadonlyArray<string> => [
-  'q',
-  ...(style.overflow === 'hidden' ? clip(box, square) : []),
-  'q',
-  ...translate(box.left, box.top),
-  ...children.flatMap(node),
-  'Q',
-  'Q',
-];
+type Canvas = ReturnType<typeof canvas>;
 
-export const drawPage = (page: LaidPage): Page => ({
-  size: [page.box.width, page.box.height],
-  userUnit: page.dpi / 72,
-  content: node(page),
-});
+const clip = (ctx: Canvas, { top, left, width, height }: Box, r: Radii) => {
+  const ctr = r.topRight * (1 - kappa);
+  const cbr = r.bottomRight * (1 - kappa);
+  const cbl = r.bottomLeft * (1 - kappa);
+  const ctl = r.topLeft * (1 - kappa);
+  ctx.moveTo(left + r.topRight, top);
+  ctx.lineTo(left + width - r.topRight, top);
+  ctx.bezierCurveTo(
+    left + width - ctr,
+    top,
+    left + width,
+    top + ctr,
+    left + width,
+    top + r.topRight,
+  );
+  ctx.lineTo(left + width, top + height - r.bottomRight);
+  ctx.bezierCurveTo(
+    left + width,
+    top + height - cbr,
+    left + width - cbr,
+    top + height,
+    left + width - r.bottomRight,
+    top + height,
+  );
+  ctx.lineTo(left + r.bottomLeft, top + height);
+  ctx.bezierCurveTo(
+    left + cbl,
+    top + height,
+    left,
+    top + height - cbl,
+    left,
+    top + height - r.bottomLeft,
+  );
+  ctx.lineTo(left, top + r.topLeft);
+  ctx.bezierCurveTo(left, top + ctl, left + ctl, top, left + r.topLeft, top);
+  ctx.closePath();
+  ctx.clip();
+};
+
+const transforms = (
+  ctx: Canvas,
+  operations: ReadonlyArray<Transform>,
+  { left: x, top: y }: Point,
+) => {
+  for (const { operation, value } of operations) {
+    switch (operation) {
+      case 'scale': {
+        const [sx, sy] = value;
+        ctx.transform(sx, 0, 0, sy, x - sx * x, y - sy * y);
+        break;
+      }
+      case 'rotate': {
+        const [angle, cx, cy] = value;
+        const rad = (angle * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        ctx.translate(cx, cy);
+        ctx.transform(cos, sin, -sin, cos, x - (x * cos - y * sin), y - (x * sin + y * cos));
+        ctx.translate(-cx, -cy);
+        break;
+      }
+      case 'translate': {
+        ctx.translate(...value);
+        break;
+      }
+      case 'skew': {
+        const tanx = Math.tan((value[0] * Math.PI) / 180);
+        const tany = Math.tan((value[1] * Math.PI) / 180);
+        ctx.transform(1, tany, tanx, 1, x - (x + tanx * y), y - (y + tany * x));
+        break;
+      }
+      case 'matrix':
+        ctx.transform(...value);
+        break;
+    }
+  }
+};
+
+const background = (ctx: Canvas, { style, box, radii }: Laid) => {
+  const color = style.backgroundColor;
+  if (color === undefined) {
+    return;
+  }
+  ctx.save();
+  clip(ctx, box, radii);
+  ctx.fillOpacity(Math.min(color.opacity, style.opacity ?? 1));
+  ctx.fillColor(color);
+  ctx.rect(box.left, box.top, box.width, box.height);
+  ctx.fill();
+  ctx.restore();
+};
+
+const sides = ['Top', 'Right', 'Bottom', 'Left'] as const;
+type Side = (typeof sides)[number];
+
+interface Edge {
+  readonly color: Color;
+  readonly opacity: number;
+  readonly width: number;
+  readonly style: string;
+}
+
+type Edges = Readonly<Record<Side, Edge>>;
+
+const strokeEdge = (ctx: Canvas, edge: Edge, widths: ReadonlyArray<number>) => {
+  ctx.strokeOpacity(edge.opacity);
+  ctx.strokeColor(edge.color);
+  ctx.lineWidth(Math.max(...widths) * 2);
+  if (edge.style === 'dashed') {
+    ctx.dash(edge.width * 2, edge.width * 1.2);
+  } else if (edge.style === 'dotted') {
+    ctx.dash(edge.width, edge.width * 1.2);
+  }
+  ctx.stroke();
+  ctx.undash();
+};
+
+const join = (
+  ctx: Canvas,
+  start: readonly [number, number],
+  corners: ReadonlyArray<readonly [number, number]>,
+) => {
+  ctx.moveTo(...start);
+  for (const corner of corners) {
+    ctx.lineTo(...corner);
+  }
+  ctx.closePath();
+  ctx.clip();
+};
+
+const borderTop = (ctx: Canvas, { top, left, width, height }: Box, edges: Edges, r: Radii) => {
+  const [t, rw, lw] = [edges.Top.width, edges.Right.width, edges.Left.width];
+  const { topRight: rtr, topLeft: rtl } = r;
+  ctx.moveTo(left + rtl, top);
+  ctx.lineTo(left + width - rtr, top);
+  const c0 = rtr * (1 - kappa);
+  ctx.bezierCurveTo(left + width - c0, top, left + width, top + c0, left + width, top + rtr);
+  const topRightY = top + Math.max(t, rtr);
+  ctx.lineTo(left + width, topRightY);
+  ctx.lineTo(left + width - rw, topRightY);
+  const innerTopRightX = Math.max(rtr - rw, 0);
+  const c1 = innerTopRightX * (1 - kappa);
+  const c2 = Math.max(rtr - t, 0) * (1 - kappa);
+  ctx.bezierCurveTo(
+    left + width - rw,
+    top + t + c2,
+    left + width - rw - c1,
+    top + t,
+    left + width - rw - innerTopRightX,
+    top + t,
+  );
+  ctx.lineTo(left + Math.max(rtl, lw), top + t);
+  const c3 = Math.max(rtl - lw, 0) * (1 - kappa);
+  const c4 = Math.max(rtl - t, 0) * (1 - kappa);
+  const topLeftY = top + Math.max(t, rtl);
+  ctx.bezierCurveTo(left + lw + c3, top + t, left + lw, top + t + c4, left + lw, topLeftY);
+  ctx.lineTo(left, topLeftY);
+  ctx.lineTo(left, top + rtl);
+  const c5 = rtl * (1 - kappa);
+  ctx.bezierCurveTo(left, top + c5, left + c5, top, left + rtl, top);
+  ctx.closePath();
+  ctx.clip();
+  if (rw) {
+    join(
+      ctx,
+      [left + width / 2, (-t / rw) * (-width / 2) + top],
+      [
+        [left + width, top],
+        [left, top],
+        [left, top + height],
+      ],
+    );
+  }
+  if (lw) {
+    join(
+      ctx,
+      [left + width / 2, (-t / lw) * (-width / 2) + top],
+      [
+        [left, top],
+        [left + width, top],
+        [left + width, top + height],
+      ],
+    );
+  }
+  const f0 = rtl * (1 - kappa);
+  const f1 = rtr * (1 - kappa);
+  ctx.moveTo(left, top + Math.max(rtl, t));
+  ctx.bezierCurveTo(left, top + f0, left + f0, top, left + rtl, top);
+  ctx.lineTo(left + width - rtr, top);
+  ctx.bezierCurveTo(left + width - f1, top, left + width, top + f1, left + width, top + rtr);
+  strokeEdge(ctx, edges.Top, [rw, t, lw]);
+};
+
+const borderRight = (ctx: Canvas, { top, left, width, height }: Box, edges: Edges, r: Radii) => {
+  const [t, rw, b] = [edges.Top.width, edges.Right.width, edges.Bottom.width];
+  const { topRight: rtr, bottomRight: rbr } = r;
+  ctx.moveTo(left + width, top + rtr);
+  ctx.lineTo(left + width, top + height - rbr);
+  const c0 = rbr * (1 - kappa);
+  ctx.bezierCurveTo(
+    left + width,
+    top + height - c0,
+    left + width - c0,
+    top + height,
+    left + width - rbr,
+    top + height,
+  );
+  const bottomX = left + width - Math.max(rw, rbr);
+  ctx.lineTo(bottomX, top + height);
+  ctx.lineTo(bottomX, top + height - b);
+  const c1 = Math.max(rbr - rw, 0) * (1 - kappa);
+  const c2 = Math.max(rbr - b, 0) * (1 - kappa);
+  ctx.bezierCurveTo(
+    left + width - rw - c1,
+    top + height - b,
+    left + width - rw,
+    top + height - b - c2,
+    left + width - rw,
+    top + height - Math.max(rbr, b),
+  );
+  ctx.lineTo(left + width - rw, top + Math.max(rtr, t));
+  const c3 = Math.max(rtr - rw, 0) * (1 - kappa);
+  const c4 = Math.max(rtr - t, 0) * (1 - kappa);
+  const topX = left + width - Math.max(rtr, rw);
+  ctx.bezierCurveTo(
+    left + width - rw,
+    top + t + c4,
+    left + width - rw - c3,
+    top + t,
+    topX,
+    top + t,
+  );
+  ctx.lineTo(topX, top);
+  ctx.lineTo(left + width - rtr, top);
+  const c5 = rtr * (1 - kappa);
+  ctx.bezierCurveTo(left + width - c5, top, left + width, top + c5, left + width, top + rtr);
+  ctx.closePath();
+  ctx.clip();
+  if (t) {
+    join(
+      ctx,
+      [left + width / 2, (-t / rw) * (-width / 2) + top],
+      [
+        [left + width, top],
+        [left + width, top + height],
+        [left, top + height],
+      ],
+    );
+  }
+  if (b) {
+    join(
+      ctx,
+      [left + width / 2, (b / rw) * (-width / 2) + top + height],
+      [
+        [left + width, top + height],
+        [left + width, top],
+        [left, top],
+      ],
+    );
+  }
+  const f0 = rbr * (1 - kappa);
+  const f1 = rtr * (1 - kappa);
+  ctx.moveTo(left + width - rtr, top);
+  ctx.bezierCurveTo(left + width - f1, top, left + width, top + f1, left + width, top + rtr);
+  ctx.lineTo(left + width, top + height - rbr);
+  ctx.bezierCurveTo(
+    left + width,
+    top + height - f0,
+    left + width - f0,
+    top + height,
+    left + width - rbr,
+    top + height,
+  );
+  strokeEdge(ctx, edges.Right, [rw, t, b]);
+};
+
+const borderBottom = (ctx: Canvas, { top, left, width, height }: Box, edges: Edges, r: Radii) => {
+  const [b, rw, lw] = [edges.Bottom.width, edges.Right.width, edges.Left.width];
+  const { bottomLeft: rbl, bottomRight: rbr } = r;
+  ctx.moveTo(left + width - rbr, top + height);
+  ctx.lineTo(left + rbl, top + height);
+  const c0 = rbl * (1 - kappa);
+  ctx.bezierCurveTo(left + c0, top + height, left, top + height - c0, left, top + height - rbl);
+  const bottomLeftY = top + height - Math.max(b, rbl);
+  ctx.lineTo(left, bottomLeftY);
+  ctx.lineTo(left + lw, bottomLeftY);
+  const innerBottomLeftX = Math.max(rbl - lw, 0);
+  const c1 = innerBottomLeftX * (1 - kappa);
+  const c2 = Math.max(rbl - b, 0) * (1 - kappa);
+  ctx.bezierCurveTo(
+    left + lw,
+    top + height - b - c2,
+    left + lw + c1,
+    top + height - b,
+    left + lw + innerBottomLeftX,
+    top + height - b,
+  );
+  ctx.lineTo(left + width - Math.max(rbr, rw), top + height - b);
+  const c3 = Math.max(rbr - rw, 0) * (1 - kappa);
+  const c4 = Math.max(rbr - b, 0) * (1 - kappa);
+  const bottomRightY = top + height - Math.max(b, rbr);
+  ctx.bezierCurveTo(
+    left + width - rw - c3,
+    top + height - b,
+    left + width - rw,
+    top + height - b - c4,
+    left + width - rw,
+    bottomRightY,
+  );
+  ctx.lineTo(left + width, bottomRightY);
+  ctx.lineTo(left + width, top + height - rbr);
+  const c5 = rbr * (1 - kappa);
+  ctx.bezierCurveTo(
+    left + width,
+    top + height - c5,
+    left + width - c5,
+    top + height,
+    left + width - rbr,
+    top + height,
+  );
+  ctx.closePath();
+  ctx.clip();
+  if (rw) {
+    join(
+      ctx,
+      [left + width / 2, (b / rw) * (-width / 2) + top + height],
+      [
+        [left + width, top + height],
+        [left, top + height],
+        [left, top],
+      ],
+    );
+  }
+  if (lw) {
+    join(
+      ctx,
+      [left + width / 2, (-b / lw) * (width / 2) + top + height],
+      [
+        [left, top + height],
+        [left + width, top + height],
+        [left + width, top],
+      ],
+    );
+  }
+  const f0 = rbl * (1 - kappa);
+  const f1 = rbr * (1 - kappa);
+  ctx.moveTo(left + width, top + height - rbr);
+  ctx.bezierCurveTo(
+    left + width,
+    top + height - f1,
+    left + width - f1,
+    top + height,
+    left + width - rbr,
+    top + height,
+  );
+  ctx.lineTo(left + rbl, top + height);
+  ctx.bezierCurveTo(left + f0, top + height, left, top + height - f0, left, top + height - rbl);
+  strokeEdge(ctx, edges.Bottom, [b, rw, lw]);
+};
+
+const borderLeft = (ctx: Canvas, { top, left, width, height }: Box, edges: Edges, r: Radii) => {
+  const [t, lw, b] = [edges.Top.width, edges.Left.width, edges.Bottom.width];
+  const { bottomLeft: rbl, topLeft: rtl } = r;
+  ctx.moveTo(left, top + height - rbl);
+  ctx.lineTo(left, top + rtl);
+  const c0 = rtl * (1 - kappa);
+  ctx.bezierCurveTo(left, top + c0, left + c0, top, left + rtl, top);
+  const topLeftX = left + Math.max(lw, rtl);
+  ctx.lineTo(topLeftX, top);
+  ctx.lineTo(topLeftX, top + t);
+  const c1 = Math.max(rtl - lw, 0) * (1 - kappa);
+  const c2 = Math.max(rtl - t, 0) * (1 - kappa);
+  ctx.bezierCurveTo(
+    left + lw + c1,
+    top + t,
+    left + lw,
+    top + t + c2,
+    left + lw,
+    top + Math.max(rtl, t),
+  );
+  ctx.lineTo(left + lw, top + height - Math.max(rbl, b));
+  const c3 = Math.max(rbl - lw, 0) * (1 - kappa);
+  const c4 = Math.max(rbl - b, 0) * (1 - kappa);
+  const bottomLeftX = left + Math.max(rbl, lw);
+  ctx.bezierCurveTo(
+    left + lw,
+    top + height - b - c4,
+    left + lw + c3,
+    top + height - b,
+    bottomLeftX,
+    top + height - b,
+  );
+  ctx.lineTo(bottomLeftX, top + height);
+  ctx.lineTo(left + rbl, top + height);
+  const c5 = rbl * (1 - kappa);
+  ctx.bezierCurveTo(left + c5, top + height, left, top + height - c5, left, top + height - rbl);
+  ctx.closePath();
+  ctx.clip();
+  if (b) {
+    join(
+      ctx,
+      [left + width / 2, (-b / lw) * (width / 2) + top + height],
+      [
+        [left, top + height],
+        [left, top],
+        [left + width, top],
+      ],
+    );
+  }
+  if (t) {
+    join(
+      ctx,
+      [left + width / 2, (-t / lw) * (-width / 2) + top],
+      [
+        [left, top],
+        [left, top + height],
+        [left + width, top + height],
+      ],
+    );
+  }
+  const f0 = rbl * (1 - kappa);
+  const f1 = rtl * (1 - kappa);
+  ctx.moveTo(left + rbl, top + height);
+  ctx.bezierCurveTo(left + f0, top + height, left, top + height - f0, left, top + height - rbl);
+  ctx.lineTo(left, top + rtl);
+  ctx.bezierCurveTo(left, top + f1, left + f1, top, left + rtl, top);
+  strokeEdge(ctx, edges.Left, [lw, t, b]);
+};
+
+const borderSides = { Top: borderTop, Right: borderRight, Bottom: borderBottom, Left: borderLeft };
+
+const borders = (ctx: Canvas, { style, box, radii }: Laid) => {
+  const widths: Readonly<Record<Side, number>> = {
+    Top: box.borderTopWidth,
+    Right: box.borderRightWidth,
+    Bottom: box.borderBottomWidth,
+    Left: box.borderLeftWidth,
+  };
+  if (!sides.some((side) => widths[side])) {
+    return;
+  }
+  const opacity = style.opacity ?? 1;
+  const edge = (side: Side): Edge => {
+    const color = style[`border${side}Color`] ?? black;
+    return {
+      color,
+      opacity: Math.min(color.opacity, opacity),
+      width: widths[side],
+      style: style[`border${side}Style`] ?? 'solid',
+    };
+  };
+  const edges: Edges = {
+    Top: edge('Top'),
+    Right: edge('Right'),
+    Bottom: edge('Bottom'),
+    Left: edge('Left'),
+  };
+  ctx.save();
+  for (const side of sides) {
+    if (widths[side]) {
+      ctx.save();
+      borderSides[side](ctx, box, edges, radii);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+};
+
+const node = (ctx: Canvas, laid: Laid) => {
+  const { style, box, origin, radii, children } = laid;
+  ctx.save();
+  if (style.overflow === 'hidden') {
+    clip(ctx, box, radii);
+  }
+  transforms(ctx, style.transform ?? [], origin);
+  background(ctx, laid);
+  borders(ctx, laid);
+  ctx.save();
+  ctx.translate(box.left, box.top);
+  for (const child of children) {
+    node(ctx, child);
+  }
+  ctx.restore();
+  ctx.restore();
+};
+
+export const drawPages = (pages: ReadonlyArray<LaidPage>): ReadonlyArray<Page> => {
+  const opacities: Opacities = new Map();
+  return pages.map((page) => {
+    const ctx = canvas(opacities);
+    node(ctx, page);
+    return {
+      size: [page.box.width, page.box.height],
+      userUnit: page.dpi / 72,
+      content: ctx.content,
+      resources: ctx.resources,
+    };
+  });
+};

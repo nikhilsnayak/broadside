@@ -1,6 +1,7 @@
 // Ported from react-pdf's layout (packages/layout/src: steps/resolvePageSizes,
 // steps/resolveStyles, steps/resolvePagePaddings, steps/resolvePercentHeight,
-// steps/resolveDimensions, steps/resolveZIndex, yoga and node), MIT License, Copyright (c)
+// steps/resolveInheritance, steps/resolveDimensions, steps/resolvePercentRadius,
+// steps/resolveOrigins, steps/resolveZIndex, yoga and node), MIT License, Copyright (c)
 // 2017-present Diego Muracciole.
 
 import { Effect } from 'effect';
@@ -55,9 +56,23 @@ export interface Box {
   readonly borderLeftWidth: number;
 }
 
+export interface Point {
+  readonly left: number;
+  readonly top: number;
+}
+
+export interface Radii {
+  readonly topLeft: number;
+  readonly topRight: number;
+  readonly bottomRight: number;
+  readonly bottomLeft: number;
+}
+
 export interface Laid {
   readonly style: Resolved;
   readonly box: Box;
+  readonly origin: Point;
+  readonly radii: Radii;
   readonly children: ReadonlyArray<Laid>;
 }
 
@@ -74,10 +89,15 @@ interface Styled {
   readonly children: ReadonlyArray<Styled>;
 }
 
-const styled = (container: Container, node: Node): Styled => ({
-  style: resolve(container, node.style),
-  children: node.children.map((child) => styled(container, child)),
-});
+const inherit = (style: Resolved, from: Resolved): Resolved =>
+  from.opacity === undefined || style.opacity !== undefined
+    ? style
+    : { ...style, opacity: from.opacity };
+
+const styled = (container: Container, node: Node, parent: Resolved): Styled => {
+  const style = inherit(resolve(container, node.style), parent);
+  return { style, children: node.children.map((child) => styled(container, child, style)) };
+};
 
 const fixedPercent = (value: number | string | undefined, of: number) => {
   const share = percent(value);
@@ -199,6 +219,14 @@ const configure = (node: YogaNode, style: Resolved, height: number | string | un
       auto: () => node.setPositionAuto(edge),
     });
   }
+  for (const [side, , edge] of edges) {
+    set(style[`border${side}Width`], {
+      fixed: (v) => node.setBorder(edge, v),
+      percent: () => {
+        throw new Error("You can't pass percentage values to border property");
+      },
+    });
+  }
   node.setDisplay(style.display === 'none' ? Display.None : Display.Flex);
   node.setFlexDirection(directions[style.flexDirection ?? ''] ?? FlexDirection.Column);
   node.setAlignSelf(aligns[style.alignSelf ?? ''] ?? Align.Auto);
@@ -267,9 +295,38 @@ const zIndexOrder = (a: Laid, b: Laid) => {
   return zb - za;
 };
 
-const persist = ({ yogaNode: node, style, children }: Built): Laid => ({
-  style,
-  box: {
+const originOf = (style: Resolved, { left, top, width, height }: Box): Point => {
+  const offset = (value: number | string | undefined, size: number, axis: string) => {
+    const at = value ?? '50%';
+    const share = percent(at);
+    const resolved = share === undefined ? at : (share / 100) * size;
+    if (typeof resolved !== 'number') {
+      throw new Error(`Invalid origin offset${axis}: ${resolved}`);
+    }
+    return resolved;
+  };
+  return {
+    left: left + offset(style.transformOriginX, width, 'X'),
+    top: top + offset(style.transformOriginY, height, 'Y'),
+  };
+};
+
+const radiiOf = (style: Resolved, { width, height }: Box): Radii => {
+  const corner = (value: number | string | undefined) => {
+    const share = percent(value);
+    const points = share === undefined ? value : (share / 100) * Math.min(width, height);
+    return Math.min(typeof points === 'number' ? points : 0, 0.5 * width, 0.5 * height);
+  };
+  return {
+    topLeft: corner(style.borderTopLeftRadius),
+    topRight: corner(style.borderTopRightRadius),
+    bottomRight: corner(style.borderBottomRightRadius),
+    bottomLeft: corner(style.borderBottomLeftRadius),
+  };
+};
+
+const persist = ({ yogaNode: node, style, children }: Built): Laid => {
+  const box: Box = {
     paddingTop: node.getComputedPadding(Edge.Top) || numeric(style.paddingTop),
     paddingRight: node.getComputedPadding(Edge.Right) || numeric(style.paddingRight),
     paddingBottom: node.getComputedPadding(Edge.Bottom) || numeric(style.paddingBottom),
@@ -288,9 +345,15 @@ const persist = ({ yogaNode: node, style, children }: Built): Laid => ({
     left: node.getComputedLeft() || 0,
     width: node.getComputedWidth(),
     height: node.getComputedHeight(),
-  },
-  children: children.map(persist).toSorted(zIndexOrder),
-});
+  };
+  return {
+    style,
+    box,
+    origin: originOf(style, box),
+    radii: radiiOf(style, box),
+    children: children.map(persist).toSorted(zIndexOrder),
+  };
+};
 
 export const layoutPage = (yoga: Yoga, page: Page): LaidPage => {
   const dpi = page.props.dpi || 72;
@@ -310,7 +373,7 @@ export const layoutPage = (yoga: Yoga, page: Page): LaidPage => {
     paddingLeft: fixedPercent(resolved.paddingLeft, size.width),
   };
   const children = page.children.map((child) => {
-    const node = styled(container, child);
+    const node = styled(container, child, style);
     if (size.height === undefined) {
       return node;
     }

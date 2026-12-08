@@ -30,7 +30,7 @@
 import { Cause, Clock, Data, Effect } from 'effect';
 import { type Component, Renderer } from 'effect/ui';
 
-import { drawPage } from './internal/draw.ts';
+import { drawPages } from './internal/draw.ts';
 import { layoutPage, yoga } from './internal/layout.ts';
 import type { Node, Page } from './internal/layout.ts';
 import { write } from './internal/writer.ts';
@@ -127,8 +127,9 @@ const root = (nodes: ReadonlyArray<Renderer.ServerNode>) => {
  *
  * **Gotchas**
  *
- * A template that isn't a `document` of `page`s of `view`s, or a length that
- * doesn't parse, such as `width: "wide"`, is a defect: the render dies.
+ * A template that isn't a `document` of `page`s of `view`s, a length that
+ * doesn't parse, such as `width: "wide"`, or a percentage border width is a
+ * defect: the render dies.
  *
  * @stability experimental
  * @category constructors
@@ -166,7 +167,7 @@ export const render = <Name extends string, Props, Model, Msg, Events, R, RP = n
         lang: info.language,
         pageLayout: info.pageLayout,
         pageMode: info.pageMode,
-        pages: document.pages.map((page) => drawPage(layoutPage(engine, page))),
+        pages: drawPages(document.pages.map((page) => layoutPage(engine, page))),
       },
       { compress: options?.compress ?? true },
     );
