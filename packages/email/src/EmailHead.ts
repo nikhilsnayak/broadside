@@ -25,7 +25,7 @@
  *
  * ```ts
  * import { Head } from "effect/ui"
- * import { EmailHead } from "effect-ui-email"
+ * import { EmailHead } from "@broadside/email"
  *
  * const head = EmailHead.merge({
  *   entries: [EmailHead.lang("en")],
@@ -203,7 +203,7 @@ export const preview = (
  * **Example** (A web font)
  *
  * ```ts
- * import { EmailHead } from "effect-ui-email"
+ * import { EmailHead } from "@broadside/email"
  *
  * const roboto = EmailHead.font({
  *   fontFamily: "Roboto",
@@ -277,7 +277,7 @@ export const meta = (
  * **Example** (Stacking columns on small screens)
  *
  * ```ts
- * import { EmailHead } from "effect-ui-email"
+ * import { EmailHead } from "@broadside/email"
  *
  * const stack = EmailHead.style(
  *   "@media (max-width:600px){.stack{display:block !important;width:100% !important}}"

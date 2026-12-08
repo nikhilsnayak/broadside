@@ -1,6 +1,6 @@
+import { Email, EmailHead } from '@broadside/email';
 import { assert, describe, it } from '@effect/vitest';
 import { Effect, Schema } from 'effect';
-import { Email, EmailHead } from 'effect-ui-email';
 import { Component, Head, Renderer } from 'effect/ui';
 
 const at = (

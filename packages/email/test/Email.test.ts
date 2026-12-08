@@ -1,6 +1,6 @@
+import { Email } from '@broadside/email';
 import { assert, describe, it } from '@effect/vitest';
 import { Effect, Schema } from 'effect';
-import { Email } from 'effect-ui-email';
 import { Renderer, type View } from 'effect/ui';
 
 type View = (h: Email.H<never>) => View.Content<never, never>;

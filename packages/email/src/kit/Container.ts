@@ -45,8 +45,8 @@ export interface ContainerProps {
  * **Example** (A 600px column)
  *
  * ```ts
- * import { Email } from "effect-ui-email"
- * import { Body, Container } from "effect-ui-email/kit"
+ * import { Email } from "@broadside/email"
+ * import { Body, Container } from "@broadside/email/kit"
  * import { Schema } from "effect"
  *
  * const Welcome = Email.component({

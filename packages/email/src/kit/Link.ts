@@ -29,8 +29,8 @@ import type * as Email from '../Email.ts';
  * **Example** (A link to the docs)
  *
  * ```ts
- * import { Email } from "effect-ui-email"
- * import { Body, Link } from "effect-ui-email/kit"
+ * import { Email } from "@broadside/email"
+ * import { Body, Link } from "@broadside/email/kit"
  * import { Schema } from "effect"
  *
  * const Docs = Email.component({

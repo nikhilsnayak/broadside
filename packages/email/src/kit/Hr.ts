@@ -30,8 +30,8 @@ import type * as Email from '../Email.ts';
  * **Example** (A red divider)
  *
  * ```ts
- * import { Email } from "effect-ui-email"
- * import { Body, Hr } from "effect-ui-email/kit"
+ * import { Email } from "@broadside/email"
+ * import { Body, Hr } from "@broadside/email/kit"
  * import { Schema } from "effect"
  *
  * const Divided = Email.component({

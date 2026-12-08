@@ -135,8 +135,8 @@ const points = (px: number | undefined): number | undefined =>
  * **Example** (A call to action)
  *
  * ```ts
- * import { Email } from "effect-ui-email"
- * import { Body, Button } from "effect-ui-email/kit"
+ * import { Email } from "@broadside/email"
+ * import { Body, Button } from "@broadside/email/kit"
  * import { Schema } from "effect"
  *
  * const Confirm = Email.component({

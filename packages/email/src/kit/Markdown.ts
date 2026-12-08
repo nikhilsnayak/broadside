@@ -227,8 +227,8 @@ type Tags =
  * **Example** (Release notes)
  *
  * ```ts
- * import { Email } from "effect-ui-email"
- * import { Body, Markdown } from "effect-ui-email/kit"
+ * import { Email } from "@broadside/email"
+ * import { Body, Markdown } from "@broadside/email/kit"
  * import { Schema } from "effect"
  *
  * const Notes = Email.component({

@@ -92,8 +92,8 @@ const marginOf = (props: HeadingProps): Partial<Record<Margin, string>> =>
  * **Example** (A centred title)
  *
  * ```ts
- * import { Email } from "effect-ui-email"
- * import { Body, Heading } from "effect-ui-email/kit"
+ * import { Email } from "@broadside/email"
+ * import { Body, Heading } from "@broadside/email/kit"
  * import { Schema } from "effect"
  *
  * const Welcome = Email.component({

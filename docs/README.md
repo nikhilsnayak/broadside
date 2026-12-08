@@ -19,7 +19,7 @@ the docs don't repeat them.
 
 | Task or question                                                    | Read                                      |
 | ------------------------------------------------------------------- | ----------------------------------------- |
-| What the library is for, scope, what it leaves out                  | [Product](product.md)                     |
+| What the project and its packages are for, scope, what's left out   | [Product](product.md)                     |
 | Unfinished work, open questions                                     | [Status](status.md)                       |
 | Code layout, naming, JSDoc, comments, tests, credits                | [Conventions](engineering/conventions.md) |
 | Tags on `h`, `h.mso`, styles, classes, which CSS properties         | [Vocabulary](library/vocabulary.md)       |

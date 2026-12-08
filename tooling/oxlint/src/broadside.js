@@ -70,7 +70,7 @@ const noNestedFunctionDeclaration = {
 };
 
 export default {
-  meta: { name: 'effect-ui-email' },
+  meta: { name: 'broadside' },
   rules: {
     'no-inline-yield': noInlineYield,
     'no-nested-function-declaration': noNestedFunctionDeclaration,

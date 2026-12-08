@@ -1,7 +1,7 @@
+import { Email, EmailRender } from '@broadside/email';
+import { Markdown } from '@broadside/email/kit';
 import { assert, describe, it } from '@effect/vitest';
 import { Effect, Schema } from 'effect';
-import { Email, EmailRender } from 'effect-ui-email';
-import { Markdown } from 'effect-ui-email/kit';
 import type { View } from 'effect/ui';
 
 const bodyOf = (view: (h: Email.H<never>) => View.Content<never, never>) =>

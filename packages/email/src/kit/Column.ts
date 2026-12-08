@@ -22,8 +22,8 @@ import type * as Email from '../Email.ts';
  * **Example** (A half-width column)
  *
  * ```ts
- * import { Email } from "effect-ui-email"
- * import { Body, Column, Row, Section } from "effect-ui-email/kit"
+ * import { Email } from "@broadside/email"
+ * import { Body, Column, Row, Section } from "@broadside/email/kit"
  * import { Schema } from "effect"
  *
  * const Footer = Email.component({

@@ -14,7 +14,7 @@ export default defineConfig({
   lint: {
     extends: [recommended],
     jsPlugins: [
-      { name: 'effect-ui-email', specifier: '@effect-ui-email/oxlint-plugin' },
+      { name: 'broadside', specifier: '@broadside/oxlint-plugin' },
       { name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' },
     ],
     ignorePatterns: ['**/vendor/**', '**/node_modules/**', '**/dist/**'],
@@ -25,8 +25,8 @@ export default defineConfig({
     rules: {
       curly: 'error',
       'import/no-duplicates': 'error',
-      'effect-ui-email/no-nested-function-declaration': 'error',
-      'effect-ui-email/no-inline-yield': 'error',
+      'broadside/no-nested-function-declaration': 'error',
+      'broadside/no-inline-yield': 'error',
       'vite-plus/prefer-vite-plus-imports': 'error',
       'effecttsgo/unstable-api-usage': 'off',
       'effecttsgo/experimental-api-usage': 'off',

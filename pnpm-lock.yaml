@@ -209,7 +209,7 @@ importers:
 
   .:
     devDependencies:
-      '@effect-ui-email/oxlint-plugin':
+      '@broadside/oxlint-plugin':
         specifier: workspace:*
         version: link:tooling/oxlint
       '@effect/tsgo':

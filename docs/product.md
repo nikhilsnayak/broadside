@@ -1,8 +1,14 @@
 # Product
 
-Owns what effect-ui-email is for, its scope and what it leaves out.
+Owns what Broadside and its packages are for, their scope and what they leave out.
 
-effect-ui-email lets an Effect app write transactional email the way it writes UI: a template is an
+Broadside renders effect/ui components to documents that are rendered once, not kept live. Each
+output format is its own package under the `@broadside` scope, with its own vocabulary and renderer:
+`@broadside/email` is the first, and a PDF package is planned. The packages share one version.
+
+## Email
+
+`@broadside/email` lets an Effect app write transactional email the way it writes UI: a template is an
 effect/ui component, written with the builder `h`, no JSX. It is a port of react-email. Its
 vocabulary and renderer are its own, as `@effect/ui-opentui` and `@effect/ui-native` have theirs; it
 is not built on effect/ui's `Html`.
@@ -11,14 +17,14 @@ A user learns no new words. effect/ui supplies the framework's: component, view,
 vocabulary, kit. react-email supplies the email's: Preview, Font, Container, Button and the other
 components, with their props.
 
-## Scope
+### Scope
 
 - An element vocabulary of email-safe tags: [Vocabulary](library/vocabulary.md).
 - Head entries for the preview, fonts, meta, styles, `lang` and `dir`: [Head](library/head.md).
 - Rendering a template with its props to the HTML react-email produces: [Rendering](library/rendering.md).
 - react-email's components as effect/ui kit view functions: [Kit](library/kit.md).
 
-## Left out
+### Left out
 
 - A CLI and a preview server. The library renders; a template is previewed by rendering it to a
   file, as the package README shows. A Vite preview plugin is deferred until someone needs live

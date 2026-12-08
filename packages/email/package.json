@@ -1,5 +1,5 @@
 {
-  "name": "effect-ui-email",
+  "name": "@broadside/email",
   "version": "0.1.0",
   "description": "Email templates for effect/ui: an email vocabulary, head entries and a renderer to HTML and plain text",
   "keywords": [
@@ -9,15 +9,15 @@
     "html-email",
     "react-email"
   ],
-  "homepage": "https://github.com/nikhilsnayak/effect-ui-email/tree/main/packages/email#readme",
+  "homepage": "https://github.com/nikhilsnayak/broadside/tree/main/packages/email#readme",
   "bugs": {
-    "url": "https://github.com/nikhilsnayak/effect-ui-email/issues"
+    "url": "https://github.com/nikhilsnayak/broadside/issues"
   },
   "license": "MIT",
   "author": "Nikhil S",
   "repository": {
     "type": "git",
-    "url": "https://github.com/nikhilsnayak/effect-ui-email.git",
+    "url": "https://github.com/nikhilsnayak/broadside.git",
     "directory": "packages/email"
   },
   "files": [

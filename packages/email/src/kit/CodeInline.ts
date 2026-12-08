@@ -15,8 +15,8 @@ import type * as Email from '../Email.ts';
  * **Example** (A command in a sentence)
  *
  * ```ts
- * import { Email } from "effect-ui-email"
- * import { Body, CodeInline, Text } from "effect-ui-email/kit"
+ * import { Email } from "@broadside/email"
+ * import { Body, CodeInline, Text } from "@broadside/email/kit"
  * import { Schema } from "effect"
  *
  * const Install = Email.component({

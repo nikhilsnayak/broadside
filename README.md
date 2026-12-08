@@ -1,11 +1,14 @@
-# effect-ui-email
+# Broadside
 
-Email templates for [Effect UI](https://ui.effect.website/): a port of
-[react-email](https://react.email) to `effect/ui`, written with the builder `h`, no JSX.
+Renders [Effect UI](https://ui.effect.website/) components to documents that are rendered once, not
+kept live. Components are written with the builder `h`, no JSX.
 
-The library is [`packages/email`](packages/email), published as `effect-ui-email`; its
-[README](packages/email/README.md) covers the modules and usage. [docs/](docs/README.md) holds the
-design intent, constraints and differences from react-email.
+| Package                              | What it renders                                                             |
+| ------------------------------------ | --------------------------------------------------------------------------- |
+| [`@broadside/email`](packages/email) | Email, as HTML and plain text: a port of [react-email](https://react.email) |
+
+Each package's README covers its modules and usage. [docs/](docs/README.md) holds the design intent,
+constraints and differences from the projects ported.
 
 ## Development
 
@@ -17,8 +20,9 @@ pnpm install
 pnpm run ready
 ```
 
-`pnpm run ready` checks formatting, lint and types, and runs the tests. `pnpm vendor:sync all`
-refreshes the pinned Effect and react-email sources under `vendor/`, which are read-only reference material.
+`pnpm run ready` checks formatting, lint and types, builds the packages and runs the tests.
+`pnpm vendor:sync all` refreshes the pinned Effect and react-email sources under `vendor/`, which are
+read-only reference material.
 
 ## Credits
 

@@ -8,7 +8,7 @@
  * **Example** (A template)
  *
  * ```ts
- * import { Email } from "effect-ui-email"
+ * import { Email } from "@broadside/email"
  * import { Schema } from "effect"
  *
  * export const Welcome = Email.component({
@@ -42,7 +42,7 @@ import { merge } from './internal/style.ts';
  * @since 0.1.0
  */
 export class Host extends Context.Service<Host, Record<never, never>>()(
-  'effect-ui-email/Email/Host',
+  '@broadside/email/Email/Host',
 ) {}
 
 /**

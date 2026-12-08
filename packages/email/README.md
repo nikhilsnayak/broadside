@@ -1,4 +1,4 @@
-# `effect-ui-email`
+# `@broadside/email`
 
 Email templates for `effect/ui`: an email vocabulary, head entries and a renderer to HTML and plain
 text.
@@ -11,7 +11,7 @@ text.
   merges a template tree's entries into one `EmailHead`
 - `EmailRender`: `render`, which renders a template with its props to the HTML document a mail
   client reads, and `plainText`, which renders it to the email's text part
-- `effect-ui-email/kit`: email components, called with the template's `h`, such as `Body`,
+- `@broadside/email/kit`: email components, called with the template's `h`, such as `Body`,
   `Container`, `Section`, `Row`, `Column`, `Heading`, `Text`, `Hr`, `Img`, `Link`, `Button`,
   `CodeInline` and `Markdown`
 
@@ -22,8 +22,8 @@ Render a template to a file and open it in a browser:
 ```ts
 import { writeFileSync } from 'node:fs';
 
+import { EmailRender } from '@broadside/email';
 import { Effect } from 'effect';
-import { EmailRender } from 'effect-ui-email';
 
 import { Welcome } from './Welcome.ts';
 

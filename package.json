@@ -1,5 +1,5 @@
 {
-  "name": "effect-ui-email-root",
+  "name": "broadside-root",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
     "vendor:sync": "node scripts/sync-vendor.ts"
   },
   "devDependencies": {
-    "@effect-ui-email/oxlint-plugin": "workspace:*",
+    "@broadside/oxlint-plugin": "workspace:*",
     "@effect/tsgo": "catalog:",
     "@types/node": "catalog:",
     "effect": "catalog:",

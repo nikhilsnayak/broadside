@@ -7,7 +7,7 @@
  * **Example** (Rendering a template)
  *
  * ```ts
- * import { Email, EmailHead, EmailRender } from "effect-ui-email"
+ * import { Email, EmailHead, EmailRender } from "@broadside/email"
  * import { Effect, Schema } from "effect"
  *
  * const Welcome = Email.component({
@@ -121,7 +121,7 @@ export const render = <Name extends string, Props, Model, Msg, Events, R, RP = n
  * **Example** (The text part of an email)
  *
  * ```ts
- * import { Email, EmailRender } from "effect-ui-email"
+ * import { Email, EmailRender } from "@broadside/email"
  * import { Effect, Schema } from "effect"
  *
  * const Welcome = Email.component({

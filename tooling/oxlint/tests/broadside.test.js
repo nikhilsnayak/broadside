@@ -1,4 +1,4 @@
-import plugin from '@effect-ui-email/oxlint-plugin';
+import plugin from '@broadside/oxlint-plugin';
 import { RuleTester } from 'vite-plus/lint/plugins-dev';
 import { describe, it } from 'vite-plus/test';
 

@@ -1,9 +1,9 @@
 {
-  "name": "@effect-ui-email/oxlint-plugin",
+  "name": "@broadside/oxlint-plugin",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": "./src/effect-ui-email.js",
+  "exports": "./src/broadside.js",
   "scripts": {
     "test": "vp test"
   },

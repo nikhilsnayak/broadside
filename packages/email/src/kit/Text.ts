@@ -91,8 +91,8 @@ const margins = (declarations: ReadonlyMap<string, string>): Map<Side, string | 
  * **Example** (A grey note)
  *
  * ```ts
- * import { Email } from "effect-ui-email"
- * import { Body, Text } from "effect-ui-email/kit"
+ * import { Email } from "@broadside/email"
+ * import { Body, Text } from "@broadside/email/kit"
  * import { Schema } from "effect"
  *
  * const Note = Email.component({

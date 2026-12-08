@@ -41,8 +41,8 @@ export interface SectionProps {
  * **Example** (A padded footer with two columns)
  *
  * ```ts
- * import { Email } from "effect-ui-email"
- * import { Body, Column, Row, Section } from "effect-ui-email/kit"
+ * import { Email } from "@broadside/email"
+ * import { Body, Column, Row, Section } from "@broadside/email/kit"
  * import { Schema } from "effect"
  *
  * const Footer = Email.component({

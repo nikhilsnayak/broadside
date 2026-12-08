@@ -2,7 +2,7 @@
 
 Owns accepted coding rules. When a rule and the code disagree, fix one of them in the same change.
 
-`packages/email` publishes `effect-ui-email`. effect/ui decides how it is built and named; react-email
+`packages/email` publishes `@broadside/email`. effect/ui decides how it is built and named; react-email
 decides what its email words mean and what they render. Before a change, read the vendored precedent
 the owning topic names and follow it; say which one a change follows.
 

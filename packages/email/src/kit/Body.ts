@@ -43,8 +43,8 @@ const spacing = ['margin', 'padding'].flatMap((side) => [
  * **Example** (A grey email body)
  *
  * ```ts
- * import { Email } from "effect-ui-email"
- * import { Body } from "effect-ui-email/kit"
+ * import { Email } from "@broadside/email"
+ * import { Body } from "@broadside/email/kit"
  * import { Schema } from "effect"
  *
  * const Welcome = Email.component({

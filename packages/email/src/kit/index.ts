@@ -1,8 +1,8 @@
 /**
  * Email components on the vocabulary: `Body`, `Container` and the rest.
  *
- * Components are exported by name (`import { Body } from "effect-ui-email/kit"`,
- * called as `Body(h)`) and from their own subpath (`effect-ui-email/kit/Body`).
+ * Components are exported by name (`import { Body } from "@broadside/email/kit"`,
+ * called as `Body(h)`) and from their own subpath (`@broadside/email/kit/Body`).
  *
  * @stability experimental
  * @since 0.1.0

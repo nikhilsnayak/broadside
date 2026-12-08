@@ -1,6 +1,4 @@
-import { assert, describe, it } from '@effect/vitest';
-import { Effect, Layer, Schema } from 'effect';
-import { Email, EmailHead, EmailRender } from 'effect-ui-email';
+import { Email, EmailHead, EmailRender } from '@broadside/email';
 import {
   Body,
   Button,
@@ -14,7 +12,9 @@ import {
   Row,
   Section,
   Text,
-} from 'effect-ui-email/kit';
+} from '@broadside/email/kit';
+import { assert, describe, it } from '@effect/vitest';
+import { Effect, Layer, Schema } from 'effect';
 import { Component, Feature, Head, UiSchema, type View } from 'effect/ui';
 
 const pad = (count: number) => ' ‌​‍﻿'.repeat(count);

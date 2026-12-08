@@ -31,8 +31,8 @@ import type * as Email from '../Email.ts';
  * **Example** (A logo)
  *
  * ```ts
- * import { Email } from "effect-ui-email"
- * import { Body, Img } from "effect-ui-email/kit"
+ * import { Email } from "@broadside/email"
+ * import { Body, Img } from "@broadside/email/kit"
  * import { Schema } from "effect"
  *
  * const Branded = Email.component({
