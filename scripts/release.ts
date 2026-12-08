@@ -203,7 +203,7 @@ function checkResume(tag: string) {
 
 function checkLogins() {
   if (!succeeds('pnpm', ['whoami'])) {
-    throw new Error('Not logged in to npm. Run npm login.');
+    throw new Error('Not logged in to npm. Run pnpm login.');
   }
   if (!succeeds('gh', ['auth', 'status'])) {
     throw new Error('Not logged in to GitHub. Run gh auth login.');

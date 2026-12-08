@@ -20,8 +20,8 @@ writes it.
 
 ## Running a release
 
-Log in once with `npm login` and `gh auth login`. Then, on `main`, in step with `origin`, with only
-the changelog changed:
+Log in once with `pnpm login` and `gh auth login`; `npm` refuses to run in this pnpm workspace.
+Then, on `main`, in step with `origin`, with only the changelog changed:
 
 ```sh
 pnpm release <version|patch|minor|major> [--dry-run] [--otp <code>]
