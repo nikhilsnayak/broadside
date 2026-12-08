@@ -30,6 +30,12 @@ export * from './Container.ts';
  * @stability experimental
  * @since 0.1.0
  */
+export * from './Heading.ts';
+
+/**
+ * @stability experimental
+ * @since 0.1.0
+ */
 export * from './Hr.ts';
 
 /**
@@ -55,3 +61,9 @@ export * from './Row.ts';
  * @since 0.1.0
  */
 export * from './Section.ts';
+
+/**
+ * @stability experimental
+ * @since 0.1.0
+ */
+export * from './Text.ts';

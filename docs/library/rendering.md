@@ -19,6 +19,8 @@ The render runs effect/ui's `Renderer.prerender` and writes its tree, as `render
 - An email has one `<title>`: see [Head](head.md#preview-and-title).
 - A root that isn't `<body>` is put in a `<body>`, where react-email writes none.
 - `Column` writes no `data-id="__react-email-column"`: nothing reads it.
+- A `Text` style can't remove its 16px top or bottom margin, since a removed property leaves no trace
+  in the style; `0` gives none.
 - A URL attribute, such as `href` or `src`, holding a `javascript:` or `vbscript:` URL is left out,
   as `Html` does.
 
