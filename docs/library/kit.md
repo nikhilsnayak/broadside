@@ -13,8 +13,9 @@ Owns how react-email's components are rebuilt on the vocabulary. Precedents: the
   `children` on it, as on the tag. Its `forward` builds the markup from what the caller chained:
   where react-email splits the caller's style and props between elements, such as `Body` giving its
   cell the style and its `<body>` the background, `forward` splits them the same way.
-- The output is byte-for-byte react-email's for the same props, in attribute order too, and tests
-  take it from rendering react-email.
+- The output is byte-for-byte react-email's for the same props, in attribute order too, apart from
+  the [differences from react-email](rendering.md#differences-from-react-email). Tests take it from
+  rendering react-email.
 - No kit component has state.
 - `Html`, `Head`, `Preview` and `Font` aren't components: the renderer and [Head](head.md) cover
   them. `Tailwind` is out, and `CodeBlock` waits on its highlighter.
