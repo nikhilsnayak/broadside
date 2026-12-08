@@ -11,7 +11,8 @@ Precedents: `Html` in `vendor/effect/packages/effect/src/ui/html/Html.ts`, and t
 node and may go in any element.
 
 `h.mso(...)` holds markup only Outlook on Windows shows. Its children are written inside
-`<!--[if mso]>` and `<![endif]-->`.
+`<!--[if mso]>` and `<![endif]-->`, like any other markup: there's no raw HTML, so an attribute
+without a value is written as `=""`, and a non-ASCII character as itself, not as an entity.
 
 ## Styles
 

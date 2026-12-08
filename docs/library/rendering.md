@@ -21,6 +21,9 @@ The render runs effect/ui's `Renderer.prerender` and writes its tree, as `render
 - `Column` writes no `data-id="__react-email-column"`: nothing reads it.
 - A `Text` style can't remove its 16px top or bottom margin, since a removed property leaves no trace
   in the style; `0` gives none.
+- `Button`'s Outlook spacing writes `hidden=""` for a bare `hidden`, and hair and zero-width spaces
+  as characters, not `&#8202;` and `&#8203;` entities. The document is UTF-8, and react-email's
+  preview writes its invisible characters the same way.
 - A URL attribute, such as `href` or `src`, holding a `javascript:` or `vbscript:` URL is left out,
   as `Html` does.
 

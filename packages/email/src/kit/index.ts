@@ -18,6 +18,18 @@ export * from './Body.ts';
  * @stability experimental
  * @since 0.1.0
  */
+export * from './Button.ts';
+
+/**
+ * @stability experimental
+ * @since 0.1.0
+ */
+export * from './CodeInline.ts';
+
+/**
+ * @stability experimental
+ * @since 0.1.0
+ */
 export * from './Column.ts';
 
 /**
