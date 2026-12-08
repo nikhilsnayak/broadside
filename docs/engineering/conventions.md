@@ -26,6 +26,7 @@ precedent the owning topic names and follow it; say which one a change follows.
 - Packages use web-standard APIs only. Anything platform-specific goes through an effect service the
   user provides, such as `FileSystem` or `HttpClient`.
 - Code shared by packages moves into a package of its own once a second copy exists, not before.
+  `RenderError` is the accepted exception: each package keeps its own copy until more is shared.
 
 ## Names
 

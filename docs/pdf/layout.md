@@ -1,13 +1,18 @@
 # PDF layout
 
-Owns how a document is laid out: styles, units, flexbox, fonts, text and page breaking. Not
-implemented yet: [Status](../status.md) tracks it.
+Owns how a document is laid out: styles, units, flexbox, fonts, text and page breaking. Page sizes,
+units and the flexbox layout of views are built; the rest is not yet: [Status](../status.md) tracks
+it.
 
 The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hyphenate` packages
 (`vendor/react-pdf/packages/`) and pdfkit's fonts (`vendor/pdfkit/lib/font`).
 
 - Layout ports react-pdf's layout steps in their order, leaving out SVG, page templates and the
-  experimental pagination engine.
+  experimental pagination engine. Until page breaking lands, a page is laid out once, at its
+  size's height or, without one, as tall as its content: the layout react-pdf's pagination ends
+  with for a page whose content fits.
+- Each step is a function from one immutable tree to the next. Yoga's nodes live only while a page
+  is measured, and are freed after it.
 - Flexbox is computed by `yoga-layout`, the engine react-pdf uses, loaded through its asynchronous
   WebAssembly entry so it works in browsers. [Conventions](../engineering/conventions.md) says why it
   is a dependency.

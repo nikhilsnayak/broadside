@@ -1,7 +1,7 @@
 # PDF rendering
 
-Owns what `PdfRender.render` produces, what it matches and how that is proven. The writer is
-built; `PdfRender` is not yet: [Status](../status.md) tracks it.
+Owns what `PdfRender.render` produces, what it matches and how that is proven. `PdfRender` and the
+writer are built; what they draw grows with each slice in [Status](../status.md).
 
 The references are react-pdf's `render` package and the parts of pdfkit it drives
 (`vendor/react-pdf/packages/render`, `vendor/pdfkit/lib`).
@@ -10,6 +10,10 @@ The references are react-pdf's `render` package and the parts of pdfkit it drive
   finished file. It waits for everything and fails as
   [`EmailRender.render`](../email/rendering.md#waiting-and-failure) does. `compress`,
   on by default, compresses the content streams.
+- `creationDate` defaults to the `Clock`'s time, so a test with `TestClock` renders the same bytes
+  each run.
+- Drawing produces each page's content as a list of PDF operators, a value the writer then
+  serializes, rather than calling a drawing context as react-pdf calls pdfkit.
 - The writer ports the parts of pdfkit that react-pdf drives: objects, pages, the cross-reference
   table, metadata, standard fonts, images, links and vector drawing. It uses web APIs only:
   `CompressionStream("deflate")` compresses, so writing is asynchronous.

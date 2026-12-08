@@ -1,0 +1,339 @@
+// Ported from react-pdf's layout (packages/layout/src: steps/resolvePageSizes,
+// steps/resolveStyles, steps/resolvePagePaddings, steps/resolvePercentHeight,
+// steps/resolveDimensions, steps/resolveZIndex, yoga and node), MIT License, Copyright (c)
+// 2017-present Diego Muracciole.
+
+import { Effect } from 'effect';
+import {
+  Align,
+  Display,
+  Edge,
+  FlexDirection,
+  Gutter,
+  Justify,
+  loadYoga,
+  Overflow,
+  PositionType,
+  Wrap,
+} from 'yoga-layout/load';
+import type { Node as YogaNode, Yoga } from 'yoga-layout/load';
+
+import type { PageProps, Style } from '../Pdf.ts';
+import { pageSize } from './page.ts';
+import { percent, resolve } from './style.ts';
+import type { Container, Resolved } from './style.ts';
+
+export interface Node {
+  readonly style: Style | undefined;
+  readonly children: ReadonlyArray<Node>;
+}
+
+export interface Page {
+  readonly props: PageProps;
+  readonly style: Style | undefined;
+  readonly children: ReadonlyArray<Node>;
+}
+
+export interface Box {
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly left: number;
+  readonly width: number;
+  readonly height: number;
+  readonly paddingTop: number;
+  readonly paddingRight: number;
+  readonly paddingBottom: number;
+  readonly paddingLeft: number;
+  readonly marginTop: number;
+  readonly marginRight: number;
+  readonly marginBottom: number;
+  readonly marginLeft: number;
+  readonly borderTopWidth: number;
+  readonly borderRightWidth: number;
+  readonly borderBottomWidth: number;
+  readonly borderLeftWidth: number;
+}
+
+export interface Laid {
+  readonly style: Resolved;
+  readonly box: Box;
+  readonly children: ReadonlyArray<Laid>;
+}
+
+export interface LaidPage extends Laid {
+  readonly dpi: number;
+}
+
+let loading: Promise<Yoga> | undefined;
+
+export const yoga: Effect.Effect<Yoga> = Effect.promise(() => (loading ??= loadYoga()));
+
+interface Styled {
+  readonly style: Resolved;
+  readonly children: ReadonlyArray<Styled>;
+}
+
+const styled = (container: Container, node: Node): Styled => ({
+  style: resolve(container, node.style),
+  children: node.children.map((child) => styled(container, child)),
+});
+
+const fixedPercent = (value: number | string | undefined, of: number) => {
+  const share = percent(value);
+  return share === undefined ? value : (share / 100) * of;
+};
+
+const numeric = (value: number | string | undefined) => (typeof value === 'number' ? value : 0);
+
+type Setter = {
+  readonly fixed: (value: number) => void;
+  readonly percent: (value: number) => void;
+  readonly auto?: () => void;
+};
+
+const set = (value: number | string | undefined, setter: Setter) => {
+  if (value === undefined) {
+    return;
+  }
+  const share = percent(value);
+  if (share !== undefined) {
+    setter.percent(share);
+  } else if (value === 'auto') {
+    setter.auto?.();
+  } else {
+    setter.fixed(value as number);
+  }
+};
+
+const edges = [
+  ['Top', 'top', Edge.Top],
+  ['Right', 'right', Edge.Right],
+  ['Bottom', 'bottom', Edge.Bottom],
+  ['Left', 'left', Edge.Left],
+] as const;
+
+const aligns: Readonly<Record<string, Align>> = {
+  'flex-start': Align.FlexStart,
+  center: Align.Center,
+  'flex-end': Align.FlexEnd,
+  stretch: Align.Stretch,
+  baseline: Align.Baseline,
+  'space-between': Align.SpaceBetween,
+  'space-around': Align.SpaceAround,
+  'space-evenly': Align.SpaceEvenly,
+};
+
+const justifies: Readonly<Record<string, Justify>> = {
+  center: Justify.Center,
+  'flex-end': Justify.FlexEnd,
+  'space-between': Justify.SpaceBetween,
+  'space-around': Justify.SpaceAround,
+  'space-evenly': Justify.SpaceEvenly,
+};
+
+const directions: Readonly<Record<string, FlexDirection>> = {
+  row: FlexDirection.Row,
+  'row-reverse': FlexDirection.RowReverse,
+  'column-reverse': FlexDirection.ColumnReverse,
+};
+
+const wraps: Readonly<Record<string, Wrap>> = {
+  wrap: Wrap.Wrap,
+  'wrap-reverse': Wrap.WrapReverse,
+};
+
+const positions: Readonly<Record<string, PositionType>> = {
+  absolute: PositionType.Absolute,
+  relative: PositionType.Relative,
+  static: PositionType.Static,
+};
+
+const configure = (node: YogaNode, style: Resolved, height: number | string | undefined) => {
+  set(height, {
+    fixed: (v) => node.setHeight(v),
+    percent: (v) => node.setHeightPercent(v),
+    auto: () => node.setHeightAuto(),
+  });
+  set(style.width, {
+    fixed: (v) => node.setWidth(v),
+    percent: (v) => node.setWidthPercent(v),
+    auto: () => node.setWidthAuto(),
+  });
+  set(style.minWidth, {
+    fixed: (v) => node.setMinWidth(v),
+    percent: (v) => node.setMinWidthPercent(v),
+  });
+  set(style.maxWidth, {
+    fixed: (v) => node.setMaxWidth(v),
+    percent: (v) => node.setMaxWidthPercent(v),
+  });
+  set(style.minHeight, {
+    fixed: (v) => node.setMinHeight(v),
+    percent: (v) => node.setMinHeightPercent(v),
+  });
+  set(style.maxHeight, {
+    fixed: (v) => node.setMaxHeight(v),
+    percent: (v) => node.setMaxHeightPercent(v),
+  });
+  for (const [side, , edge] of edges) {
+    set(style[`margin${side}`], {
+      fixed: (v) => node.setMargin(edge, v),
+      percent: (v) => node.setMarginPercent(edge, v),
+      auto: () => node.setMarginAuto(edge),
+    });
+  }
+  for (const [side, , edge] of edges) {
+    set(style[`padding${side}`], {
+      fixed: (v) => node.setPadding(edge, v),
+      percent: (v) => node.setPaddingPercent(edge, v),
+    });
+  }
+  if (style.position !== undefined) {
+    node.setPositionType(positions[style.position] ?? PositionType.Relative);
+  }
+  for (const [, offset, edge] of edges) {
+    set(style[offset], {
+      fixed: (v) => node.setPosition(edge, v),
+      percent: (v) => node.setPositionPercent(edge, v),
+      auto: () => node.setPositionAuto(edge),
+    });
+  }
+  node.setDisplay(style.display === 'none' ? Display.None : Display.Flex);
+  node.setFlexDirection(directions[style.flexDirection ?? ''] ?? FlexDirection.Column);
+  node.setAlignSelf(aligns[style.alignSelf ?? ''] ?? Align.Auto);
+  node.setAlignContent(aligns[style.alignContent ?? ''] ?? Align.Auto);
+  node.setAlignItems(aligns[style.alignItems ?? ''] ?? Align.Stretch);
+  if (style.justifyContent !== undefined) {
+    node.setJustifyContent(justifies[style.justifyContent] ?? Justify.FlexStart);
+  }
+  node.setFlexWrap(wraps[style.flexWrap ?? ''] ?? Wrap.NoWrap);
+  if (style.overflow !== undefined) {
+    node.setOverflow(style.overflow === 'hidden' ? Overflow.Hidden : Overflow.Visible);
+  }
+  if (style.aspectRatio !== undefined) {
+    node.setAspectRatio(style.aspectRatio);
+  }
+  set(style.flexBasis, {
+    fixed: (v) => node.setFlexBasis(v),
+    percent: (v) => node.setFlexBasisPercent(v),
+    auto: () => node.setFlexBasisAuto(),
+  });
+  node.setFlexGrow(style.flexGrow || 0);
+  node.setFlexShrink(style.flexShrink ?? 1);
+  set(style.rowGap, {
+    fixed: (v) => node.setGap(Gutter.Row, v),
+    percent: (v) => node.setGapPercent(Gutter.Row, v),
+  });
+  set(style.columnGap, {
+    fixed: (v) => node.setGap(Gutter.Column, v),
+    percent: (v) => node.setGapPercent(Gutter.Column, v),
+  });
+};
+
+const build = (
+  create: () => YogaNode,
+  node: Styled,
+  height: number | string | undefined,
+): Built => {
+  const yogaNode = create();
+  configure(yogaNode, node.style, height);
+  const children = node.children.map((child) => {
+    const built = build(create, child, child.style.height);
+    yogaNode.insertChild(built.yogaNode, yogaNode.getChildCount());
+    return built;
+  });
+  return { yogaNode, style: node.style, children };
+};
+
+interface Built {
+  readonly yogaNode: YogaNode;
+  readonly style: Resolved;
+  readonly children: ReadonlyArray<Built>;
+}
+
+const zIndexOrder = (a: Laid, b: Laid) => {
+  const za = a.style.zIndex;
+  const zb = b.style.zIndex;
+  if (!za && !zb) {
+    return 0;
+  }
+  if (!za) {
+    return 1;
+  }
+  if (!zb) {
+    return -1;
+  }
+  return zb - za;
+};
+
+const persist = ({ yogaNode: node, style, children }: Built): Laid => ({
+  style,
+  box: {
+    paddingTop: node.getComputedPadding(Edge.Top) || numeric(style.paddingTop),
+    paddingRight: node.getComputedPadding(Edge.Right) || numeric(style.paddingRight),
+    paddingBottom: node.getComputedPadding(Edge.Bottom) || numeric(style.paddingBottom),
+    paddingLeft: node.getComputedPadding(Edge.Left) || numeric(style.paddingLeft),
+    marginTop: node.getComputedMargin(Edge.Top) || numeric(style.marginTop),
+    marginRight: node.getComputedMargin(Edge.Right) || numeric(style.marginRight),
+    marginBottom: node.getComputedMargin(Edge.Bottom) || numeric(style.marginBottom),
+    marginLeft: node.getComputedMargin(Edge.Left) || numeric(style.marginLeft),
+    borderTopWidth: node.getComputedBorder(Edge.Top),
+    borderRightWidth: node.getComputedBorder(Edge.Right),
+    borderBottomWidth: node.getComputedBorder(Edge.Bottom),
+    borderLeftWidth: node.getComputedBorder(Edge.Left),
+    top: node.getComputedTop() || 0,
+    right: node.getComputedRight() || 0,
+    bottom: node.getComputedBottom() || 0,
+    left: node.getComputedLeft() || 0,
+    width: node.getComputedWidth(),
+    height: node.getComputedHeight(),
+  },
+  children: children.map(persist).toSorted(zIndexOrder),
+});
+
+export const layoutPage = (yoga: Yoga, page: Page): LaidPage => {
+  const dpi = page.props.dpi || 72;
+  const size = pageSize(page.props, dpi);
+  const container: Container = {
+    width: size.width,
+    height: size.height ?? Number.NaN,
+    dpi,
+    remBase: 18,
+  };
+  const resolved = resolve(container, { ...page.style, ...size });
+  const style: Resolved = {
+    ...resolved,
+    paddingTop: fixedPercent(resolved.paddingTop, container.height),
+    paddingRight: fixedPercent(resolved.paddingRight, size.width),
+    paddingBottom: fixedPercent(resolved.paddingBottom, container.height),
+    paddingLeft: fixedPercent(resolved.paddingLeft, size.width),
+  };
+  const children = page.children.map((child) => {
+    const node = styled(container, child);
+    if (size.height === undefined) {
+      return node;
+    }
+    const area = size.height - numeric(style.paddingTop) - numeric(style.paddingBottom);
+    return { ...node, style: { ...node.style, height: fixedPercent(node.style.height, area) } };
+  });
+
+  const config = yoga.Config.create();
+  config.setPointScaleFactor(0);
+  const created: Array<YogaNode> = [];
+  const create = () => {
+    const node = yoga.Node.createWithConfig(config);
+    created.push(node);
+    return node;
+  };
+  try {
+    const root = build(create, { style, children }, size.height);
+    root.yogaNode.calculateLayout(undefined, undefined);
+    return { ...persist(root), dpi };
+  } finally {
+    for (const node of created) {
+      node.free();
+    }
+    config.free();
+  }
+};

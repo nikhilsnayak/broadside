@@ -4,14 +4,39 @@
   "private": true,
   "description": "PDF documents for effect/ui",
   "license": "MIT",
+  "files": [
+    "src/**/*.ts",
+    "dist/**/*.js",
+    "dist/**/*.js.map",
+    "dist/**/*.d.ts",
+    "dist/**/*.d.ts.map"
+  ],
   "type": "module",
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
-    "./internal/*": null
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts",
+    "./internal/*": null,
+    "./index": null
+  },
+  "publishConfig": {
+    "exports": {
+      "./package.json": "./package.json",
+      ".": "./dist/index.js",
+      "./*": "./dist/*.js",
+      "./internal/*": null,
+      "./index": null
+    },
+    "access": "public"
   },
   "scripts": {
+    "build": "vp pack",
+    "prepack": "vp pack",
     "test": "vp test"
+  },
+  "dependencies": {
+    "yoga-layout": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",

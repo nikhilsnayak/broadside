@@ -201,6 +201,9 @@ catalogs:
     vite-plus:
       specifier: 1.9.0
       version: 1.9.0
+    yoga-layout:
+      specifier: ^3.2.1
+      version: 3.2.1
 
 overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.0
@@ -244,6 +247,10 @@ importers:
         version: 1.9.0(@types/node@26.6.11)(@vitest/ui@5.1.2)(typescript@7.0.2)
 
   packages/pdf:
+    dependencies:
+      yoga-layout:
+        specifier: 'catalog:'
+        version: 3.2.1
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
@@ -1325,6 +1332,9 @@ packages:
       utf-8-validate:
         optional: true
 
+  yoga-layout@3.2.1:
+    resolution: {integrity: sha512-0LPOt3AxKqMdFBZA3HBAt/t/8vIKq7VaQYbuA8WxCgung+p9TVyKRYdpvCb80HcdTN2NkbIKbhNwKUfm3tQywQ==}
+
   yuku@0.29.0:
     resolution: {integrity: sha512-OH6BnKyiWne+Wl66epz46J1+QfmX1MGu238R/NUsMqsLA06xz2XiaTnFpa93w2y/iT7m39Z3nntSPCbMIH53Iw==}
     engines: {node: '>=16.4.0'}
@@ -2089,6 +2099,8 @@ snapshots:
   why-is-node-running@3.2.1: {}
 
   ws@8.23.1: {}
+
+  yoga-layout@3.2.1: {}
 
   yuku@0.29.0:
     optionalDependencies:

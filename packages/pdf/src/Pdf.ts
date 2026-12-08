@@ -1,0 +1,498 @@
+/**
+ * The PDF element vocabulary for `effect/ui`: a document, its pages and the
+ * views laid out on them, with styles that merge.
+ *
+ * Define a PDF template with `Pdf.component`, and type reusable view
+ * functions with `Pdf.H<Msg>`.
+ *
+ * **Example** (A template)
+ *
+ * ```ts
+ * import { Pdf } from "@broadside/pdf"
+ * import { Schema } from "effect"
+ *
+ * export const Invoice = Pdf.component({
+ *   name: "Invoice",
+ *   props: Schema.Struct({ number: Schema.Number }),
+ *   model: Schema.Struct({}),
+ *   message: Schema.Never
+ * }).make({
+ *   init: () => ({}),
+ *   update: {},
+ *   view: (h) =>
+ *     h.document.props({ title: `Invoice ${h.props.number}` })(
+ *       h.page.props({ size: "A4" }).style({ padding: 40 })(
+ *         h.view.style({ flexDirection: "row", gap: 12 })
+ *       )
+ *     )
+ * })
+ * ```
+ *
+ * @stability experimental
+ * @since 0.1.0
+ */
+import { Context } from 'effect';
+import { Component, View } from 'effect/ui';
+
+/**
+ * The PDF host marker. A document is rendered, never mounted, so the marker
+ * has no operations.
+ *
+ * @stability experimental
+ * @category services
+ * @since 0.1.0
+ */
+export class Host extends Context.Service<Host, Record<never, never>>()(
+  '@broadside/pdf/Pdf/Host',
+) {}
+
+/**
+ * A length: a number of points, or a string with a unit, `pt`, `in`, `mm`,
+ * `cm`, `px`, `vh`, `vw` or `rem`. A string without a unit is in points.
+ *
+ * @stability experimental
+ * @category styles
+ * @since 0.1.0
+ */
+export type Length = number | string;
+
+/**
+ * Styles: camelCase properties with lengths in points or with units, and
+ * percentages where flexbox takes them.
+ *
+ * **Details**
+ *
+ * Shorthands expand to their longhands where they appear: `margin`,
+ * `padding`, `gap` and `flex` take one to four values, as in
+ * CSS. `rem` is 18 points, and `vh` and `vw` are relative to the page's
+ * size. `px` converts at the page's `dpi`.
+ *
+ * Children are laid out in a column unless `flexDirection` says otherwise,
+ * and `flex: 1` means `flexGrow: 1, flexShrink: 1, flexBasis: 0`.
+ *
+ * @stability experimental
+ * @category styles
+ * @since 0.1.0
+ */
+export interface Style {
+  readonly display?: 'flex' | 'none' | undefined;
+  readonly position?: 'absolute' | 'relative' | 'static' | undefined;
+  readonly top?: Length | undefined;
+  readonly right?: Length | undefined;
+  readonly bottom?: Length | undefined;
+  readonly left?: Length | undefined;
+  readonly overflow?: 'hidden' | undefined;
+  readonly zIndex?: number | string | undefined;
+  readonly aspectRatio?: number | string | undefined;
+
+  readonly width?: Length | undefined;
+  readonly height?: Length | undefined;
+  readonly minWidth?: Length | undefined;
+  readonly minHeight?: Length | undefined;
+  readonly maxWidth?: Length | undefined;
+  readonly maxHeight?: Length | undefined;
+
+  readonly margin?: Length | undefined;
+  readonly marginHorizontal?: Length | undefined;
+  readonly marginVertical?: Length | undefined;
+  readonly marginTop?: Length | undefined;
+  readonly marginRight?: Length | undefined;
+  readonly marginBottom?: Length | undefined;
+  readonly marginLeft?: Length | undefined;
+
+  readonly padding?: Length | undefined;
+  readonly paddingHorizontal?: Length | undefined;
+  readonly paddingVertical?: Length | undefined;
+  readonly paddingTop?: Length | undefined;
+  readonly paddingRight?: Length | undefined;
+  readonly paddingBottom?: Length | undefined;
+  readonly paddingLeft?: Length | undefined;
+
+  readonly flex?: number | string | undefined;
+  readonly flexDirection?: 'row' | 'row-reverse' | 'column' | 'column-reverse' | undefined;
+  readonly flexWrap?: 'nowrap' | 'wrap' | 'wrap-reverse' | undefined;
+  readonly flexGrow?: number | string | undefined;
+  readonly flexShrink?: number | string | undefined;
+  readonly flexBasis?: Length | undefined;
+  readonly alignContent?:
+    | 'flex-start'
+    | 'flex-end'
+    | 'center'
+    | 'stretch'
+    | 'space-between'
+    | 'space-around'
+    | 'space-evenly'
+    | undefined;
+  readonly alignItems?: 'flex-start' | 'flex-end' | 'center' | 'stretch' | 'baseline' | undefined;
+  readonly alignSelf?:
+    | 'auto'
+    | 'flex-start'
+    | 'flex-end'
+    | 'center'
+    | 'baseline'
+    | 'stretch'
+    | undefined;
+  readonly justifyContent?:
+    | 'flex-start'
+    | 'flex-end'
+    | 'center'
+    | 'space-around'
+    | 'space-between'
+    | 'space-evenly'
+    | undefined;
+  readonly gap?: Length | undefined;
+  readonly rowGap?: Length | undefined;
+  readonly columnGap?: Length | undefined;
+}
+
+/**
+ * A named page size, at 72 points to the inch.
+ *
+ * @stability experimental
+ * @category props
+ * @since 0.1.0
+ */
+export type StandardPageSize =
+  | '4A0'
+  | '2A0'
+  | 'A0'
+  | 'A1'
+  | 'A2'
+  | 'A3'
+  | 'A4'
+  | 'A5'
+  | 'A6'
+  | 'A7'
+  | 'A8'
+  | 'A9'
+  | 'A10'
+  | 'B0'
+  | 'B1'
+  | 'B2'
+  | 'B3'
+  | 'B4'
+  | 'B5'
+  | 'B6'
+  | 'B7'
+  | 'B8'
+  | 'B9'
+  | 'B10'
+  | 'C0'
+  | 'C1'
+  | 'C2'
+  | 'C3'
+  | 'C4'
+  | 'C5'
+  | 'C6'
+  | 'C7'
+  | 'C8'
+  | 'C9'
+  | 'C10'
+  | 'RA0'
+  | 'RA1'
+  | 'RA2'
+  | 'RA3'
+  | 'RA4'
+  | 'SRA0'
+  | 'SRA1'
+  | 'SRA2'
+  | 'SRA3'
+  | 'SRA4'
+  | 'EXECUTIVE'
+  | 'FOLIO'
+  | 'LEGAL'
+  | 'LETTER'
+  | 'TABLOID'
+  | 'ID1';
+
+/**
+ * A page size: a name such as `"A4"` or `"letter"`, in upper or lower case;
+ * a number, for a square page; `[width, height]`; or `{ width, height }`.
+ * Lengths are in points or take `in`, `mm`, `cm` or `px`.
+ *
+ * **Details**
+ *
+ * Leaving the height out, or setting it to `0` or `"auto"`, makes the page as
+ * tall as its content.
+ *
+ * @stability experimental
+ * @category props
+ * @since 0.1.0
+ */
+export type PageSize =
+  | StandardPageSize
+  | Lowercase<StandardPageSize>
+  | number
+  | readonly [width: Length, height?: Length]
+  | { readonly width: Length; readonly height?: Length | undefined };
+
+/**
+ * The view of a page with which pages are laid out.
+ *
+ * @stability experimental
+ * @category props
+ * @since 0.1.0
+ */
+export type PageLayout =
+  | 'singlePage'
+  | 'oneColumn'
+  | 'twoColumnLeft'
+  | 'twoColumnRight'
+  | 'twoPageLeft'
+  | 'twoPageRight';
+
+/**
+ * What a viewer shows beside the pages when it opens the document.
+ *
+ * @stability experimental
+ * @category props
+ * @since 0.1.0
+ */
+export type PageMode =
+  | 'useNone'
+  | 'useOutlines'
+  | 'useThumbs'
+  | 'fullScreen'
+  | 'useOC'
+  | 'useAttachments';
+
+/**
+ * Props of `document`: the document's metadata.
+ *
+ * **Details**
+ *
+ * `creator` and `producer` default to `@broadside/pdf`, and `creationDate`
+ * to the time of the render, read from the `Clock`.
+ *
+ * @stability experimental
+ * @category props
+ * @since 0.1.0
+ */
+export interface DocumentProps {
+  readonly title?: string | undefined;
+  readonly author?: string | undefined;
+  readonly subject?: string | undefined;
+  readonly keywords?: string | undefined;
+  readonly creator?: string | undefined;
+  readonly producer?: string | undefined;
+  readonly language?: string | undefined;
+  readonly creationDate?: Date | undefined;
+  readonly modificationDate?: Date | undefined;
+  readonly pageMode?: PageMode | undefined;
+  readonly pageLayout?: PageLayout | undefined;
+}
+
+/**
+ * Props of `page`.
+ *
+ * **Details**
+ *
+ * `size` defaults to `"A4"`, and `orientation` to `"portrait"`;
+ * `"landscape"` swaps the width and height. `dpi`, 72 by default, sets the
+ * page's user unit and how `px` converts.
+ *
+ * @stability experimental
+ * @category props
+ * @since 0.1.0
+ */
+export interface PageProps {
+  readonly size?: PageSize | undefined;
+  readonly orientation?: 'portrait' | 'landscape' | undefined;
+  readonly dpi?: number | undefined;
+}
+
+/**
+ * Props of `view`. It has none yet besides its style.
+ *
+ * @stability experimental
+ * @category props
+ * @since 0.1.0
+ */
+export type ViewProps = Record<never, never>;
+
+/**
+ * The builder of every PDF element. `style` merges styles, and `prop` and
+ * `props` set the element's props, typed by `Props`.
+ *
+ * **Details**
+ *
+ * Every method returns a copy. Children can't be text.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
+export class Element<
+  out Msg,
+  out R = never,
+  out Tag extends string = string,
+  in out Props extends object = ViewProps,
+> extends View.ElementBuilder<Msg, R, Record<never, never>, unknown, Tag> {
+  /**
+   * Phantom: keeps the PDF methods through `View.WithRequirements`.
+   *
+   * @since 0.1.0
+   */
+  declare readonly '~With'?: Element<Msg, R | this['~Add'], Tag, Props>;
+  /**
+   * Merges style properties into the element's style. A property set again
+   * takes the new value, and `undefined` removes it.
+   *
+   * @since 0.1.0
+   */
+  style(style: Style): this {
+    const current = this.elementProps['style'] as Style | undefined;
+    return View.withFields(this, {
+      elementProps: { ...this.elementProps, style: { ...current, ...style } },
+    });
+  }
+  /**
+   * Sets a prop, or removes it with `undefined`.
+   *
+   * @since 0.1.0
+   */
+  override prop<K extends keyof Props & string>(name: K, value: Props[K]): this {
+    return super.prop(name, value);
+  }
+  /**
+   * Sets several props, as one `prop` call per key.
+   *
+   * @since 0.1.0
+   */
+  override props<A extends object>(
+    properties: A & { readonly [K in keyof A]: K extends keyof Props ? Props[K] : never },
+  ): this {
+    return super.props(properties);
+  }
+  /**
+   * Adds children. Text is rejected when the view is built.
+   *
+   * @since 0.1.0
+   */
+  children<This, const C extends ReadonlyArray<NoTextInput<Msg, unknown>>>(
+    this: This,
+    ...inputs: C
+  ): View.WithRequirements<This, View.Requirements<C[number]>>;
+  children(...inputs: ReadonlyArray<View.Input<Msg, unknown>>): unknown {
+    return View.withNoTextContent(this, inputs, vocabulary);
+  }
+}
+
+/**
+ * Any child of a PDF element: an element, a child component, an outlet, a
+ * builder, or a hole. Text isn't one.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
+export type NoTextInput<Msg, R = never> =
+  | View.Element<Msg, R>
+  | View.Child<Msg, R>
+  | View.Outlet
+  | View.ElementBuilder<Msg, R, any, any>
+  | false
+  | null
+  | undefined
+  | ReadonlyArray<
+      | View.Element<Msg, R>
+      | View.Child<Msg, R>
+      | View.Outlet
+      | View.ElementBuilder<Msg, R, any, any>
+      | false
+      | null
+      | undefined
+    >;
+
+/**
+ * The element builders the vocabulary adds to `h`, bound to a component's
+ * message type.
+ *
+ * **Details**
+ *
+ * A template's root is one `document`, whose children are `page`s. A page
+ * holds views, and views hold views.
+ *
+ * @stability experimental
+ * @category vocabulary
+ * @since 0.1.0
+ */
+export interface Tags<Msg> {
+  readonly document: View.Shorthand<Element<Msg, never, 'document', DocumentProps>>;
+  readonly page: View.Shorthand<Element<Msg, never, 'page', PageProps>>;
+  readonly view: View.Shorthand<Element<Msg, never, 'view', ViewProps>>;
+}
+
+/**
+ * The type-level PDF vocabulary.
+ *
+ * @stability experimental
+ * @category vocabulary
+ * @since 0.1.0
+ */
+export interface Elements extends View.Elements {
+  readonly Tags: Tags<this['Msg']>;
+  readonly Host: Host;
+}
+
+/**
+ * The view helper for reusable view functions, without a component
+ * definition: `<M>(h: Pdf.H<M>, ...)`.
+ *
+ * @stability experimental
+ * @category utility types
+ * @since 0.1.0
+ */
+export type H<Msg> = View.WithTags<Msg, unknown, Elements>;
+
+/**
+ * Phantom: carries `Elements` on the module, so the module namespace is a
+ * `View.Vocabulary<Elements>`. It's `undefined` at runtime.
+ *
+ * @stability experimental
+ * @category vocabulary
+ * @since 0.1.0
+ */
+export const Elements: Elements | undefined = undefined;
+
+/**
+ * The vocabulary's name.
+ *
+ * @stability experimental
+ * @category vocabulary
+ * @since 0.1.0
+ */
+export const name = 'pdf';
+
+/**
+ * The root element builders installed on `h`, one per tag.
+ *
+ * @stability experimental
+ * @category vocabulary
+ * @since 0.1.0
+ */
+export const tags: Readonly<Record<keyof Tags<unknown>, Element<any, any, any, any>>> = {
+  document: View.shorthand(new Element('document')),
+  page: View.shorthand(new Element('page')),
+  view: View.shorthand(new Element('view')),
+};
+
+/**
+ * The vocabulary alone: its name and its tags. `Pdf.component` passes it to
+ * `Component.define`.
+ *
+ * @stability experimental
+ * @category vocabulary
+ * @since 0.1.0
+ */
+export const vocabulary: View.Vocabulary<Elements> = { name, tags, textParents: [] };
+
+/**
+ * Defines a PDF template with the PDF vocabulary already supplied,
+ * equivalent to `Component.define({ ...options, elements: Pdf.vocabulary })`.
+ *
+ * @stability experimental
+ * @category constructors
+ * @since 0.1.0
+ */
+export const component: Component.Define<Elements> = Component.withElements(vocabulary);
