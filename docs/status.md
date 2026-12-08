@@ -5,7 +5,6 @@ links to them. Remove an entry once it's resolved.
 
 ## Unfinished
 
-- **Kit**: `Markdown`. ([Kit](library/kit.md))
 - **Preview server**: a Vite plugin with `Case` sample data. ([Product](product.md#scope))
 
 ## Open questions

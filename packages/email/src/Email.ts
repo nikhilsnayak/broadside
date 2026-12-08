@@ -218,6 +218,7 @@ export const containerTags = [
   'body',
   'center',
   'code',
+  'del',
   'div',
   'em',
   'h1',

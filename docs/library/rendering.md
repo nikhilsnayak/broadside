@@ -24,6 +24,18 @@ The render runs effect/ui's `Renderer.prerender` and writes its tree, as `render
 - `Button`'s Outlook spacing writes `hidden=""` for a bare `hidden`, and hair and zero-width spaces
   as characters, not `&#8202;` and `&#8203;` entities. The document is UTF-8, and react-email's
   preview writes its invisible characters the same way.
+- `Markdown` parses with effect/ui's `MarkdownParser`, not `marked`, and builds its elements with
+  `h` rather than injecting HTML. For ordinary CommonMark with GFM tables and strikethrough, its
+  output matches react-email's, with `<br/>`, `<hr/>`, `<img …/>` and `&#x27;` as everywhere else,
+  and no `data-id="react-email-markdown"`. It differs where `marked` passes more through or the
+  parsed document records less:
+  - Raw HTML, and a link or image whose URL `Markdown.isAllowedUrl` rejects, are written as text,
+    not markup. An HTML comment is left out. An entity is written as its character.
+  - A list is loose, with paragraphs in its items, only when an item has two paragraphs. The
+    document doesn't record the blank lines that otherwise loosen a list.
+  - A `markdownCustomStyles` value that is `undefined`, `null`, `false` or `""` is left out, as in
+    `.style()`, where react-email writes it.
+  - The source is a `source` prop, not children, so it's typed as a string.
 - A URL attribute, such as `href` or `src`, holding a `javascript:` or `vbscript:` URL is left out,
   as `Html` does.
 

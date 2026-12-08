@@ -66,6 +66,12 @@ export * from './Link.ts';
  * @stability experimental
  * @since 0.1.0
  */
+export * from './Markdown.ts';
+
+/**
+ * @stability experimental
+ * @since 0.1.0
+ */
 export * from './Row.ts';
 
 /**

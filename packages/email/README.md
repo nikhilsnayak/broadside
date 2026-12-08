@@ -12,8 +12,8 @@ text.
 - `EmailRender`: `render`, which renders a template with its props to the HTML document a mail
   client reads, and `plainText`, which renders it to the email's text part
 - `effect-ui-email/kit`: email components, called with the template's `h`, such as `Body`,
-  `Container`, `Section`, `Row`, `Column`, `Heading`, `Text`, `Hr`, `Img`, `Link`, `Button`
-  and `CodeInline`
+  `Container`, `Section`, `Row`, `Column`, `Heading`, `Text`, `Hr`, `Img`, `Link`, `Button`,
+  `CodeInline` and `Markdown`
 
 ## Credits
 
