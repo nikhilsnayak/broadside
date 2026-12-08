@@ -177,6 +177,8 @@ const previewMaxLength = 200;
  * email's title when no `Head.title` is set. An email has one `<title>`, so a
  * `Head.title` wins over the preview.
  *
+ * Ported from react-email's `Preview` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ *
  * @stability experimental
  * @category constructors
  * @since 0.1.0
@@ -214,6 +216,8 @@ export const preview = (
  *
  * Gmail, Yahoo and Outlook on Windows don't load web fonts: they use the
  * fallbacks.
+ *
+ * Ported from react-email's `Font` component, MIT License, Copyright 2024 Plus Five Five, Inc.
  *
  * @stability experimental
  * @category constructors

@@ -34,11 +34,6 @@ writeFileSync('welcome.txt', await Effect.runPromise(EmailRender.plainText(Welco
 
 ## Credits
 
-Parts of this package are ported from two MIT-licensed projects:
-
-- [react-email](https://github.com/resend/react-email), Copyright 2024 Plus Five Five, Inc: the
-  components, their props, defaults and output, and the `Font` and `Preview` behaviour behind
-  `EmailHead.font` and `EmailHead.preview`.
-- [Effect](https://github.com/Effect-TS/effect), Copyright (c) 2023 Effectful Technologies Inc: the head
-  fold in `src/internal/headFold.ts`, from `effect/src/ui/internal/headFold.ts`, and the patterns of
-  `effect/ui`'s `Html` and `HtmlHead`, which `Email` and `EmailHead` follow.
+The email components, their props, defaults and rendered output, and the plain-text conversion are
+ported from [react-email](https://github.com/resend/react-email), MIT License, Copyright 2024 Plus
+Five Five, Inc. Each ported module credits its source.

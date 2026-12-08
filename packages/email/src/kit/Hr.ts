@@ -1,6 +1,8 @@
 /**
  * A horizontal rule: a thin grey line across the content.
  *
+ * Ported from react-email's `Hr` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ *
  * @stability experimental
  * @since 0.1.0
  */

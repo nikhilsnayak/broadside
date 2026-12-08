@@ -1,6 +1,8 @@
 /**
  * A column of a `Row`: a table cell.
  *
+ * Ported from react-email's `Column` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ *
  * @stability experimental
  * @since 0.1.0
  */

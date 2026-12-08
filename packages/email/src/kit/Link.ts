@@ -1,6 +1,8 @@
 /**
  * A link that opens in a new tab, in blue without an underline.
  *
+ * Ported from react-email's `Link` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ *
  * @stability experimental
  * @since 0.1.0
  */

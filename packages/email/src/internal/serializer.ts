@@ -1,3 +1,5 @@
+// The document, head, preview and font markup are ported from react-email's `Html`, `Head`,
+// `Preview` and `Font` components, MIT License, Copyright 2024 Plus Five Five, Inc.
 import type { Renderer } from 'effect/ui';
 
 import * as EmailHead from '../EmailHead.ts';

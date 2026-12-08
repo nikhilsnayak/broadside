@@ -1,6 +1,8 @@
 /**
  * A heading, `<h1>` to `<h6>`, with margin shorthands.
  *
+ * Ported from react-email's `Heading` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ *
  * @stability experimental
  * @since 0.1.0
  */

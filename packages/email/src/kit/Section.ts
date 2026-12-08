@@ -1,6 +1,8 @@
 /**
  * A full-width block of the email: a presentation table with one cell.
  *
+ * Ported from react-email's `Section` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ *
  * @stability experimental
  * @since 0.1.0
  */

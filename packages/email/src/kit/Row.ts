@@ -1,6 +1,8 @@
 /**
  * A row of `Column`s: a full-width presentation table with one row.
  *
+ * Ported from react-email's `Row` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ *
  * @stability experimental
  * @since 0.1.0
  */

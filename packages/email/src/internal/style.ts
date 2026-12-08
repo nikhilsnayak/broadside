@@ -1,3 +1,5 @@
+// The unitless properties are React DOM's,
+// MIT License, Copyright (c) Meta Platforms, Inc. and affiliates.
 const unitless: ReadonlySet<string> = new Set([
   'animationIterationCount',
   'aspectRatio',

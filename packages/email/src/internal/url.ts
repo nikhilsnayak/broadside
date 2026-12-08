@@ -1,3 +1,5 @@
+// Ported from Effect's `effect/src/ui/html/internal/url.ts`,
+// MIT License, Copyright (c) 2023 Effectful Technologies Inc.
 // oxlint-disable-next-line no-control-regex
 const ignored = /[\u0000-\u0020]/gu;
 const schemePattern = /^[a-zA-Z][a-zA-Z0-9+.-]*$/u;

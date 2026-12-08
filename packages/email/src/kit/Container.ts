@@ -1,6 +1,8 @@
 /**
  * A centred column for the email's content, 37.5em wide at most.
  *
+ * Ported from react-email's `Container` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ *
  * @stability experimental
  * @since 0.1.0
  */

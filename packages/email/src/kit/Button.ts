@@ -1,6 +1,8 @@
 /**
  * A link styled as a button, padded in Outlook too.
  *
+ * Ported from react-email's `Button` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ *
  * @stability experimental
  * @since 0.1.0
  */

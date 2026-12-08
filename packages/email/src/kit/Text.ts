@@ -1,6 +1,8 @@
 /**
  * A paragraph: 14px text on a 24px line, 16px above and below.
  *
+ * Ported from react-email's `Text` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ *
  * @stability experimental
  * @since 0.1.0
  */

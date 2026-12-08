@@ -1,6 +1,8 @@
 /**
  * Markdown, rendered to styled email markup.
  *
+ * Ported from react-email's `Markdown` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ *
  * @stability experimental
  * @since 0.1.0
  */

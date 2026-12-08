@@ -1,3 +1,5 @@
+// Ported from Effect's `effect/src/ui/internal/headFold.ts`,
+// MIT License, Copyright (c) 2023 Effectful Technologies Inc.
 import type { Head } from 'effect/ui';
 
 export interface Folding<E, H> {

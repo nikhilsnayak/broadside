@@ -1,6 +1,8 @@
 /**
  * The email's `<body>`, with its content in a full-width table cell.
  *
+ * Ported from react-email's `Body` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ *
  * @stability experimental
  * @since 0.1.0
  */

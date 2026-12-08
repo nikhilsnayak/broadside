@@ -26,9 +26,12 @@ the owning topic names and follow it; say which one a change follows.
 - Every public export has JSDoc in effect/ui's form: a summary, then `**Details**`, `**Example**` and
   `**Gotchas**` as needed, with `@stability experimental`, `@category` and `@since`. `@since` is this
   package's version.
-- There are no other comments, apart from lint directives.
+- There are no other comments, apart from lint directives and credits.
 - Public docs, the JSDoc and the package `README.md`, describe the library's behaviour on its own
   terms. They don't name the projects it follows, such as react-email, React or `Html`; those
-  belong in `docs/`, and the projects it ports from only in the README's credits.
-- Code ported from react-email or Effect credits its project, under its MIT license, in the package
-  `README.md`.
+  belong in `docs/`. Credits are the exception.
+- Code ported or copied from another project credits it where it lands, with its license and
+  copyright: in the module's JSDoc, in the identifier's when only part of a module is ported, or in a
+  comment heading an internal module. Following a pattern or matching output isn't copying.
+- The READMEs credit react-email, whose components the library ports. effect/ui is what the library
+  is built on, not a credit.

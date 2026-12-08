@@ -1,6 +1,8 @@
 /**
  * An image, as a block without a border or outline.
  *
+ * Ported from react-email's `Img` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ *
  * @stability experimental
  * @since 0.1.0
  */

@@ -1,3 +1,5 @@
+// Ported from react-email's `render/src/shared/utils/unstable-to-plain-text.ts`,
+// MIT License, Copyright 2024 Plus Five Five, Inc.
 import type { Renderer } from 'effect/ui';
 
 import { roots, written } from './serializer.ts';

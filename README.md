@@ -20,6 +20,12 @@ pnpm run ready
 `pnpm run ready` checks formatting, lint and types, and runs the tests. `pnpm vendor:sync all`
 refreshes the pinned Effect and react-email sources under `vendor/`, which are read-only reference material.
 
+## Credits
+
+The email components, their props, defaults and rendered output, and the plain-text conversion are
+ported from [react-email](https://github.com/resend/react-email), MIT License, Copyright 2024 Plus
+Five Five, Inc.
+
 ## License
 
 [MIT](LICENSE)

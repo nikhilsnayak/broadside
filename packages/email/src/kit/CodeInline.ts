@@ -1,6 +1,8 @@
 /**
  * Inline code.
  *
+ * Ported from react-email's `CodeInline` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ *
  * @stability experimental
  * @since 0.1.0
  */
