@@ -173,13 +173,9 @@ const previewMaxLength = 200;
  *
  * **Details**
  *
- * With `useTitleTag`, which defaults to `true` as in react-email's `Preview`,
- * the preview is also the email's title when no `Head.title` is set.
- *
- * **Gotchas**
- *
- * react-email writes a second `<title>` when an email has both a title and a
- * preview. The title wins here, and the email has one `<title>`.
+ * With `useTitleTag`, which defaults to `true`, the preview is also the
+ * email's title when no `Head.title` is set. An email has one `<title>`, so a
+ * `Head.title` wins over the preview.
  *
  * @stability experimental
  * @category constructors
@@ -272,8 +268,7 @@ export const meta = (
  * **Details**
  *
  * Entries share one tag per `key`, or per CSS text without a key. `</style`
- * is escaped as `<\/style`, CRLF and CR become LF, and NUL becomes U+FFFD, as
- * `HtmlHead.style` does.
+ * is escaped as `<\/style`, CRLF and CR become LF, and NUL becomes U+FFFD.
  *
  * **Example** (Stacking columns on small screens)
  *

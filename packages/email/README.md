@@ -1,6 +1,6 @@
 # `effect-ui-email`
 
-An email vocabulary for `effect/ui`, with react-email's components.
+Email templates for `effect/ui`: an email vocabulary, head entries and a renderer to HTML.
 
 ## Modules
 

@@ -139,8 +139,8 @@ export class VoidElement<
    *
    * **Details**
    *
-   * The attribute holds the declarations, as `Html`'s `style` does, written as
-   * React writes them: camelCase names become kebab-case, and a number other
+   * The attribute holds the declarations: camelCase names become kebab-case,
+   * and a number other
    * than `0` gets `px` unless the property is unitless, such as `lineHeight`.
    * A property set again keeps its place and takes the new value, as an object
    * spread does. `undefined`, `null`, `false` and `""` remove it.

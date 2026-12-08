@@ -229,5 +229,8 @@ the owning topic names and follow it; say which one a change follows.
   `**Gotchas**` as needed, with `@stability experimental`, `@category` and `@since`. `@since` is this
   package's version.
 - There are no other comments, apart from lint directives.
+- Public docs, the JSDoc and the package `README.md`, describe the library's behaviour on its own
+  terms. They don't name the projects it follows, such as react-email, React or `Html`; those
+  belong in `docs/`, and the projects it ports from only in the README's credits.
 - Code ported from react-email or Effect credits its project, under its MIT license, in the package
   `README.md`.

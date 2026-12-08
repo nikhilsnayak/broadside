@@ -2,7 +2,7 @@
   "name": "effect-ui-email",
   "version": "0.1.0",
   "private": true,
-  "description": "Email vocabulary for effect/ui, with react-email's components",
+  "description": "Email templates for effect/ui: an email vocabulary, head entries and a renderer to HTML",
   "license": "MIT",
   "repository": {
     "type": "git",
