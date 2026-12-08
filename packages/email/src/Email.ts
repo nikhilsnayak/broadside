@@ -31,6 +31,7 @@ import { Component, View } from 'effect/ui';
 
 import * as EmailHead from './EmailHead.ts';
 import type { CssProperty } from './internal/cssProperty.ts';
+import { merge } from './internal/style.ts';
 
 /**
  * The email host marker. An email is rendered, never mounted, so the marker
@@ -96,32 +97,9 @@ const mergeStyle = <B extends View.ElementBuilder<any, any, any, any>>(
   builder: B,
   style: Style,
 ): B => {
-  const current = builder.elementProps.style as Readonly<Record<string, StyleValue>> | undefined;
-  let next: Record<string, StyleValue> | undefined;
-  for (const [property, value] of Object.entries(style)) {
-    if (
-      value === undefined &&
-      (current === undefined || !Object.hasOwn(next ?? current, property))
-    ) {
-      continue;
-    }
-    next ??= { ...current };
-    if (value === undefined) {
-      Reflect.deleteProperty(next, property);
-    } else {
-      next[property] = value;
-    }
-  }
-  if (next === undefined) {
-    return builder;
-  }
-  const props: Record<string, unknown> = { ...builder.elementProps };
-  if (Object.keys(next).length === 0) {
-    Reflect.deleteProperty(props, 'style');
-  } else {
-    props.style = next;
-  }
-  return View.withFields(builder, { elementProps: props });
+  const current = builder.elementAttrs.style;
+  const next = merge(current, style);
+  return next === current ? builder : builder.attr('style', next);
 };
 
 /**
@@ -157,13 +135,18 @@ export class VoidElement<
     return this.attr('id', id);
   }
   /**
-   * Merges inline styles into the ones set before.
+   * Merges inline styles into the `style` attribute.
    *
    * **Details**
    *
-   * A property set again keeps its place and takes the new value, as an
-   * object spread does. `undefined` removes a property. The styles are
-   * written to the `style` attribute when the email is rendered.
+   * The attribute holds the declarations, as `Html`'s `style` does, written as
+   * React writes them: camelCase names become kebab-case, and a number other
+   * than `0` gets `px` unless the property is unitless, such as `lineHeight`.
+   * A property set again keeps its place and takes the new value, as an object
+   * spread does. `undefined`, `null`, `false` and `""` remove it.
+   *
+   * Declarations already in the attribute, from `attr("style", ...)`, are kept
+   * and merged by property name.
    *
    * @since 0.1.0
    */

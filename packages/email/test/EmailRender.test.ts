@@ -1,0 +1,240 @@
+import { assert, describe, it } from '@effect/vitest';
+import { Effect, Schema } from 'effect';
+import { Email, EmailHead, EmailRender } from 'effect-ui-email';
+import { Head, type View } from 'effect/ui';
+
+const pad = (count: number) => ' ‌​‍﻿'.repeat(count);
+
+const withoutReactMarkers = (html: string) =>
+  html.replaceAll(/<!--(?:\$|\/\$|html|head|body| )-->/gu, '');
+
+const reactEmail = {
+  minimal: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/></head><body><!--$--><!--html--><!--head--><!--body--><p>x</p><!--/$--></body></html>`,
+  previewTitle: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/><meta name="description" content="d"/><title>Your order has shipped</title><style>
+    @font-face {
+      font-family: 'Roboto';
+      font-style: normal;
+      font-weight: 700;
+      mso-font-alt: 'Arial';
+      src: url(https://example.com/r.woff2) format('woff2');
+    }
+
+    * {
+      font-family: 'Roboto', Arial, sans-serif;
+    }
+  </style><style>.a{color:red}</style></head><body style="background-color:#fff"><!--$--><!--html--><!--head--><div style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0" data-skip-in-text="true">Your order has shipped<div>${pad(178)}</div></div><!--body--><p>Tom &amp; &quot;Jerry&quot; said it&#x27;s 5 &lt; 6 &gt; 4</p><!--/$--></body></html>`,
+  titleNoPreviewTitle: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="rtl" lang="fr"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/><title>Order</title><style>
+    @font-face {
+      font-family: 'Inter';
+      font-style: normal;
+      font-weight: 400;
+      mso-font-alt: 'Verdana';
+      
+    }
+
+    * {
+      font-family: 'Inter', Verdana;
+    }
+  </style></head><body><!--$--><!--html--><!--head--><div style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0" data-skip-in-text="true">Hidden<div>${pad(194)}</div></div><!--body--><p>x</p><!--/$--></body></html>`,
+  longPreview: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/><title>yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy</title></head><body><!--$--><!--html--><!--head--><div style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0" data-skip-in-text="true">yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy</div><!--body--><p>x</p><!--/$--></body></html>`,
+  elements: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/></head><body><!--$--><!--html--><!--head--><!--body--><table align="center" width="100%" cellPadding="0" cellSpacing="0" role="presentation" style="max-width:600px;margin:0 auto"><tbody><tr><td valign="top" style="padding:0;line-height:1.5;font-size:14px;opacity:0.5;-webkit-text-size-adjust:100%;mso-padding-alt:0px;color:red"><a href="https://example.com?a=1&amp;b=2" target="_blank" style="text-decoration:none">Link</a><br/><img alt="Logo" src="https://example.com/l.png" width="48" height="48"/><hr style="border:none"/></td></tr></tbody></table><!--/$--></body></html>`,
+  titleAndMeta: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/><title>Tom &amp; Jerry&#x27;s &quot;show&quot;</title><meta name="description" content="a &quot;b&quot; &amp; c&#x27;s"/><meta property="og:title" content="OG"/></head><body><!--$--><!--html--><!--head--><!--body--><p>x</p><!--/$--></body></html>`,
+  attributeRules: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/></head><body><!--$--><!--html--><!--head--><!--body--><a href="" title="a &quot;b&quot; &amp; c&#x27;s &lt;d&gt;">a</a><img alt="none"/><p data-ok="y">p</p><!--/$--></body></html>`,
+};
+
+const template = (
+  view: (h: Email.H<never>) => View.Content<never, never>,
+  head: () => ReadonlyArray<EmailHead.Entry> = () => [],
+) =>
+  Email.component({ name: 'Template', model: Schema.Struct({}), message: Schema.Never }).make({
+    init: () => ({}),
+    update: {},
+    head,
+    view,
+  });
+
+const rendered = (...args: Parameters<typeof template>) =>
+  EmailRender.render(template(...args), {});
+
+describe("react-email 6.11.19's output", () => {
+  it.effect('a bare email', () =>
+    Effect.gen(function* () {
+      const html = yield* rendered((h) => h.body(h.p('x')));
+      assert.strictEqual(html, withoutReactMarkers(reactEmail.minimal));
+    }),
+  );
+
+  it.effect('meta, a web font, a style, the preview as title, and escaped text', () =>
+    Effect.gen(function* () {
+      const html = yield* rendered(
+        (h) =>
+          h.body
+            .style({ backgroundColor: '#fff' })
+            .children(h.p(`Tom & "Jerry" said it's 5 < 6 > 4`)),
+        () => [
+          EmailHead.meta({ name: 'description', content: 'd' }),
+          EmailHead.font({
+            fontFamily: 'Roboto',
+            fallbackFontFamily: ['Arial', 'sans-serif'],
+            webFont: { url: 'https://example.com/r.woff2', format: 'woff2' },
+            fontWeight: 700,
+          }),
+          EmailHead.style('.a{color:red}'),
+          EmailHead.preview('Your order has shipped'),
+        ],
+      );
+      assert.strictEqual(html, withoutReactMarkers(reactEmail.previewTitle));
+    }),
+  );
+
+  it.effect('a title, lang and dir, a font without a web font, and a preview off the title', () =>
+    Effect.gen(function* () {
+      const html = yield* rendered(
+        (h) => h.body(h.p('x')),
+        () => [
+          EmailHead.lang('fr'),
+          EmailHead.dir('rtl'),
+          Head.title('Order'),
+          EmailHead.font({ fontFamily: 'Inter', fallbackFontFamily: 'Verdana' }),
+          EmailHead.preview('Hidden', { useTitleTag: false }),
+        ],
+      );
+      assert.strictEqual(html, withoutReactMarkers(reactEmail.titleNoPreviewTitle));
+    }),
+  );
+
+  it.effect('a preview of 200 characters or more, without padding', () =>
+    Effect.gen(function* () {
+      const html = yield* rendered(
+        (h) => h.body(h.p('x')),
+        () => [EmailHead.preview('y'.repeat(205))],
+      );
+      assert.strictEqual(html, withoutReactMarkers(reactEmail.longPreview));
+    }),
+  );
+
+  it.effect('attributes in order, styles as React writes them, and void tags', () =>
+    Effect.gen(function* () {
+      const html = yield* rendered((h) =>
+        h.body(
+          h.table
+            .attr('align', 'center')
+            .attr('width', '100%')
+            .attr('cellPadding', '0')
+            .attr('cellSpacing', '0')
+            .attr('role', 'presentation')
+            .style({ maxWidth: 600, margin: '0 auto' })
+            .children(
+              h.tbody(
+                h.tr(
+                  h.td
+                    .attr('valign', 'top')
+                    .style({
+                      padding: 0,
+                      lineHeight: 1.5,
+                      fontSize: 14,
+                      opacity: 0.5,
+                      WebkitTextSizeAdjust: '100%',
+                      msoPaddingAlt: '0px',
+                      color: ' red ',
+                    })
+                    .children(
+                      h.a
+                        .attr('href', 'https://example.com?a=1&b=2')
+                        .attr('target', '_blank')
+                        .style({ textDecoration: 'none' })
+                        .children('Link'),
+                      h.br,
+                      h.img
+                        .attr('alt', 'Logo')
+                        .attr('src', 'https://example.com/l.png')
+                        .attr('width', '48')
+                        .attr('height', '48'),
+                      h.hr.style({ border: 'none' }),
+                    ),
+                ),
+              ),
+            ),
+        ),
+      );
+      assert.strictEqual(html, withoutReactMarkers(reactEmail.elements));
+    }),
+  );
+
+  it.effect('the title before meta, a property meta, and escaped head text', () =>
+    Effect.gen(function* () {
+      const html = yield* rendered(
+        (h) => h.body(h.p('x')),
+        () => [
+          EmailHead.meta({ name: 'description', content: `a "b" & c's` }),
+          Head.title(`Tom & Jerry's "show"`),
+          EmailHead.meta({ property: 'og:title', content: 'OG' }),
+        ],
+      );
+      assert.strictEqual(html, withoutReactMarkers(reactEmail.titleAndMeta));
+    }),
+  );
+
+  it.effect('escaped attribute values, and the attributes React leaves out', () =>
+    Effect.gen(function* () {
+      const html = yield* rendered((h) =>
+        h.body(
+          h.a.attr('href', '').attr('title', `a "b" & c's <d>`).children('a'),
+          h.img.attr('src', '').attr('alt', 'none'),
+          h.p.attr('onclick', 'x').attr('x"><img', 'y').attr('data-ok', 'y').children('p'),
+        ),
+      );
+      assert.strictEqual(html, withoutReactMarkers(reactEmail.attributeRules));
+    }),
+  );
+});
+
+const documentOf = (body: string) =>
+  `${withoutReactMarkers(reactEmail.minimal).split('<body>')[0]}${body}</html>`;
+
+describe('render', () => {
+  it.effect('puts a root that is not a body in a body', () =>
+    Effect.gen(function* () {
+      const html = yield* rendered((h) => h.p('x'));
+      assert.strictEqual(html, documentOf('<body><p>x</p></body>'));
+    }),
+  );
+
+  it.effect('omits javascript: and vbscript: URLs, as Html does', () =>
+    Effect.gen(function* () {
+      const html = yield* rendered((h) =>
+        h.body(
+          h.a.attr('href', ' JavaScript:alert(1)').children('a'),
+          h.img.attr('src', 'vbscript:x'),
+          h.a.attr('href', 'https://example.com').children('b'),
+        ),
+      );
+      assert.strictEqual(
+        html,
+        documentOf('<body><a>a</a><img/><a href="https://example.com">b</a></body>'),
+      );
+    }),
+  );
+
+  it.effect('writes mso children inside an Outlook conditional comment', () =>
+    Effect.gen(function* () {
+      const html = yield* rendered((h) => h.body(h.mso(h.i('x')), h.p('y')));
+      assert.strictEqual(
+        html,
+        documentOf('<body><!--[if mso]><i>x</i><![endif]--><p>y</p></body>'),
+      );
+    }),
+  );
+
+  it.effect("writes a child template's markup in place", () =>
+    Effect.gen(function* () {
+      const Footer = Email.component({
+        name: 'Footer',
+        model: Schema.Struct({}),
+        message: Schema.Never,
+      }).make({ init: () => ({}), update: {}, view: (h) => h.p('Unsubscribe') });
+      const html = yield* rendered((h) => h.body(h.p('Hi'), Footer(h, {}), h.p('Bye')));
+      assert.strictEqual(html, documentOf('<body><p>Hi</p><p>Unsubscribe</p><p>Bye</p></body>'));
+    }),
+  );
+});

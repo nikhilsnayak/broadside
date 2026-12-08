@@ -16,3 +16,9 @@ export * as Email from './Email.ts';
  * @since 0.1.0
  */
 export * as EmailHead from './EmailHead.ts';
+
+/**
+ * @stability experimental
+ * @since 0.1.0
+ */
+export * as EmailRender from './EmailRender.ts';

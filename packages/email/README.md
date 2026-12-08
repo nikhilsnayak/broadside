@@ -8,6 +8,8 @@ An email vocabulary for `effect/ui`, with react-email's components.
   more), `h.mso` for Outlook-only markup, and `Email.Host`
 - `EmailHead`: head entries (`preview`, `font`, `meta`, `style`, `lang` and `dir`), and the fold that
   merges a template tree's entries into one `EmailHead`
+- `EmailRender`: `render`, which renders a template with its props to the HTML document a mail
+  client reads
 
 ## Credits
 

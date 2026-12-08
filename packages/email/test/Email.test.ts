@@ -30,26 +30,25 @@ describe('style', () => {
       const p = yield* rootOf((h) =>
         h.p.style({ color: 'red', margin: 0 }).style({ padding: 12, color: 'blue' }),
       );
-      assert.deepStrictEqual(Object.entries(p.props.style as object), [
-        ['color', 'blue'],
-        ['margin', 0],
-        ['padding', 12],
-      ]);
+      assert.deepStrictEqual(p.attrs, { style: 'color:blue;margin:0;padding:12px' });
     }),
   );
 
-  it.effect('removes a property set to undefined', () =>
+  it.effect('removes a property set to undefined, null, false or ""', () =>
     Effect.gen(function* () {
       const p = yield* rootOf((h) =>
-        h.p.style({ color: 'red', margin: 0 }).style({ color: undefined }),
+        h.p
+          .style({ color: 'red', margin: 0, padding: 4, border: 'none', width: 10 })
+          .style({ color: undefined, padding: null, border: false, width: '' }),
       );
-      assert.deepStrictEqual(p.props, { style: { margin: 0 } });
+      assert.deepStrictEqual(p.attrs, { style: 'margin:0' });
     }),
   );
 
-  it.effect('removes the style prop when no property is left', () =>
+  it.effect('removes the style attribute when no property is left', () =>
     Effect.gen(function* () {
       const p = yield* rootOf((h) => h.p.style({ color: 'red' }).style({ color: undefined }));
+      assert.deepStrictEqual(p.attrs, {});
       assert.deepStrictEqual(p.props, {});
     }),
   );
@@ -60,11 +59,23 @@ describe('style', () => {
     assert.strictEqual(p.style({ color: undefined }), p);
   });
 
+  it.effect('merges into declarations set with attr, by property name', () =>
+    Effect.gen(function* () {
+      const p = yield* rootOf((h) =>
+        h.p
+          .attr('style', 'position:absolute; COLOR: red;background:url(a;b.png)')
+          .style({ color: 'blue', margin: 0 }),
+      );
+      assert.deepStrictEqual(p.attrs, {
+        style: 'position:absolute;color:blue;background:url(a;b.png);margin:0',
+      });
+    }),
+  );
+
   it.effect('styles void tags', () =>
     Effect.gen(function* () {
       const img = yield* rootOf((h) => h.img.style({ display: 'block' }).class('logo'));
-      assert.deepStrictEqual(img.props, { style: { display: 'block' } });
-      assert.strictEqual(img.attrs.class, 'logo');
+      assert.deepStrictEqual(img.attrs, { style: 'display:block', class: 'logo' });
     }),
   );
 });
