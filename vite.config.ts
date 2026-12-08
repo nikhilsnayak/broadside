@@ -14,7 +14,7 @@ export default defineConfig({
   lint: {
     extends: [recommended],
     jsPlugins: [
-      { name: 'cave-stack', specifier: '@cave-stack/oxlint-plugin' },
+      { name: 'effect-ui-email', specifier: '@effect-ui-email/oxlint-plugin' },
       { name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' },
     ],
     ignorePatterns: ['**/vendor/**', '**/node_modules/**', '**/dist/**'],
@@ -25,8 +25,8 @@ export default defineConfig({
     rules: {
       curly: 'error',
       'import/no-duplicates': 'error',
-      'cave-stack/no-nested-function-declaration': 'error',
-      'cave-stack/no-inline-yield': 'error',
+      'effect-ui-email/no-nested-function-declaration': 'error',
+      'effect-ui-email/no-inline-yield': 'error',
       'vite-plus/prefer-vite-plus-imports': 'error',
       'effecttsgo/unstable-api-usage': 'off',
       'effecttsgo/experimental-api-usage': 'off',

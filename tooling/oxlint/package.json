@@ -1,9 +1,9 @@
 {
-  "name": "@cave-stack/oxlint-plugin",
+  "name": "@effect-ui-email/oxlint-plugin",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": "./src/cave-stack.js",
+  "exports": "./src/effect-ui-email.js",
   "scripts": {
     "test": "vp test"
   },

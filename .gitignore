@@ -32,5 +32,3 @@ dist-ssr
 # AI agent worktrees
 .claude/worktrees/
 
-# Local Alchemy state
-.alchemy/

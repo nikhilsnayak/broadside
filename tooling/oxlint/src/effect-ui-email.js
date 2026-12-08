@@ -70,7 +70,7 @@ const noNestedFunctionDeclaration = {
 };
 
 export default {
-  meta: { name: 'cave-stack' },
+  meta: { name: 'effect-ui-email' },
   rules: {
     'no-inline-yield': noInlineYield,
     'no-nested-function-declaration': noNestedFunctionDeclaration,
