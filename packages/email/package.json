@@ -14,8 +14,11 @@
   "exports": {
     "./package.json": "./package.json",
     ".": "./src/index.ts",
+    "./kit": "./src/kit/index.ts",
+    "./kit/*": "./src/kit/*.ts",
     "./*": "./src/*.ts",
     "./internal/*": null,
+    "./kit/internal/*": null,
     "./index": null,
     "./*/index": null
   },

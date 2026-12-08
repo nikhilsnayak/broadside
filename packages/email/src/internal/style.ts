@@ -111,7 +111,7 @@ const split = (text: string): Array<string> => {
   return out;
 };
 
-const parse = (text: string | undefined): Map<string, string> => {
+export const parse = (text: string | undefined): Map<string, string> => {
   const out = new Map<string, string>();
   for (const piece of split(text ?? '')) {
     const declaration = piece.trim();
@@ -126,6 +126,9 @@ const parse = (text: string | undefined): Map<string, string> => {
   return out;
 };
 
+export const join = (declarations: ReadonlyMap<string, string>): string | undefined =>
+  declarations.size === 0 ? undefined : [...declarations.values()].join(';');
+
 export const merge = (
   current: string | undefined,
   style: Readonly<Record<string, string | number | false | null | undefined>>,
@@ -139,5 +142,5 @@ export const merge = (
       declarations.set(property, `${property}:${written(name, value)}`);
     }
   }
-  return declarations.size === 0 ? undefined : [...declarations.values()].join(';');
+  return join(declarations);
 };
