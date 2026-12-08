@@ -21,6 +21,7 @@
     "directory": "packages/email"
   },
   "files": [
+    "THIRD_PARTY_NOTICES.md",
     "src/**/*.ts",
     "dist/**/*.js",
     "dist/**/*.js.map",

@@ -5,6 +5,7 @@
   "description": "PDF documents for effect/ui",
   "license": "MIT",
   "files": [
+    "THIRD_PARTY_NOTICES.md",
     "src/**/*.ts",
     "dist/**/*.js",
     "dist/**/*.js.map",

@@ -14,4 +14,5 @@ published yet.
 The elements, their props, styles, layout and rendering are ported from
 [react-pdf](https://github.com/diegomura/react-pdf), MIT License, Copyright (c) 2017-present Diego
 Muracciole. The PDF writer is ported from [pdfkit](https://github.com/foliojs/pdfkit), MIT License,
-Copyright (c) 2014 Devon Govett.
+Copyright (c) 2014 Devon Govett. Each ported module credits its source. The full license texts of react-pdf and
+pdfkit are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

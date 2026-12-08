@@ -45,4 +45,5 @@ writeFileSync('welcome.txt', await Effect.runPromise(EmailRender.plainText(Welco
 
 The email components, their props, defaults and rendered output, and the plain-text conversion are
 ported from [react-email](https://github.com/resend/react-email), MIT License, Copyright 2024 Plus
-Five Five, Inc. Each ported module credits its source.
+Five Five, Inc. Each ported module credits its source. The full license text of react-email is in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
