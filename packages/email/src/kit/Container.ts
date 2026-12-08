@@ -30,10 +30,15 @@ export interface ContainerProps {
  *
  * **Details**
  *
- * The table takes the style, after a `max-width` of `37.5em` the style can
- * override, and the other attributes, after `align="center"` and
- * `width="100%"` they can override. The padding properties go to the cell
- * that holds the children instead, where Outlook keeps them.
+ * The table takes the style, which starts from `maxWidth: 37.5em`, set when
+ * it's called, so the caller's `style` can override or remove it. The padding
+ * properties go to the cell that holds the children instead, where Outlook
+ * keeps them. The table's other attributes come after `align="center"` and
+ * `width="100%"`, which they can override.
+ *
+ * **Gotchas**
+ *
+ * `attr("style", ...)` replaces the whole style, the default included.
  *
  * **Example** (A 600px column)
  *
@@ -64,9 +69,9 @@ export const Container = <Msg>(
   h: Pick<Email.Tags<Msg>, 'table' | 'tbody' | 'tr' | 'td'>,
   options: { readonly props?: ContainerProps | undefined } = {},
 ): Email.Element<Msg, never, 'table'> =>
-  h.table.forward((node) => {
+  h.table.style({ maxWidth: '37.5em' }).forward((node) => {
     const { style, ...attrs } = node.elementAttrs;
-    const table = new Map([['max-width', 'max-width:37.5em']]);
+    const table = new Map<string, string>();
     const cell = new Map<string, string>();
     for (const [property, declaration] of parse(style)) {
       (property.startsWith('padding') ? cell : table).set(property, declaration);

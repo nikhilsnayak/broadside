@@ -11,7 +11,7 @@ Email templates for `effect/ui`: an email vocabulary, head entries and a rendere
 - `EmailRender`: `render`, which renders a template with its props to the HTML document a mail
   client reads
 - `effect-ui-email/kit`: email components, called with the template's `h`, such as `Body`,
-  `Container`, `Section`, `Row` and `Column`
+  `Container`, `Section`, `Row`, `Column`, `Hr`, `Img` and `Link`
 
 ## Credits
 

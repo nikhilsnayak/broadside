@@ -30,6 +30,24 @@ export * from './Container.ts';
  * @stability experimental
  * @since 0.1.0
  */
+export * from './Hr.ts';
+
+/**
+ * @stability experimental
+ * @since 0.1.0
+ */
+export * from './Img.ts';
+
+/**
+ * @stability experimental
+ * @since 0.1.0
+ */
+export * from './Link.ts';
+
+/**
+ * @stability experimental
+ * @since 0.1.0
+ */
 export * from './Row.ts';
 
 /**

@@ -55,4 +55,14 @@ describe('Container', () => {
       );
     }),
   );
+
+  it.effect('removes the max-width the style unsets', () =>
+    Effect.gen(function* () {
+      const html = yield* bodyOf((h) => Container(h).style({ maxWidth: undefined }).children('x'));
+      assert.strictEqual(
+        html,
+        '<body><table align="center" width="100%" border="0" cellPadding="0" cellSpacing="0" role="presentation"><tbody><tr style="width:100%"><td>x</td></tr></tbody></table></body>',
+      );
+    }),
+  );
 });
