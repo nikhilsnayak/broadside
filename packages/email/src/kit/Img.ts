@@ -16,11 +16,12 @@ import type * as Email from '../Email.ts';
  * **Details**
  *
  * `alt` is `""` unless set. The style starts from `display: block`,
- * `outline: none`, `border: none` and `textDecoration: none`, set when it's called, so the caller's
- * `style` merges into it: a property set again keeps its place, a new one is
- * added after, and `undefined`, `null`, `false` or `""` removes it.
- * `alt`, `height`, `src`, the style and `width` are written in that order,
- * after the other attributes. *
+ * `outline: none`, `border: none` and `textDecoration: none`, set when it's
+ * called, so the caller's `style` merges into it: a property set again keeps
+ * its place, a new one is added after, and `undefined`, `null`, `false` or
+ * `""` removes it. `alt`, `height`, `src`, the style and `width` are written
+ * in that order, after the other attributes.
+ *
  * **Gotchas**
  *
  * `attr("style", ...)` replaces the whole style, the defaults included.

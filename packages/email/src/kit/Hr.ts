@@ -15,10 +15,12 @@ import type * as Email from '../Email.ts';
  * **Details**
  *
  * The style starts from `width: 100%`, `border: none`,
- * `borderColor: transparent` and `borderTop: 1px solid #eaeaea`, set when it's called, so the caller's
- * `style` merges into it: a property set again keeps its place, a new one is
- * added after, and `undefined`, `null`, `false` or `""` removes it.
- * The style is written after the other attributes. *
+ * `borderColor: transparent` and `borderTop: 1px solid #eaeaea`, set when
+ * it's called, so the caller's `style` merges into it: a property set again
+ * keeps its place, a new one is added after, and `undefined`, `null`,
+ * `false` or `""` removes it. The style is written after the other
+ * attributes.
+ *
  * **Gotchas**
  *
  * `attr("style", ...)` replaces the whole style, the defaults included.

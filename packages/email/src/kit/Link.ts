@@ -14,12 +14,12 @@ import type * as Email from '../Email.ts';
  *
  * **Details**
  *
- * The style starts from `color: #067df7` and
- * `textDecorationLine: none`, set when it's called, so the caller's
- * `style` merges into it: a property set again keeps its place, a new one is
- * added after, and `undefined`, `null`, `false` or `""` removes it.
- * `target` is `"_blank"` unless set with `attr`. The style and then `target`
- * are written after the other attributes. *
+ * The style starts from `color: #067df7` and `textDecorationLine: none`, set
+ * when it's called, so the caller's `style` merges into it: a property set
+ * again keeps its place, a new one is added after, and `undefined`, `null`,
+ * `false` or `""` removes it. `target` is `"_blank"` unless set with `attr`.
+ * The style and then `target` are written after the other attributes.
+ *
  * **Gotchas**
  *
  * `attr("style", ...)` replaces the whole style, the defaults included.
