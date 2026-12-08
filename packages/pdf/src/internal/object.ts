@@ -1,0 +1,139 @@
+// Ported from pdfkit's `PDFObject`, `PDFTree`, `PDFNameTree` and binary helpers
+// (lib/object.js, lib/tree.js, lib/name_tree.js, lib/binary.js), MIT License,
+// Copyright (c) 2014 Devon Govett.
+
+export class PdfString {
+  readonly value: string;
+
+  constructor(value: string) {
+    this.value = value;
+  }
+}
+
+export class PdfRef {
+  readonly id: number;
+
+  constructor(id: number) {
+    this.id = id;
+  }
+}
+
+export class NameTree {
+  readonly entries: ReadonlyArray<readonly [string, Value]>;
+
+  constructor(entries: ReadonlyArray<readonly [string, Value]>) {
+    this.entries = entries;
+  }
+}
+
+export type Value =
+  | string
+  | number
+  | boolean
+  | null
+  | Date
+  | Uint8Array
+  | PdfString
+  | PdfRef
+  | NameTree
+  | ReadonlyArray<Value>
+  | Dictionary;
+
+export interface Dictionary {
+  readonly [key: string]: Value | undefined;
+}
+
+const escapes: Record<string, string> = {
+  '\n': '\\n',
+  '\r': '\\r',
+  '\t': '\\t',
+  '\b': '\\b',
+  '\f': '\\f',
+  '\\': '\\\\',
+  '(': '\\(',
+  ')': '\\)',
+};
+
+const pad = (value: number, length: number) => String(value).padStart(length, '0');
+
+const hex = (bytes: Uint8Array) =>
+  Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+
+export const latin1 = (text: string) => Uint8Array.from(text, (char) => char.charCodeAt(0) & 0xff);
+
+const utf16be = (text: string) => {
+  let out = '\xFE\xFF';
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    out += String.fromCharCode(code >> 8, code & 0xff);
+  }
+  return out;
+};
+
+const literal = (text: string) => {
+  const unicode = Array.from(text).some((char) => char.charCodeAt(0) > 0x7f);
+  const bytes = unicode ? utf16be(text) : text;
+  return `(${bytes.replace(/[\n\r\t\b\f()\\]/g, (char) => escapes[char] ?? char)})`;
+};
+
+const date = (value: Date) =>
+  `(D:${pad(value.getUTCFullYear(), 4)}${pad(value.getUTCMonth() + 1, 2)}${pad(value.getUTCDate(), 2)}` +
+  `${pad(value.getUTCHours(), 2)}${pad(value.getUTCMinutes(), 2)}${pad(value.getUTCSeconds(), 2)}Z)`;
+
+export const number = (value: number) => {
+  if (value > -1e21 && value < 1e21) {
+    return Math.round(value * 1e6) / 1e6;
+  }
+  throw new Error(`unsupported number: ${value}`);
+};
+
+const nameTree = (tree: NameTree) => {
+  const entries = tree.entries.toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const first = entries[0];
+  const last = entries.at(-1);
+  const limits =
+    entries.length > 1 && first !== undefined && last !== undefined
+      ? [`  /Limits ${convert([new PdfString(first[0]), new PdfString(last[0])])}`]
+      : [];
+  const names = entries.map(
+    ([key, value]) => `    ${convert(new PdfString(key))} ${convert(value)}`,
+  );
+  return ['<<', ...limits, '  /Names [', ...names, ']', '>>'].join('\n');
+};
+
+export const convert = (value: Value): string => {
+  if (typeof value === 'string') {
+    return `/${value}`;
+  }
+  if (typeof value === 'number') {
+    return String(number(value));
+  }
+  if (typeof value === 'boolean' || value === null) {
+    return String(value);
+  }
+  if (value instanceof PdfString) {
+    return literal(value.value);
+  }
+  if (value instanceof PdfRef) {
+    return `${value.id} 0 R`;
+  }
+  if (value instanceof Date) {
+    return date(value);
+  }
+  if (value instanceof Uint8Array) {
+    return `<${hex(value)}>`;
+  }
+  if (value instanceof NameTree) {
+    return nameTree(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(convert).join(' ')}]`;
+  }
+  return [
+    '<<',
+    ...Object.entries(value).flatMap(([key, entry]) =>
+      entry === undefined ? [] : [`/${key} ${convert(entry)}`],
+    ),
+    '>>',
+  ].join('\n');
+};

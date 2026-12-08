@@ -1,7 +1,7 @@
 # PDF rendering
 
-Owns what `PdfRender.render` produces, what it matches and how that is proven. Not implemented yet:
-[Status](../status.md) tracks it.
+Owns what `PdfRender.render` produces, what it matches and how that is proven. The writer is
+built; `PdfRender` is not yet: [Status](../status.md) tracks it.
 
 The references are react-pdf's `render` package and the parts of pdfkit it drives
 (`vendor/react-pdf/packages/render`, `vendor/pdfkit/lib`).
@@ -21,7 +21,7 @@ The references are react-pdf's `render` package and the parts of pdfkit it drive
 
 With `compress` off, the output matches react-pdf 4.9.2's byte for byte for the same document,
 given a fixed `creationDate` and an explicit `creator` and `producer`. The expected bytes come from
-react-pdf run in a scratch project, driving its layout and render packages with compression off,
+react-pdf run in a scratch project whose `toBuffer` is patched to render with compression off,
 since its public API always compresses. The tests keep them as goldens, as email's tests keep
 react-email's HTML.
 

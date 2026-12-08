@@ -1,0 +1,249 @@
+// Ported from pdfkit's `PDFDocument`, `PDFReference`, `PDFPage` and `PDFOutline` and its file ID
+// (lib/document.js, lib/reference.js, lib/page.js, lib/outline.js, lib/security.js),
+// MIT License, Copyright (c) 2014 Devon Govett.
+
+import { Effect } from 'effect';
+import { Digest } from 'effect/crypto';
+
+import { convert, latin1, NameTree, number, PdfRef, PdfString } from './object.ts';
+import type { Dictionary, Value } from './object.ts';
+
+export interface Info {
+  readonly Producer: string;
+  readonly Creator: string;
+  readonly CreationDate: Date;
+  readonly Title?: string | undefined;
+  readonly Author?: string | undefined;
+  readonly Subject?: string | undefined;
+  readonly Keywords?: string | undefined;
+  readonly ModificationDate?: Date | undefined;
+}
+
+export interface Page {
+  readonly size: readonly [width: number, height: number];
+  readonly userUnit?: number | undefined;
+  readonly content: ReadonlyArray<string>;
+}
+
+export interface Document {
+  readonly info: Info;
+  readonly lang?: string | undefined;
+  readonly pageLayout?: PageLayout | undefined;
+  readonly pageMode?: PageMode | undefined;
+  readonly pages: ReadonlyArray<Page>;
+}
+
+export type PageLayout =
+  | 'singlePage'
+  | 'oneColumn'
+  | 'twoColumnLeft'
+  | 'twoColumnRight'
+  | 'twoPageLeft'
+  | 'twoPageRight';
+
+export type PageMode =
+  | 'useNone'
+  | 'useOutlines'
+  | 'useThumbs'
+  | 'fullScreen'
+  | 'useOC'
+  | 'useAttachments';
+
+export interface Options {
+  readonly compress: boolean;
+}
+
+type IndirectObject =
+  | { readonly ref: PdfRef; readonly value: Value; readonly stream?: undefined }
+  | { readonly ref: PdfRef; readonly value: Dictionary; readonly stream: Uint8Array<ArrayBuffer> };
+
+const infoKeys = [
+  'Producer',
+  'Creator',
+  'CreationDate',
+  'Title',
+  'Author',
+  'Subject',
+  'Keywords',
+  'ModificationDate',
+] as const satisfies ReadonlyArray<keyof Info>;
+
+const upperFirst = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
+const lines = (text: ReadonlyArray<string>) => text.map((line) => `${line}\n`).join('');
+
+const concat = (chunks: ReadonlyArray<Uint8Array>) => {
+  const out = new Uint8Array(chunks.reduce((length, chunk) => length + chunk.length, 0));
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return out;
+};
+
+const deflate = (bytes: Uint8Array<ArrayBuffer>) =>
+  Effect.promise(async () => {
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  });
+
+const fileId = (
+  md5: (data: Uint8Array) => Uint8Array,
+  info: Info,
+  entries: ReadonlyArray<readonly [string, string | Date]>,
+) =>
+  md5(
+    new TextEncoder().encode(
+      lines([
+        String(info.CreationDate.getTime()),
+        ...entries.map(([key, value]) => `${key}: ${value.valueOf()}`),
+      ]),
+    ),
+  );
+
+const objects = (document: Document) => {
+  let lastId = 0;
+  const ref = () => new PdfRef(++lastId);
+  const pages = ref();
+  const names = ref();
+  const root = ref();
+  const outline = ref();
+  const viewerPreferences = ref();
+
+  const written: Array<IndirectObject> = [];
+  const kids: Array<PdfRef> = [];
+  for (const {
+    size: [width, height],
+    userUnit = 1,
+    content,
+  } of document.pages) {
+    const contents = ref();
+    const resources = ref();
+    const page = ref();
+    const flip = `${[1, 0, 0, -1, 0, height].map(number).join(' ')} cm`;
+    written.push(
+      {
+        ref: page,
+        value: {
+          Type: 'Page',
+          Parent: pages,
+          MediaBox: [0, 0, width, height],
+          Contents: contents,
+          Resources: resources,
+          UserUnit: userUnit,
+        },
+      },
+      {
+        ref: resources,
+        value: { ProcSet: ['PDF', 'Text', 'ImageB', 'ImageC', 'ImageI'], ColorSpace: {} },
+      },
+      { ref: contents, value: {}, stream: latin1(lines([flip, ...content])) },
+    );
+    kids.push(page);
+  }
+
+  const entries = infoKeys.flatMap((key): Array<readonly [string, string | Date]> => {
+    const value = document.info[key];
+    return value === undefined ? [] : [[key, value]];
+  });
+  const info = ref();
+  const infoDictionary: Record<string, Value> = {};
+  for (const [key, value] of entries) {
+    const entry = ref();
+    written.push({ ref: entry, value: typeof value === 'string' ? new PdfString(value) : value });
+    infoDictionary[key] = entry;
+  }
+
+  written.push(
+    { ref: info, value: infoDictionary },
+    { ref: outline, value: {} },
+    {
+      ref: root,
+      value: {
+        Type: 'Catalog',
+        Pages: pages,
+        Names: names,
+        Lang: document.lang === undefined ? undefined : new PdfString(document.lang),
+        PageLayout: document.pageLayout === undefined ? undefined : upperFirst(document.pageLayout),
+        ViewerPreferences: viewerPreferences,
+        PageMode: document.pageMode === undefined ? undefined : upperFirst(document.pageMode),
+      },
+    },
+    { ref: pages, value: { Type: 'Pages', Count: kids.length, Kids: kids } },
+    { ref: names, value: { Dests: new NameTree([]) } },
+    { ref: viewerPreferences, value: { DisplayDocTitle: true } },
+  );
+
+  return { written, root, info, entries };
+};
+
+const finish = (object: IndirectObject, compress: boolean): Effect.Effect<IndirectObject> => {
+  if (object.stream === undefined) {
+    return Effect.succeed(object);
+  }
+  const { ref, value, stream } = object;
+  const deflated = compress && value['Filter'] === undefined;
+  return (deflated ? deflate(stream) : Effect.succeed(stream)).pipe(
+    Effect.map((bytes) => ({
+      ref,
+      value: { ...value, Length: bytes.length, Filter: deflated ? 'FlateDecode' : value['Filter'] },
+      stream: bytes,
+    })),
+  );
+};
+
+const serialize = (written: ReadonlyArray<IndirectObject>, trailer: Dictionary) => {
+  const out: Array<Uint8Array> = [];
+  let offset = 0;
+  const push = (chunk: Uint8Array) => {
+    out.push(chunk);
+    offset += chunk.length;
+  };
+  const line = (text: string) => push(latin1(`${text}\n`));
+  const offsets: Array<number | undefined> = Array.from({ length: written.length + 1 });
+
+  line('%PDF-1.3');
+  line('%\xFF\xFF\xFF\xFF');
+  for (const { ref, value, stream } of written) {
+    offsets[ref.id] = offset;
+    line(`${ref.id} 0 obj`);
+    line(convert(value));
+    if (stream !== undefined) {
+      line('stream');
+      push(stream);
+      line('');
+      line('endstream');
+    }
+    line('endobj');
+  }
+
+  const xref = offset;
+  line('xref');
+  line(`0 ${written.length + 1}`);
+  line('0000000000 65535 f ');
+  for (let id = 1; id <= written.length; id++) {
+    const at = offsets[id];
+    if (at === undefined) {
+      throw new Error(`object ${id} was never written`);
+    }
+    line(`${String(at).padStart(10, '0')} 00000 n `);
+  }
+  line('trailer');
+  line(convert(trailer));
+  line('startxref');
+  line(String(xref));
+  line('%%EOF');
+  return concat(out);
+};
+
+export const write = Effect.fnUntraced(function* (document: Document, options: Options) {
+  const md5 = Digest.md5.implementation;
+  if (md5 === undefined) {
+    return yield* Effect.die(new Error('effect/crypto has no MD5 implementation'));
+  }
+  const { written, root, info, entries } = objects(document);
+  const id = fileId(md5, document.info, entries);
+  const finished = yield* Effect.forEach(written, (object) => finish(object, options.compress));
+  return serialize(finished, { Size: finished.length + 1, Root: root, Info: info, ID: [id, id] });
+});

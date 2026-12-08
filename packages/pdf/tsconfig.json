@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "types": [],
+    "paths": {
+      "@broadside/pdf/internal/*": ["./src/internal/*.ts"]
+    }
+  },
+  "include": ["src", "test", "vite.config.ts"]
+}
