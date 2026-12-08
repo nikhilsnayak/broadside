@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "prepare": "vp config && effect-tsgo patch --typescript --oxlint --tsrs",
-    "ready": "vp check --deny-warnings && vp run -r test",
+    "ready": "vp check --deny-warnings && vp run -r build && vp run -r test",
     "vendor:sync": "node scripts/sync-vendor.ts"
   },
   "devDependencies": {

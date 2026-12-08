@@ -1,14 +1,32 @@
 {
   "name": "effect-ui-email",
   "version": "0.1.0",
-  "private": true,
   "description": "Email templates for effect/ui: an email vocabulary, head entries and a renderer to HTML and plain text",
+  "keywords": [
+    "effect",
+    "effect-ui",
+    "email",
+    "html-email",
+    "react-email"
+  ],
+  "homepage": "https://github.com/nikhilsnayak/effect-ui-email/tree/main/packages/email#readme",
+  "bugs": {
+    "url": "https://github.com/nikhilsnayak/effect-ui-email/issues"
+  },
   "license": "MIT",
+  "author": "Nikhil S",
   "repository": {
     "type": "git",
     "url": "https://github.com/nikhilsnayak/effect-ui-email.git",
     "directory": "packages/email"
   },
+  "files": [
+    "src/**/*.ts",
+    "dist/**/*.js",
+    "dist/**/*.js.map",
+    "dist/**/*.d.ts",
+    "dist/**/*.d.ts.map"
+  ],
   "type": "module",
   "sideEffects": [],
   "exports": {
@@ -22,7 +40,22 @@
     "./index": null,
     "./*/index": null
   },
+  "publishConfig": {
+    "exports": {
+      "./package.json": "./package.json",
+      ".": "./dist/index.js",
+      "./kit": "./dist/kit/index.js",
+      "./kit/*": "./dist/kit/*.js",
+      "./*": "./dist/*.js",
+      "./internal/*": null,
+      "./kit/internal/*": null,
+      "./index": null,
+      "./*/index": null
+    }
+  },
   "scripts": {
+    "build": "vp pack",
+    "prepack": "vp pack",
     "test": "vp test"
   },
   "devDependencies": {

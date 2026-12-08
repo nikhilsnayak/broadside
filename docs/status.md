@@ -5,5 +5,4 @@ links to them. Remove an entry once it's resolved.
 
 ## Open questions
 
-- **Publishing**: the package is private, and its `effect` peer range comes from the workspace
-  catalog, which pins one version when published.
+None.
