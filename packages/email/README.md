@@ -15,6 +15,23 @@ text.
   `Container`, `Section`, `Row`, `Column`, `Heading`, `Text`, `Hr`, `Img`, `Link`, `Button`,
   `CodeInline` and `Markdown`
 
+## Previewing
+
+Render a template to a file and open it in a browser:
+
+```ts
+import { writeFileSync } from 'node:fs';
+
+import { Effect } from 'effect';
+import { EmailRender } from 'effect-ui-email';
+
+import { Welcome } from './Welcome.ts';
+
+const props = { name: 'Ada' };
+writeFileSync('welcome.html', await Effect.runPromise(EmailRender.render(Welcome, props)));
+writeFileSync('welcome.txt', await Effect.runPromise(EmailRender.plainText(Welcome, props)));
+```
+
 ## Credits
 
 Parts of this package are ported from two MIT-licensed projects:

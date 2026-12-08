@@ -17,11 +17,16 @@ components, with their props.
 - Head entries for the preview, fonts, meta, styles, `lang` and `dir`: [Head](library/head.md).
 - Rendering a template with its props to the HTML react-email produces: [Rendering](library/rendering.md).
 - react-email's components as effect/ui kit view functions: [Kit](library/kit.md).
-- A preview server as a Vite plugin, with sample data from effect/ui's `Case`. Unimplemented.
 
 ## Left out
 
-- A CLI. The preview server and `vite build` cover what react-email's CLI does.
-- `PreviewProps`. Sample data is a `Case`, which effect/ui's workbench already reads.
+- A CLI and a preview server. The library renders; a template is previewed by rendering it to a
+  file, as the package README shows. A Vite preview plugin is deferred until someone needs live
+  preview: it would sit on Vite internals and a UI of its own, and react-email's preview is mostly
+  linting, spam checks and sending, which stay out.
+- `PreviewProps`. Sample props are the template's own; effect/ui's `Case` holds them where a project
+  already uses it.
+- `CodeBlock`, deferred. react-email highlights with Prism, a dependency the library can't take;
+  `Markdown` and `CodeInline` write unhighlighted code.
 - Tailwind.
 - Raw HTML. Every element is built through `h`.
