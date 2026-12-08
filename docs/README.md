@@ -22,6 +22,7 @@ the docs don't repeat them.
 | What the project and its packages are for, scope, what's left out   | [Product](product.md)                     |
 | Unfinished work, open questions                                     | [Status](status.md)                       |
 | Code layout, naming, JSDoc, comments, tests, credits                | [Conventions](engineering/conventions.md) |
+| Versions, the changelog, publishing to npm                          | [Releasing](engineering/releasing.md)     |
 | Tags on `h`, `h.mso`, styles, classes, which CSS properties         | [Vocabulary](library/vocabulary.md)       |
 | Head entries, merging, preview and title, fonts                     | [Head](library/head.md)                   |
 | `render`'s output, differences from react-email, failures, evidence | [Rendering](library/rendering.md)         |

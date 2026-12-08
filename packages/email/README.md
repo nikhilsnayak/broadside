@@ -3,6 +3,15 @@
 Email templates for `effect/ui`: an email vocabulary, head entries and a renderer to HTML and plain
 text.
 
+## Install
+
+```sh
+pnpm add @broadside/email effect
+```
+
+It needs the `effect` version its peer dependency names. The package is experimental, as `effect/ui`
+is: while it is on 0.x, a breaking change bumps the minor version.
+
 ## Modules
 
 - `Email`: `Email.component`, `Email.H`, the email-safe tags on `h` (`table`, `td`, `a`, `p`, `img` and

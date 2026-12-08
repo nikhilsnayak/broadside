@@ -51,7 +51,8 @@
       "./kit/internal/*": null,
       "./index": null,
       "./*/index": null
-    }
+    },
+    "access": "public"
   },
   "scripts": {
     "build": "vp pack",

@@ -1,0 +1,52 @@
+# Releasing
+
+Owns how Broadside's packages are versioned and published. Releases are manual, run by
+`scripts/release.ts`; there is no release automation in CI and no npm provenance.
+
+## Versions
+
+- Every package under `packages/` that isn't private is published under the `@broadside` scope, and
+  all share one version, as Effect's packages do. Code two packages share goes in a package of its
+  own, on the same version.
+- The packages are experimental while on 0.x: a breaking change bumps the minor version, anything
+  else the patch version. 1.0 waits until effect/ui is stable.
+- Tags are `v<version>`. Every release has a GitHub release whose notes are its changelog section.
+
+## The changelog
+
+The root `CHANGELOG.md` is written by hand. Before a release, add a `## <version>` section saying what
+changed for users since the last tag, by package. The script refuses a version without one and never
+writes it.
+
+## Running a release
+
+Log in once with `npm login` and `gh auth login`. Then, on `main`, in step with `origin`, with only
+the changelog changed:
+
+```sh
+pnpm release <version|patch|minor|major> [--dry-run] [--otp <code>]
+```
+
+The script checks the branch, the tree, both logins, that every package has the same version, and
+that the new one is neither tagged nor on npm. It then sets every package to the new version, runs
+`pnpm run ready`, commits `chore: release v<version>` with the changelog, and tags it. When nothing
+changed, as when the version is already set, it tags the current commit without a new one. Last, it
+publishes every package not yet on npm at that version, pushes the commit and the tag, and creates the
+GitHub release.
+
+If `ready` or the commit fails, the versions are put back. Once tagged, a failure is fixed by running
+the same command again with the exact version, on a clean tree: the script finds the tag on the
+current commit and does only the steps left. An expired two-factor code costs one re-run, and what
+it publishes is always the tagged commit.
+
+- `--dry-run` runs the checks, skipping the logins, then `ready`, and lists the files each package
+  would ship with `pnpm pack --dry-run`. It puts the versions back and commits, tags, publishes and
+  pushes nothing.
+- `--otp` passes npm's two-factor code to `pnpm publish`. Without it, npm asks for the code.
+
+## Asking an agent to release
+
+"Publish `<version>`" asks for the whole release. The agent drafts the changelog section from the
+commits since the last tag and waits for the user's approval of it; that approval covers the commit,
+tag, push, npm publish and GitHub release. The agent runs the script with a fresh `--otp` code from
+the user, or the user runs it with `! pnpm release …`.
