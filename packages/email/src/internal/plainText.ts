@@ -1,0 +1,276 @@
+import type { Renderer } from 'effect/ui';
+
+import { roots, written } from './serializer.ts';
+
+type INode = Exclude<Renderer.ServerNode, { readonly _tag: 'Range' }>;
+
+type ITag = Extract<INode, { readonly _tag: 'Element' }>;
+
+const SKIPPED_TAGS: ReadonlySet<string> = new Set([
+  'img',
+  'mso',
+  'noscript',
+  'script',
+  'style',
+  'template',
+]);
+
+const WHITESPACE_RUN = /([ \t\n\r\f​]+)/u;
+
+const WHITESPACE_ONLY = /^[ \t\n\r\f​]*$/u;
+
+type BlockPrefix = { readonly first: string; readonly rest: string };
+
+type Block = { readonly open: number; readonly close: number; readonly prefix?: BlockPrefix };
+
+const TAG_BLOCKS: Readonly<Record<string, Block>> = {
+  article: { open: 2, close: 2 },
+  aside: { open: 2, close: 2 },
+  blockquote: { open: 2, close: 2, prefix: { first: '> ', rest: '> ' } },
+  div: { open: 2, close: 2 },
+  footer: { open: 2, close: 2 },
+  form: { open: 2, close: 2 },
+  h1: { open: 3, close: 2 },
+  h2: { open: 3, close: 2 },
+  h3: { open: 3, close: 2 },
+  h4: { open: 2, close: 2 },
+  h5: { open: 2, close: 2 },
+  h6: { open: 2, close: 2 },
+  header: { open: 2, close: 2 },
+  hr: { open: 2, close: 2 },
+  main: { open: 2, close: 2 },
+  nav: { open: 2, close: 2 },
+  p: { open: 2, close: 2 },
+  pre: { open: 2, close: 2 },
+  section: { open: 2, close: 2 },
+  table: { open: 2, close: 2 },
+  td: { open: 1, close: 1 },
+  th: { open: 1, close: 1 },
+};
+
+const UPPERCASE_TAGS: ReadonlySet<string> = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+
+interface OpenBlock {
+  readonly block: Block;
+  readonly text: Array<string>;
+  leading: number;
+  stash: number;
+  space: boolean;
+}
+
+interface OrderedList {
+  next: number;
+  readonly prefixLength: number;
+  readonly nested: boolean;
+}
+
+interface WalkFrame {
+  readonly parent: ITag | undefined;
+  readonly children: ReadonlyArray<INode>;
+  index: number;
+  readonly pre: boolean;
+  readonly uppercase: boolean;
+  readonly opened: boolean;
+  readonly anchor: Array<string> | undefined;
+  readonly orderedList: OrderedList | undefined;
+}
+
+const attribute = (node: ITag, name: string): string | undefined =>
+  Object.entries(node.attrs).find(([key]) => key.toLowerCase() === name)?.[1];
+
+export const plainText = (tree: ReadonlyArray<Renderer.ServerNode>): string => {
+  const blocks: Array<OpenBlock> = [
+    { block: { open: 0, close: 0 }, text: [], leading: 0, stash: 0, space: false },
+  ];
+  const anchors: Array<Array<string>> = [];
+  const stack: Array<WalkFrame> = [
+    {
+      parent: undefined,
+      children: roots(tree),
+      index: 0,
+      pre: false,
+      uppercase: false,
+      opened: false,
+      anchor: undefined,
+      orderedList: undefined,
+    },
+  ];
+
+  const top = (): OpenBlock => blocks.at(-1)!;
+
+  const writeWord = (value: string, uppercase: boolean): void => {
+    const block = top();
+    if (block.stash > 0) {
+      block.text.push('\n'.repeat(block.stash));
+    } else if (block.space && block.text.length > 0) {
+      block.text.push(' ');
+    }
+    block.stash = 0;
+    block.space = false;
+    block.text.push(uppercase ? value.toUpperCase() : value);
+  };
+
+  const enterNode = (node: INode, frame: WalkFrame): void => {
+    if (node._tag === 'Text') {
+      if (frame.pre) {
+        if (node.text.length > 0) {
+          anchors.forEach((anchor) => anchor.push(node.text));
+          writeWord(node.text, frame.uppercase);
+        }
+      } else {
+        node.text.split(WHITESPACE_RUN).forEach((segment, index) => {
+          if (segment.length === 0) {
+            return;
+          }
+          if (index % 2 === 1) {
+            top().space = true;
+          } else {
+            anchors.forEach((anchor) => anchor.push(segment));
+            writeWord(segment, frame.uppercase);
+          }
+        });
+      }
+      return;
+    }
+    const children = roots(node.children);
+    if (
+      SKIPPED_TAGS.has(node.tag) ||
+      attribute(node, 'data-skip-in-text') === 'true' ||
+      ((node.tag === 'ul' || node.tag === 'ol') &&
+        children.every((child) => child._tag === 'Text' && WHITESPACE_ONLY.test(child.text)))
+    ) {
+      return;
+    }
+
+    const parentTag = frame.parent?.tag;
+
+    let block: Block | undefined = TAG_BLOCKS[node.tag];
+    let orderedList: OrderedList | undefined;
+    if (node.tag === 'ul') {
+      const breaks = parentTag === 'li' ? 1 : 2;
+      block = { open: breaks, close: breaks };
+    } else if (node.tag === 'li' && parentTag === 'ul') {
+      const grandparent = stack.at(-2)?.parent;
+      const inNestedList = grandparent?.tag === 'li';
+      block = {
+        open: 1,
+        close: 1,
+        prefix: inNestedList ? { first: '* ', rest: '  ' } : { first: ' * ', rest: '   ' },
+      };
+    } else if (node.tag === 'ol') {
+      const nested = parentTag === 'li';
+      const parsedStart = Number.parseInt(attribute(node, 'start') ?? '1', 10);
+      const start = Number.isNaN(parsedStart) ? 1 : parsedStart;
+      const itemCount = children.filter(
+        (child) => child._tag === 'Element' && child.tag === 'li',
+      ).length;
+      let prefixLength = 0;
+      for (let index = start; index < start + itemCount; index++) {
+        prefixLength = Math.max(prefixLength, `${nested ? '' : ' '}${index}. `.length);
+      }
+      const breaks = nested ? 1 : 2;
+      block = { open: breaks, close: breaks };
+      orderedList = { next: start, prefixLength, nested };
+    } else if (node.tag === 'li' && parentTag === 'ol' && frame.orderedList !== undefined) {
+      const list = frame.orderedList;
+      const prefix = `${list.nested ? '' : ' '}${list.next++}. `.padEnd(list.prefixLength);
+      block = {
+        open: 1,
+        close: 1,
+        prefix: { first: prefix, rest: ' '.repeat(list.prefixLength) },
+      };
+    }
+
+    if (block !== undefined) {
+      blocks.push({ block, text: [], leading: block.open, stash: 0, space: false });
+    }
+
+    if (node.tag === 'hr') {
+      writeWord('-'.repeat(40), false);
+    } else if (node.tag === 'br') {
+      top().space = false;
+      top().text.push('\n');
+    }
+
+    const anchor = node.tag === 'a' ? [] : undefined;
+    if (anchor !== undefined) {
+      anchors.push(anchor);
+    }
+
+    stack.push({
+      parent: node,
+      children,
+      index: 0,
+      pre: frame.pre || node.tag === 'pre',
+      uppercase: frame.uppercase || UPPERCASE_TAGS.has(node.tag),
+      opened: block !== undefined,
+      anchor,
+      orderedList,
+    });
+  };
+
+  const closeBlock = (): void => {
+    const child = blocks.pop()!;
+    const parent = top();
+
+    let content = child.text.join('');
+    const prefix = child.block.prefix;
+    if (prefix !== undefined) {
+      const trimmed = content.replaceAll(/^\n+|\n+$/gu, '');
+      content = prefix.first + trimmed.replaceAll('\n', `\n${prefix.rest}`);
+    }
+
+    const breaks = Math.max(parent.stash, child.leading);
+    if (parent.text.length > 0) {
+      parent.text.push('\n'.repeat(breaks));
+      if (content.length > 0) {
+        parent.text.push(content);
+      }
+    } else {
+      if (content.length > 0) {
+        parent.text.push(content);
+      }
+      parent.leading = breaks;
+    }
+    parent.stash = Math.max(child.stash, child.block.close);
+  };
+
+  const exitElement = (element: ITag | undefined, frame: WalkFrame): void => {
+    if (element === undefined) {
+      return;
+    }
+
+    if (frame.anchor !== undefined) {
+      anchors.pop();
+      const raw = (attribute(element, 'href') ?? '').trim();
+      const href = written('a', 'href', raw) ? raw.replace(/^mailto:/u, '') : '';
+      if (href.length > 0 && !href.startsWith('#')) {
+        const anchorText = frame.anchor.join('');
+        if (anchorText !== href) {
+          if (anchorText.length > 0) {
+            top().space = true;
+          }
+          writeWord(href, false);
+        }
+      }
+    }
+
+    if (frame.opened) {
+      closeBlock();
+    }
+  };
+
+  while (stack.length > 0) {
+    const frame = stack.at(-1)!;
+    const node = frame.children[frame.index];
+    if (node === undefined) {
+      stack.pop();
+      exitElement(frame.parent, frame);
+      continue;
+    }
+    frame.index += 1;
+    enterNode(node, frame);
+  }
+
+  return blocks[0]!.text.join('');
+};

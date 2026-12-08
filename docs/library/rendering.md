@@ -1,6 +1,6 @@
 # Rendering
 
-Owns what `render` outputs and when it fails. Precedents: `renderToHtml` in
+Owns what `render` and `plainText` output and when they fail. Precedents: `renderToHtml` in
 `vendor/effect/packages/effect/src/ui/html/HtmlServer.ts` and its writer in `html/internal/server.ts`,
 for how a tree becomes HTML; react-email's `render` in `vendor/react-email/packages/render/`, for
 what the HTML is.
@@ -45,7 +45,33 @@ hydrates.
   fallback, unreported.
 - A head conflict leaves its slot unset and goes to `Query.Problems`, as in `Html`.
 
+## Plain text
+
+`plainText` renders the same tree to the text part of an email. It is a separate function, not a
+`render` option, because it returns different content; react-email has deprecated its `plainText`
+option for a standalone `toPlainText` too. It walks the rendered tree rather than parsing the HTML, so it needs no parser.
+
+For ordinary templates, the text is what react-email's default `toPlainText` (html-to-text with
+react-email's selectors) gives for the HTML `render` writes. `src/internal/plainText.ts` is a
+line-by-line port of react-email's in-house `unstableToPlainText` in
+`packages/render/src/shared/utils/`, which approximates html-to-text, walking the rendered tree in
+place of parsed HTML. It puts right where that port differs from html-to-text:
+
+- Headings are in capitals, and `h4` to `h6` have one blank line before them, not two.
+- A link's URL is left out when it equals the link's words joined without spaces, before capitals.
+  The URL is trimmed.
+- An empty list writes nothing.
+
+Like `unstableToPlainText`, it doesn't follow html-to-text for: `ol type`, a `start` that isn't a
+number, a link inside `<pre>`, list children that aren't `<li>`, and a whitespace-only block before
+loose text.
+
+There is no `pretty` output. react-email has deprecated its `pretty` option, its standalone `pretty`
+runs Prettier, which the library can't depend on, and reindenting HTML adds whitespace that shows
+between inline elements. Run a formatter over the string to read it.
+
 ## Evidence
 
 Tests take their expected output from react-email's spec snapshots, or from rendering the same email
-with the react-email version in `scripts/sync-vendor.ts`, and remove React's markers.
+with the react-email version in `scripts/sync-vendor.ts`, and remove React's markers. Plain-text tests
+take theirs from react-email's `toPlainText` run on the HTML `render` writes for the same template.

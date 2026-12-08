@@ -57,7 +57,7 @@ const validName =
   // oxlint-disable-next-line no-misleading-character-class
   /^[:A-Z_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD][:A-Z_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\-.0-9\u00B7\u0300-\u036F\u203F-\u2040]*$/u;
 
-const written = (tag: string, name: string, value: string): boolean =>
+export const written = (tag: string, name: string, value: string): boolean =>
   validName.test(name) &&
   !(name.length > 2 && /^on/iu.test(name)) &&
   !(value === '' && (name === 'src' || (name === 'href' && tag !== 'a'))) &&
@@ -146,7 +146,9 @@ const preview = (entry: EmailHead.Preview | undefined): string => {
   return `<div style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0" data-skip-in-text="true">${escape(entry.text)}${padding}</div>`;
 };
 
-const roots = (list: ReadonlyArray<Renderer.ServerNode>): ReadonlyArray<Renderer.ServerNode> =>
+export const roots = (
+  list: ReadonlyArray<Renderer.ServerNode>,
+): ReadonlyArray<Exclude<Renderer.ServerNode, { readonly _tag: 'Range' }>> =>
   list.flatMap((from) => (from._tag === 'Range' ? roots(from.children) : [from]));
 
 const body = (list: ReadonlyArray<Renderer.ServerNode>, value: EmailHead.EmailHead): string => {

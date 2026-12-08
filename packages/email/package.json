@@ -2,7 +2,7 @@
   "name": "effect-ui-email",
   "version": "0.1.0",
   "private": true,
-  "description": "Email templates for effect/ui: an email vocabulary, head entries and a renderer to HTML",
+  "description": "Email templates for effect/ui: an email vocabulary, head entries and a renderer to HTML and plain text",
   "license": "MIT",
   "repository": {
     "type": "git",

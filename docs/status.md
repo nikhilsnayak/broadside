@@ -6,7 +6,6 @@ links to them. Remove an entry once it's resolved.
 ## Unfinished
 
 - **Kit**: `Markdown`. ([Kit](library/kit.md))
-- **Plain text and pretty output**: `render`'s `plainText` and `pretty`, without dependencies.
 - **Preview server**: a Vite plugin with `Case` sample data. ([Product](product.md#scope))
 
 ## Open questions

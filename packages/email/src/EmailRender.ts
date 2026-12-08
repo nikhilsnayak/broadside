@@ -1,7 +1,8 @@
 /**
  * Renders an email template to the HTML a mail client reads: the XHTML
  * doctype, `<html>`, the `<head>` folded from the template tree's
- * `EmailHead` entries, and the template's `<body>`.
+ * `EmailHead` entries, and the template's `<body>`. Or to plain text, for
+ * the email's text part.
  *
  * **Example** (Rendering a template)
  *
@@ -31,6 +32,7 @@ import { Cause, Data, Effect } from 'effect';
 import { type Component, Renderer } from 'effect/ui';
 
 import * as Email from './Email.ts';
+import { plainText as toPlainText } from './internal/plainText.ts';
 import * as serializer from './internal/serializer.ts';
 
 /**
@@ -87,10 +89,73 @@ export const render = <Name extends string, Props, Model, Msg, Events, R, RP = n
   component: Component.Members<Name, Props, Model, Msg, Events, R, Email.Elements, any>,
   props: Component.PropsInput<Props, never, RP>,
 ): Effect.Effect<string, RenderError, R | RP> =>
+  prerender(component, props).pipe(
+    Effect.map((rendered) => serializer.document(rendered.nodes, rendered.head)),
+  );
+
+/**
+ * Renders a template with its props to plain text, for the text part of an
+ * email.
+ *
+ * **Details**
+ *
+ * The text is the template's words, with whitespace collapsed as a mail
+ * client does:
+ *
+ * - Paragraphs, headings, tables and other blocks are a blank line apart,
+ *   with two blank lines before an `h1`, `h2` or `h3`. Headings are in
+ *   capitals. Each table cell starts a line.
+ * - A list item starts with ` * `, or with its number in an ordered list.
+ *   A block quote's lines start with `> `.
+ * - A link is its text, then its URL unless the URL is the text. A
+ *   `mailto:` URL is written without `mailto:`, and a URL that starts with
+ *   `#` is left out.
+ * - `<hr>` is 40 dashes, and `<br>` a line break. Whitespace in `<pre>` is
+ *   kept.
+ * - Images, Outlook-only markup from `h.mso`, and any element with
+ *   `data-skip-in-text="true"` are left out, as is the head, preview
+ *   included.
+ *
+ * The render waits and fails as `render` does.
+ *
+ * **Example** (The text part of an email)
+ *
+ * ```ts
+ * import { Email, EmailRender } from "effect-ui-email"
+ * import { Effect, Schema } from "effect"
+ *
+ * const Welcome = Email.component({
+ *   name: "Welcome",
+ *   props: Schema.Struct({ name: Schema.String }),
+ *   model: Schema.Struct({}),
+ *   message: Schema.Never
+ * }).make({
+ *   init: () => ({}),
+ *   update: {},
+ *   view: (h) => h.body(h.p(`Hi ${h.props.name}`))
+ * })
+ *
+ * const text = await Effect.runPromise(EmailRender.plainText(Welcome, { name: "Ada" }))
+ * // "Hi Ada"
+ * ```
+ *
+ * @stability experimental
+ * @category constructors
+ * @since 0.1.0
+ */
+export const plainText = <Name extends string, Props, Model, Msg, Events, R, RP = never>(
+  component: Component.Members<Name, Props, Model, Msg, Events, R, Email.Elements, any>,
+  props: Component.PropsInput<Props, never, RP>,
+): Effect.Effect<string, RenderError, R | RP> =>
+  prerender(component, props).pipe(Effect.map((rendered) => toPlainText(rendered.nodes)));
+
+const prerender = <Name extends string, Props, Model, Msg, Events, R, RP>(
+  component: Component.Members<Name, Props, Model, Msg, Events, R, Email.Elements, any>,
+  props: Component.PropsInput<Props, never, RP>,
+) =>
   Renderer.prerender(component, props, { budget: 'Infinity', elements: [Email.name] }).pipe(
-    Effect.flatMap((rendered) =>
-      rendered.failures.length > 0
-        ? Effect.fail(new RenderError({ failures: rendered.failures }))
-        : Effect.succeed(serializer.document(rendered.nodes, rendered.head)),
+    Effect.filterOrFail(
+      (rendered) => rendered.failures.length === 0,
+      (rendered) => new RenderError({ failures: rendered.failures }),
     ),
   );

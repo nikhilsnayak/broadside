@@ -1,6 +1,20 @@
 import { assert, describe, it } from '@effect/vitest';
 import { Effect, Layer, Schema } from 'effect';
 import { Email, EmailHead, EmailRender } from 'effect-ui-email';
+import {
+  Body,
+  Button,
+  CodeInline,
+  Column,
+  Container,
+  Heading,
+  Hr,
+  Img,
+  Link,
+  Row,
+  Section,
+  Text,
+} from 'effect-ui-email/kit';
 import { Component, Feature, Head, UiSchema, type View } from 'effect/ui';
 
 const pad = (count: number) => ' ‌​‍﻿'.repeat(count);
@@ -343,6 +357,213 @@ describe('waiting and failing', () => {
       );
       const html = yield* EmailRender.render(Handled, {});
       assert.include(html, '<body><p>fallback</p></body>');
+    }),
+  );
+});
+
+describe('plainText', () => {
+  const text = (...args: Parameters<typeof template>) =>
+    EmailRender.plainText(template(...args), {});
+
+  it.effect('writes the words of a kit email, with links, a rule and no preview', () =>
+    Effect.gen(function* () {
+      const plain = yield* text(
+        (h) =>
+          Body(h).children(
+            Container(h).children(
+              Img(h).attr('src', 'https://example.com/logo.png').attr('alt', 'Logo'),
+              Heading(h).children('Welcome,   Ada'),
+              Text(h).children('Thanks for  signing\nup. ', h.b('Really'), '.'),
+              Button(h)
+                .attr('href', 'https://example.com/confirm')
+                .style({ padding: '12px 20px' })
+                .children('Confirm'),
+              Hr(h),
+              Text(h).children(
+                'Or visit ',
+                Link(h).attr('href', 'https://example.com').children('https://example.com'),
+                ' or ',
+                Link(h).attr('href', 'mailto:a@b.c').children('mail us'),
+                '.',
+              ),
+            ),
+          ),
+        () => [EmailHead.preview('Preview text here')],
+      );
+      assert.strictEqual(
+        plain,
+        'WELCOME, ADA\n\nThanks for signing up. Really.\n\nConfirm https://example.com/confirm\n\n----------------------------------------\n\nOr visit https://example.com or mail us a@b.c.',
+      );
+    }),
+  );
+
+  it.effect('puts each column on its own line', () =>
+    Effect.gen(function* () {
+      const plain = yield* text((h) =>
+        Body(h).children(
+          Section(h).children(
+            Row(h).children(Column(h).children('Left'), Column(h).children('Right')),
+          ),
+        ),
+      );
+      assert.strictEqual(plain, 'Left\nRight');
+    }),
+  );
+
+  it.effect('prefixes list items, nested and numbered from start', () =>
+    Effect.gen(function* () {
+      const plain = yield* text((h) =>
+        h.body(
+          h.ul(h.li('one'), h.li('two', h.ul(h.li('nested a'), h.li('nested b')))),
+          h.ol.attr('start', '9').children(h.li('nine'), h.li('ten', h.ol(h.li('x'), h.li('y')))),
+          h.p('after'),
+        ),
+      );
+      assert.strictEqual(
+        plain,
+        ' * one\n * two\n   * nested a\n   * nested b\n\n 9.  nine\n 10. ten\n     1. x\n     2. y\n\nafter',
+      );
+    }),
+  );
+
+  it.effect('quotes block quotes, keeps pre whitespace and breaks lines at br', () =>
+    Effect.gen(function* () {
+      const plain = yield* text((h) =>
+        h.body(
+          h.blockquote(h.p('line one'), h.p('line two')),
+          h.pre('  keep   this\n  spacing'),
+          h.p('a', h.br, 'b'),
+        ),
+      );
+      assert.strictEqual(plain, '> line one\n> \n> line two\n\n  keep   this\n  spacing\n\na\nb');
+    }),
+  );
+
+  it.effect('leaves out skipped elements and Outlook-only markup', () =>
+    Effect.gen(function* () {
+      const plain = yield* text((h) =>
+        h.body(
+          h.p('shown'),
+          h.div.attr('data-skip-in-text', 'true').children(h.p('hidden')),
+          h.p('code ', CodeInline(h).children('x()'), ' end'),
+          h.mso(h.p('outlook')),
+        ),
+      );
+      assert.strictEqual(plain, 'shown\n\ncode x() end');
+    }),
+  );
+
+  it.effect('leaves out fragment, blocked and missing link URLs', () =>
+    Effect.gen(function* () {
+      const plain = yield* text((h) =>
+        h.body(
+          h.p(
+            h.a.attr('href', '#top').children('Top'),
+            ' ',
+            h.a.attr('href', 'javascript:alert(1)').children('bad'),
+            ' ',
+            h.a.attr('href', 'https://x.y').children(),
+            ' ',
+            h.a('no href'),
+          ),
+        ),
+      );
+      assert.strictEqual(plain, 'Top bad https://x.y no href');
+    }),
+  );
+
+  it.effect('spaces headings and cells', () =>
+    Effect.gen(function* () {
+      const plain = yield* text((h) =>
+        h.body(
+          h.h1('One'),
+          h.h2('Two'),
+          h.p('para'),
+          h.table(h.tbody(h.tr(h.td('a'), h.td('b')), h.tr(h.th('c')))),
+        ),
+      );
+      assert.strictEqual(plain, 'ONE\n\n\nTWO\n\npara\n\na\nb\nc');
+    }),
+  );
+
+  it.effect('writes headings in capitals, but not their link URLs', () =>
+    Effect.gen(function* () {
+      const plain = yield* text((h) =>
+        h.body(
+          h.h3(
+            'Hi ',
+            h.b('there'),
+            ' ',
+            h.a.attr('href', 'https://x.y/Path').children('Link Text'),
+          ),
+          h.h6('straße é'),
+          h.h1(h.a.attr('href', 'https://x.y').children('https://x.y')),
+          h.h2('a', h.br, 'b'),
+          h.p('after'),
+        ),
+      );
+      assert.strictEqual(
+        plain,
+        'HI THERE LINK TEXT https://x.y/Path\n\nSTRASSE É\n\n\nHTTPS://X.Y\n\n\nA\nB\n\nafter',
+      );
+    }),
+  );
+
+  it.effect("writes a root that isn't a body, unescaped", () =>
+    Effect.gen(function* () {
+      const plain = yield* text((h) => h.p('Not in a body &amp; <escaped>'));
+      assert.strictEqual(plain, 'Not in a body &amp; <escaped>');
+    }),
+  );
+
+  it.effect('drops empty blocks', () =>
+    Effect.gen(function* () {
+      const plain = yield* text((h) => h.body(h.p.children(), h.div(h.p.children()), h.p('x')));
+      assert.strictEqual(plain, 'x');
+    }),
+  );
+
+  it.effect('compares a link URL with its words, and trims it', () =>
+    Effect.gen(function* () {
+      const plain = yield* text((h) =>
+        h.body(
+          h.p(
+            h.a.attr('href', 'ab').children('a b'),
+            ' ',
+            h.a.attr('href', ' https://x.y').children('lead'),
+          ),
+          h.h2(h.a.attr('href', 'https://x.y/A').children('https://x.y/A')),
+        ),
+      );
+      assert.strictEqual(plain, 'a b lead https://x.y\n\n\nHTTPS://X.Y/A');
+    }),
+  );
+
+  it.effect('writes nothing for an empty list', () =>
+    Effect.gen(function* () {
+      const plain = yield* text((h) => h.body(h.p('b'), h.ul(), h.ol(' '), h.p('z')));
+      assert.strictEqual(plain, 'b\n\nz');
+    }),
+  );
+
+  it.effect('fails as render does', () =>
+    Effect.gen(function* () {
+      const Broken = Email.component({
+        name: 'Broken',
+        model: Schema.Struct({}),
+        message: Schema.Never,
+      }).make({
+        init: () => ({}),
+        update: {},
+        view: () => {
+          throw new Error('boom');
+        },
+      });
+      const error = yield* Effect.flip(text((h) => h.body(Broken(h, { key: 'a' }))));
+      assert.deepStrictEqual(
+        error.failures.map((failure) => failure.path),
+        ['/Template/Broken[a]'],
+      );
     }),
   );
 });
