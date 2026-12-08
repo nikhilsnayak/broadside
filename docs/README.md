@@ -17,16 +17,20 @@ the docs don't repeat them.
 
 ## Find the owner
 
-| Task or question                                                    | Read                                      |
-| ------------------------------------------------------------------- | ----------------------------------------- |
-| What the project and its packages are for, scope, what's left out   | [Product](product.md)                     |
-| Unfinished work, open questions                                     | [Status](status.md)                       |
-| Code layout, naming, JSDoc, comments, tests, credits                | [Conventions](engineering/conventions.md) |
-| Versions, the changelog, publishing to npm                          | [Releasing](engineering/releasing.md)     |
-| Tags on `h`, `h.mso`, styles, classes, which CSS properties         | [Vocabulary](library/vocabulary.md)       |
-| Head entries, merging, preview and title, fonts                     | [Head](library/head.md)                   |
-| `render`'s output, differences from react-email, failures, evidence | [Rendering](library/rendering.md)         |
-| react-email's components on the vocabulary                          | [Kit](library/kit.md)                     |
+| Task or question                                                         | Read                                      |
+| ------------------------------------------------------------------------ | ----------------------------------------- |
+| What the project and its packages are for, scope, what's left out        | [Product](product.md)                     |
+| Unfinished work, open questions                                          | [Status](status.md)                       |
+| Code layout, naming, JSDoc, comments, tests, credits                     | [Conventions](engineering/conventions.md) |
+| Versions, the changelog, publishing to npm                               | [Releasing](engineering/releasing.md)     |
+| Email tags on `h`, `h.mso`, styles, classes, CSS properties              | [Email vocabulary](email/vocabulary.md)   |
+| Email head entries, merging, preview and title, fonts                    | [Email head](email/head.md)               |
+| `EmailRender`'s output, differences from react-email, failures, evidence | [Email rendering](email/rendering.md)     |
+| Email kit: react-email's components on the vocabulary                    | [Email kit](email/kit.md)                 |
+| PDF elements on `h`, their props, metadata, where text goes              | [PDF vocabulary](pdf/vocabulary.md)       |
+| PDF styles, units, flexbox, fonts, text, hyphenation, page breaks        | [PDF layout](pdf/layout.md)               |
+| `PdfRender`'s output, parity with react-pdf, differences                 | [PDF rendering](pdf/rendering.md)         |
+| Loading images and fonts, `PdfAssets`                                    | [PDF assets](pdf/assets.md)               |
 
 ## Authority and maintenance
 

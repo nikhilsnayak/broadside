@@ -6,8 +6,7 @@ Owns how Broadside's packages are versioned and published. Releases are manual, 
 ## Versions
 
 - Every package under `packages/` that isn't private is published under the `@broadside` scope, and
-  all share one version, as Effect's packages do. Code two packages share goes in a package of its
-  own, on the same version.
+  all share one version, as Effect's packages do.
 - The packages are experimental while on 0.x: a breaking change bumps the minor version, anything
   else the patch version. 1.0 waits until effect/ui is stable.
 - Tags are `v<version>`. Every release has a GitHub release whose notes are its changelog section.

@@ -1,4 +1,4 @@
-# Vocabulary
+# Email vocabulary
 
 Owns the tags on `h`, how elements take styles and classes, and which CSS a template can write.
 Precedents: `Html` in `vendor/effect/packages/effect/src/ui/html/Html.ts`, and the `style` merge of

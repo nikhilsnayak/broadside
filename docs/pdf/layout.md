@@ -1,0 +1,29 @@
+# PDF layout
+
+Owns how a document is laid out: styles, units, flexbox, fonts, text and page breaking. Not
+implemented yet: [Status](../status.md) tracks it.
+
+The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hyphenate` packages
+(`vendor/react-pdf/packages/`) and pdfkit's fonts (`vendor/pdfkit/lib/font`).
+
+- Layout ports react-pdf's layout steps in their order, leaving out SVG, page templates and the
+  experimental pagination engine.
+- Flexbox is computed by `yoga-layout`, the engine react-pdf uses, loaded through its asynchronous
+  WebAssembly entry so it works in browsers. [Conventions](../engineering/conventions.md) says why it
+  is a dependency.
+- Styles and units follow react-pdf's stylesheet: `pt` by default, and `in`, `mm`, `cm`, `px`, `vh`,
+  `vw` and `rem`. Media queries in styles are left out until someone needs them.
+- Fonts are the 12 standard fonts react-pdf can use: Helvetica, Times and Courier, each regular,
+  bold, italic and bold italic. Their metrics and kerning are pdfkit's pre-converted tables, ported
+  as data. A character outside the WinAnsi encoding has no glyph, as in react-pdf.
+- Text ports react-pdf's text engine for left-to-right text: Knuth–Plass line breaking,
+  justification, decoration and truncation. Built-ins replace its Unicode libraries:
+  - text direction is always left to right, so right-to-left text renders left to right;
+  - script detection uses `\p{Script=…}` regular expressions, and must split text into the same
+    runs as react-pdf, since a split changes kerning;
+  - emoji detection uses `\p{Extended_Pictographic}`, only so text splits into react-pdf's runs;
+    drawing emoji is left out.
+- Hyphenation is English, on by default, as in react-pdf: Liang's algorithm with react-pdf's
+  English patterns, ported as data. A text's `hyphenationCallback` replaces it.
+- Page breaking ports react-pdf's default engine: `wrap`, `break`, `fixed`, `minPresenceAhead`,
+  `orphans`, `widows`, and the `render` prop that draws page numbers.

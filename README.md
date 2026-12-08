@@ -21,8 +21,8 @@ pnpm run ready
 ```
 
 `pnpm run ready` checks formatting, lint and types, builds the packages and runs the tests.
-`pnpm vendor:sync all` refreshes the pinned Effect and react-email sources under `vendor/`, which are
-read-only reference material.
+`pnpm vendor:sync all` refreshes the pinned Effect, react-email, react-pdf and pdfkit sources under
+`vendor/`, which are read-only reference material.
 
 ## Credits
 

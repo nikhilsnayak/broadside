@@ -1,4 +1,4 @@
-# Head
+# Email head
 
 Owns the head entries a template returns and how a template tree's entries fold into one head.
 Precedent: `HtmlHead` in `vendor/effect/packages/effect/src/ui/html/HtmlHead.ts`. The fold is

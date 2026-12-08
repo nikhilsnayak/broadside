@@ -4,7 +4,7 @@ Owns what Broadside and its packages are for, their scope and what they leave ou
 
 Broadside renders effect/ui components to documents that are rendered once, not kept live. Each
 output format is its own package under the `@broadside` scope, with its own vocabulary and renderer:
-`@broadside/email` is the first, and a PDF package is planned. The packages share one version.
+`@broadside/email` is the first, and `@broadside/pdf` is being built. The packages share one version.
 
 ## Email
 
@@ -19,10 +19,10 @@ components, with their props.
 
 ### Scope
 
-- An element vocabulary of email-safe tags: [Vocabulary](library/vocabulary.md).
-- Head entries for the preview, fonts, meta, styles, `lang` and `dir`: [Head](library/head.md).
-- Rendering a template with its props to the HTML react-email produces: [Rendering](library/rendering.md).
-- react-email's components as effect/ui kit view functions: [Kit](library/kit.md).
+- An element vocabulary of email-safe tags: [Vocabulary](email/vocabulary.md).
+- Head entries for the preview, fonts, meta, styles, `lang` and `dir`: [Head](email/head.md).
+- Rendering a template with its props to the HTML react-email produces: [Rendering](email/rendering.md).
+- react-email's components as effect/ui kit view functions: [Kit](email/kit.md).
 
 ### Left out
 
@@ -36,3 +36,33 @@ components, with their props.
   `Markdown` and `CodeInline` write unhighlighted code.
 - Tailwind.
 - Raw HTML. Every element is built through `h`.
+
+## PDF
+
+`@broadside/pdf` lets an Effect app generate PDF documents, such as invoices, receipts, statements
+and reports, the way it writes UI. It is a port of react-pdf: its elements, their props, its styles
+and its page breaking. It is built like `@broadside/email`: a vocabulary and renderer of its own,
+written with the builder `h`, no JSX.
+
+It runs on servers and in browsers alike, under the platform rule in
+[Conventions](engineering/conventions.md). [Status](status.md) tracks what is built.
+
+### Scope
+
+- react-pdf's elements, `Document`, `Page`, `View`, `Text`, `Image` and `Link`, with their props:
+  [Vocabulary](pdf/vocabulary.md).
+- Flexbox layout, borders, backgrounds, units, the 12 standard PDF fonts, English hyphenation and
+  page breaking: [Layout](pdf/layout.md).
+- Rendering a template with its props to the PDF react-pdf produces: [Rendering](pdf/rendering.md).
+- Loading images from bytes, URLs or files: [Assets](pdf/assets.md).
+
+### Left out
+
+- Viewing PDFs in a browser: react-pdf's `PDFViewer`, `PDFDownloadLink`, `BlobProvider` and `usePDF`.
+  The library produces bytes; a page shows or downloads them as it likes.
+- Custom fonts. They need a font parser and subsetter, which the standard fonts don't; added when
+  someone needs them.
+- The SVG elements, `Canvas`, `Note` and form fields.
+- Emoji, right-to-left text and hyphenation in languages other than English.
+- Encryption, PDF/A and react-pdf's experimental pagination engine.
+- Streaming output. A document renders to bytes in memory.

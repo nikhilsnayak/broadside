@@ -2,15 +2,16 @@
 
 Owns accepted coding rules. When a rule and the code disagree, fix one of them in the same change.
 
-`packages/email` publishes `@broadside/email`. effect/ui decides how it is built and named; react-email
-decides what its email words mean and what they render. Before a change, read the vendored precedent
-the owning topic names and follow it; say which one a change follows.
+Each package under `packages/` publishes `@broadside/<name>`. effect/ui decides how a package is
+built and named; the project it ports decides what its words mean and what they render: react-email
+for `@broadside/email`, react-pdf and pdfkit for `@broadside/pdf`. Before a change, read the vendored
+precedent the owning topic names and follow it; say which one a change follows.
 
 ## Layout
 
-- Modules follow effect/ui's packages: the vocabulary is `Email.ts`, and every other module is
-  `Email<Concern>.ts`, as `Html` has `HtmlHead` and `HtmlServer`. Code no user imports lives in
-  `internal/`.
+- Modules follow effect/ui's packages: the vocabulary is named for the format, `Email.ts` or
+  `Pdf.ts`, and every other module is `<Format><Concern>.ts`, as `Html` has `HtmlHead` and
+  `HtmlServer`. Code no user imports lives in `internal/`.
 - `package.json` `exports` and the entry files follow `@effect/ui-opentui` and `@effect/ui-native`.
   `exports` point at `src/` in the repository and `publishConfig.exports` at `dist/`, as theirs do.
 - `vp pack` builds `dist/` unbundled, mirroring `src/`, with declaration and source maps. The
@@ -18,12 +19,18 @@ the owning topic names and follow it; say which one a change follows.
 - The catalog gives `effect` as a range, `^4.2.1`: `catalog:` publishes the catalog's text, so it
   is the peer range users see.
 - Tests live in `test/` and import the package by its name, as effect's packages do.
-- The library has no third-party runtime dependencies, as effect/ui has none.
+- `@broadside/email` has no third-party runtime dependencies, as effect/ui has none.
+  `@broadside/pdf` has one, `yoga-layout`: matching react-pdf's layout needs react-pdf's flexbox
+  engine, which has no dependencies of its own and runs in browsers. Everything else it needs is
+  ported.
+- Packages use web-standard APIs only. Anything platform-specific goes through an effect service the
+  user provides, such as `FileSystem` or `HttpClient`.
+- Code shared by packages moves into a package of its own once a second copy exists, not before.
 
 ## Names
 
-- A concept both libraries have keeps effect/ui's name, from `Html` and `HtmlHead`. A concept only
-  email has keeps react-email's name, down to component props.
+- A concept both effect/ui and the ported project have keeps effect/ui's name, from `Html` and
+  `HtmlHead`. A concept only the format has keeps the ported project's name, down to props.
 - Functions take effect/ui's argument order: the component, its props, then options.
 
 ## Documentation and comments
@@ -38,5 +45,5 @@ the owning topic names and follow it; say which one a change follows.
 - Code ported or copied from another project credits it where it lands, with its license and
   copyright: in the module's JSDoc, in the identifier's when only part of a module is ported, or in a
   comment heading an internal module. Following a pattern or matching output isn't copying.
-- The READMEs credit react-email, whose components the library ports. effect/ui is what the library
-  is built on, not a credit.
+- The READMEs credit the projects each package ports. effect/ui is what the packages are built on,
+  not a credit.

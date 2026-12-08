@@ -22,6 +22,18 @@ const vendors = {
     releaseTag: (version) => `react-email@${version}`,
     prefix: 'vendor/react-email',
   },
+  'react-pdf': {
+    repository: 'https://github.com/diegomura/react-pdf.git',
+    pinnedVersion: '4.9.2',
+    releaseTag: (version) => `@react-pdf/renderer@${version}`,
+    prefix: 'vendor/react-pdf',
+  },
+  pdfkit: {
+    repository: 'https://github.com/foliojs/pdfkit.git',
+    pinnedVersion: '0.21.0',
+    releaseTag: (version) => `v${version}`,
+    prefix: 'vendor/pdfkit',
+  },
 } satisfies Record<string, Vendor>;
 
 const exactRelease = /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/;

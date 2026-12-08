@@ -1,0 +1,35 @@
+# PDF rendering
+
+Owns what `PdfRender.render` produces, what it matches and how that is proven. Not implemented yet:
+[Status](../status.md) tracks it.
+
+The references are react-pdf's `render` package and the parts of pdfkit it drives
+(`vendor/react-pdf/packages/render`, `vendor/pdfkit/lib`).
+
+- `PdfRender.render(Template, props, options?)` returns `Effect<Uint8Array, RenderError, R>`: the
+  finished file. It waits for everything and fails as
+  [`EmailRender.render`](../email/rendering.md#waiting-and-failure) does. `compress`,
+  on by default, compresses the content streams.
+- The writer ports the parts of pdfkit that react-pdf drives: objects, pages, the cross-reference
+  table, metadata, standard fonts, images, links and vector drawing. It uses web APIs only:
+  `CompressionStream("deflate")` compresses, so writing is asynchronous.
+- The document ID is pdfkit's: an MD5 of the creation date and the metadata. The MD5 is
+  `Digest.md5.implementation` from `effect/crypto`, a plain function; its type allows `undefined`, so
+  the writer checks for it.
+
+## Evidence
+
+With `compress` off, the output matches react-pdf 4.9.2's byte for byte for the same document,
+given a fixed `creationDate` and an explicit `creator` and `producer`. The expected bytes come from
+react-pdf run in a scratch project, driving its layout and render packages with compression off,
+since its public API always compresses. The tests keep them as goldens, as email's tests keep
+react-email's HTML.
+
+pdfkit compresses a PNG's transparency even with compression off, so those streams are compared
+after decompression.
+
+## Differences from react-pdf
+
+- Compressed streams differ in their bytes, because the compressor differs; they decompress to the
+  same content.
+- `creator` and `producer` default to `@broadside/pdf`, not `react-pdf`.

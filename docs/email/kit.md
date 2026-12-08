@@ -1,4 +1,4 @@
-# Kit
+# Email kit
 
 Owns how react-email's components are rebuilt on the vocabulary. Precedents: the kit
 `Button` in `vendor/effect/packages/effect/src/ui/kit/Button.ts`, native's kit under

@@ -1,4 +1,4 @@
-# Rendering
+# Email rendering
 
 Owns what `render` and `plainText` output and when they fail. Precedents: `renderToHtml` in
 `vendor/effect/packages/effect/src/ui/html/HtmlServer.ts` and its writer in `html/internal/server.ts`,
