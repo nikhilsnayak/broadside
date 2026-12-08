@@ -12,8 +12,7 @@ markers: `<!--$-->`, `<!--/$-->`, `<!--html-->`, `<!--head-->`, `<!--body-->`, a
 adjacent text. So escaping, attribute order, `/>` on void tags, which attributes are left out and how
 styles are written all follow React's server renderer.
 
-The render runs effect/ui's `Renderer.prerender` and writes its tree, as `renderToHtml` does. Its
-data comes through props: it waits for nothing.
+The render runs effect/ui's `Renderer.prerender` and writes its tree, as `renderToHtml` does.
 
 ## Differences from react-email
 
@@ -22,12 +21,23 @@ data comes through props: it waits for nothing.
 - A URL attribute, such as `href` or `src`, holding a `javascript:` or `vbscript:` URL is left out,
   as `Html` does.
 
-## Failure
+## Waiting and failure
 
-Unimplemented: `render` never renders a fallback. A child that fails, an instance that misses the
-render, a `<body>` anywhere but the root, or a head conflict no ancestor settles fails the render
-with `RenderError`. A template whose requirements aren't empty, such as one using a Query, doesn't
-compile. An email is sent once and can't repair itself, unlike a page the browser hydrates.
+The render follows react-email's: it waits for the whole template, then fails on any error rather
+than write a fallback. An email is sent once and can't repair itself, unlike a page the browser
+hydrates.
+
+- It waits with no budget: provided Layers, queries and `Component.lazy` children finish before the
+  HTML is written, so the render is asynchronous. Work that never settles keeps it waiting; a
+  caller bounds it with `Effect.timeout`. A template that needs services lists them in its
+  requirements, and the caller provides them.
+- An instance that fails, in its view, its `init` or a Layer it provides, fails the render with
+  `RenderError`, which lists every failure with its cause.
+- A fallback the template chose still renders: a Layer failure its `onFailure` handles, and a Layer
+  kept off the server with `{ server: false }`, and a query's typed failure, which the view reads as
+  data. A lazy module that fails to load also renders its
+  fallback, unreported.
+- A head conflict leaves its slot unset and goes to `Query.Problems`, as in `Html`.
 
 ## Evidence
 

@@ -1,7 +1,7 @@
 import { assert, describe, it } from '@effect/vitest';
-import { Effect, Schema } from 'effect';
+import { Effect, Layer, Schema } from 'effect';
 import { Email, EmailHead, EmailRender } from 'effect-ui-email';
-import { Head, type View } from 'effect/ui';
+import { Component, Feature, Head, UiSchema, type View } from 'effect/ui';
 
 const pad = (count: number) => ' ‌​‍﻿'.repeat(count);
 
@@ -235,6 +235,114 @@ describe('render', () => {
       }).make({ init: () => ({}), update: {}, view: (h) => h.p('Unsubscribe') });
       const html = yield* rendered((h) => h.body(h.p('Hi'), Footer(h, {}), h.p('Bye')));
       assert.strictEqual(html, documentOf('<body><p>Hi</p><p>Unsubscribe</p><p>Bye</p></body>'));
+    }),
+  );
+});
+
+describe('waiting and failing', () => {
+  class Panel extends Feature.Service<Panel>()('Panel', {
+    props: Schema.Struct({}),
+    events: Schema.Never,
+  }) {}
+
+  const PanelLive = Email.component({
+    name: 'PanelLive',
+    model: Schema.Struct({}),
+    message: Schema.Never,
+  }).make({ init: () => ({}), update: {}, view: (h) => h.p('panel') });
+
+  const Page = Email.component({
+    name: 'Page',
+    model: Schema.Struct({}),
+    message: Schema.Never,
+  }).make({
+    init: () => ({}),
+    update: {},
+    view: (h) => h.body(Panel.render(h, { key: 'p', props: {}, fallback: () => h.p('fallback') })),
+  });
+
+  it.live('waits for a provided Layer, instead of writing its fallback', () =>
+    Effect.gen(function* () {
+      const html = yield* EmailRender.render(
+        Component.provide(
+          Page,
+          Layer.merge(Panel.toLayer(PanelLive), Layer.effectDiscard(Effect.sleep('10 millis'))),
+        ),
+        {},
+      );
+      assert.include(html, '<body><p>panel</p></body>');
+    }),
+  );
+
+  it.effect('waits for a lazy child, instead of writing its fallback', () =>
+    Effect.gen(function* () {
+      const Lazy = Component.lazy('Lazy', () => Promise.resolve(PanelLive));
+      const html = yield* rendered((h) =>
+        h.body(Lazy(h, { props: {}, fallback: () => h.p('fallback') })),
+      );
+      assert.include(html, '<body><p>panel</p></body>');
+    }),
+  );
+
+  it.effect('fails with every instance that failed, and its cause', () =>
+    Effect.gen(function* () {
+      const Broken = Email.component({
+        name: 'Broken',
+        model: Schema.Struct({}),
+        message: Schema.Never,
+      }).make({
+        init: () => ({}),
+        update: {},
+        view: () => {
+          throw new Error('boom');
+        },
+      });
+      const error = yield* Effect.flip(
+        rendered((h) => h.body(Broken(h, { key: 'a' }), h.p('Hi'), Broken(h, { key: 'b' }))),
+      );
+      assert.strictEqual(error._tag, 'RenderError');
+      assert.deepStrictEqual(
+        error.failures.map((failure) => failure.path),
+        ['/Template/Broken[a]', '/Template/Broken[b]'],
+      );
+      assert.match(error.message, /^\/Template\/Broken\[a\] failed in view: Error: boom/u);
+      assert.include(error.message, '/Template/Broken[b] failed in view: Error: boom');
+    }),
+  );
+
+  it.effect('fails when a provided Layer fails unhandled', () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        EmailRender.render(
+          Component.provide(
+            Page,
+            Layer.merge(Panel.toLayer(PanelLive), Layer.effectDiscard(Effect.die('no panel'))),
+          ),
+          {},
+        ),
+      );
+      assert.deepStrictEqual(
+        error.failures.map((failure) => failure.path),
+        ['/Page'],
+      );
+    }),
+  );
+
+  it.effect('renders the fallback of a Layer failure the template handles', () =>
+    Effect.gen(function* () {
+      const PageMessage = UiSchema.TaggedEnum({ FailedPanel: {} });
+      const Handled = Component.provide(
+        Email.component({ name: 'Handled', model: Schema.Struct({}), message: PageMessage }).make({
+          init: () => ({}),
+          update: ($) => $.model,
+          view: (h) =>
+            h.body(Panel.render(h, { key: 'p', props: {}, fallback: () => h.p('fallback') })),
+        }),
+        Layer.merge(Panel.toLayer(PanelLive), Layer.effectDiscard(Effect.fail('no panel'))),
+        { onFailure: () => PageMessage.FailedPanel() },
+      );
+      const html = yield* EmailRender.render(Handled, {});
+      assert.include(html, '<body><p>fallback</p></body>');
     }),
   );
 });

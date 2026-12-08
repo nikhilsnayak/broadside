@@ -25,4 +25,3 @@ components, with their props.
 - `PreviewProps`. Sample data is a `Case`, which effect/ui's workbench already reads.
 - Tailwind.
 - Raw HTML. Every element is built through `h`.
-- Data loaded during a render. A template gets its data through props, resolved before `render`.

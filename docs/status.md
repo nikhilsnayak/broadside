@@ -5,10 +5,6 @@ links to them. Remove an entry once it's resolved.
 
 ## Unfinished
 
-- **Render failures**: `RenderError` for failed children, missed instances, a nested `<body>` and
-  unsettled head conflicts. ([Failure](library/rendering.md#failure))
-- **Requirement guard**: reject a template with requirements at compile time, and document that
-  `Component.provide` hides them. ([Failure](library/rendering.md#failure))
 - **Kit**: the structural components, then `Button` and `CodeInline`, then `Markdown`. ([Kit](library/kit.md))
 - **Plain text and pretty output**: `render`'s `plainText` and `pretty`, without dependencies.
 - **Preview server**: a Vite plugin with `Case` sample data. ([Product](product.md#scope))
