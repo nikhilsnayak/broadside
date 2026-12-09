@@ -1,7 +1,8 @@
 import { Pdf, PdfRender } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
-import { Cause, Effect, Exit, Schema } from 'effect';
-import type { View } from 'effect/ui';
+import { Effect, Schema } from 'effect';
+
+import { dies, fixed, latin1, render, template } from './utils/render.ts';
 
 const reactPdf = {
   boxes: [
@@ -683,24 +684,6 @@ const reactPdf = {
   ].join('\n'),
 };
 
-const fixed = {
-  creationDate: new Date(Date.UTC(2026, 0, 2, 3, 4, 5)),
-  creator: 'test',
-  producer: 'test',
-} as const;
-
-const text = (bytes: Uint8Array) => Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
-
-const template = (view: (h: Pdf.H<never>) => View.Content<never, never>) =>
-  Pdf.component({ name: 'Template', model: Schema.Struct({}), message: Schema.Never }).make({
-    init: () => ({}),
-    update: {},
-    view,
-  });
-
-const render = (view: (h: Pdf.H<never>) => View.Content<never, never>) =>
-  PdfRender.render(template(view), {}, { compress: false }).pipe(Effect.map(text));
-
 describe("react-pdf 4.9.2's output", () => {
   it.effect(
     'padding, margins, flex, gaps, wrapping, absolute positions, overflow and display',
@@ -832,7 +815,7 @@ describe('rendering', () => {
         template((h) => h.document.children(h.page)),
         {},
       );
-      assert.include(text(bytes), '/Filter /FlateDecode');
+      assert.include(latin1(bytes), '/Filter /FlateDecode');
     }),
   );
 
@@ -888,17 +871,21 @@ describe('rendering', () => {
 
   it.effect('dies when the root is not one document of pages of views', () =>
     Effect.gen(function* () {
-      const notDocument = yield* Effect.exit(render((h) => h.page));
-      const viewInDocument = yield* Effect.exit(render((h) => h.document.children(h.view)));
-      const pageInPage = yield* Effect.exit(
-        render((h) => h.document.children(h.page.children(h.page))),
+      yield* dies(
+        render((h) => h.page),
+        'A PDF template renders one document element',
       );
-      for (const exit of [notDocument, viewInDocument, pageInPage]) {
-        assert.isTrue(Exit.isFailure(exit) && Cause.hasDies(exit.cause));
-      }
-      assert.include(
-        String(Exit.isFailure(viewInDocument) && Cause.squash(viewInDocument.cause)),
+      yield* dies(
+        render((h) => h.document.children(h.view)),
         'A document holds page elements, not view',
+      );
+      yield* dies(
+        render((h) => h.document.children(h.page.children(h.page))),
+        'A page holds view and text elements, not page',
+      );
+      yield* dies(
+        render((h) => h.document.children(h.page.children(h.text.children(h.view)))),
+        'A text holds text elements, not view',
       );
     }),
   );

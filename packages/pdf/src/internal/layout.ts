@@ -13,27 +13,24 @@ import {
   Gutter,
   Justify,
   loadYoga,
+  MeasureMode,
   Overflow,
   PositionType,
   Wrap,
 } from 'yoga-layout/load';
 import type { Node as YogaNode, Yoga } from 'yoga-layout/load';
 
-import type { PageProps, Style } from '../Pdf.ts';
+import type { TextProps } from '../Pdf.ts';
+import type { Hyphenate } from './hyphenation/hyphenate.ts';
 import { pageSize } from './page.ts';
 import { percent, resolve } from './style.ts';
 import type { Container, Resolved } from './style.ts';
-
-export interface Node {
-  readonly style: Style | undefined;
-  readonly children: ReadonlyArray<Node>;
-}
-
-export interface Page {
-  readonly props: PageProps;
-  readonly style: Style | undefined;
-  readonly children: ReadonlyArray<Node>;
-}
+import { fragments } from './text/fragments.ts';
+import type { Inline } from './text/fragments.ts';
+import { layoutText } from './text/layout.ts';
+import { fromFragments } from './text/string.ts';
+import type { TextLine } from './text/string.ts';
+import type { Node, Page, TextNode } from './tree.ts';
 
 export interface Box {
   readonly top: number;
@@ -68,35 +65,130 @@ export interface Radii {
   readonly bottomLeft: number;
 }
 
-export interface Laid {
+interface Frame {
   readonly style: Resolved;
   readonly box: Box;
   readonly origin: Point;
   readonly radii: Radii;
+}
+
+export interface LaidView extends Frame {
+  readonly _tag: 'View';
   readonly children: ReadonlyArray<Laid>;
 }
 
-export interface LaidPage extends Laid {
+export interface LaidText extends Frame {
+  readonly _tag: 'Text';
+  readonly lines: ReadonlyArray<TextLine>;
+  readonly alignOffset: number;
+}
+
+export type Laid = LaidView | LaidText;
+
+export interface LaidPage extends LaidView {
   readonly dpi: number;
 }
 
 let loading: Promise<Yoga> | undefined;
 
-export const yoga: Effect.Effect<Yoga> = Effect.promise(() => (loading ??= loadYoga()));
+export const loadEngine: Effect.Effect<Yoga> = Effect.promise(
+  () =>
+    (loading ??= loadYoga().catch((error: unknown) => {
+      loading = undefined;
+      throw error;
+    })),
+);
 
-interface Styled {
+interface Paragraph {
+  readonly inline: Inline;
+  readonly props: TextProps;
+  readonly hyphenate: Hyphenate;
+}
+
+interface StyledView {
+  readonly _tag: 'View';
   readonly style: Resolved;
   readonly children: ReadonlyArray<Styled>;
 }
 
-const inherit = (style: Resolved, from: Resolved): Resolved =>
-  from.opacity === undefined || style.opacity !== undefined
-    ? style
-    : { ...style, opacity: from.opacity };
+interface StyledText {
+  readonly _tag: 'Text';
+  readonly style: Resolved;
+  readonly paragraph: Paragraph;
+}
 
-const styled = (container: Container, node: Node, parent: Resolved): Styled => {
-  const style = inherit(resolve(container, node.style), parent);
-  return { style, children: node.children.map((child) => styled(container, child, style)) };
+type Styled = StyledView | StyledText;
+
+const inheritable = [
+  'color',
+  'fontFamily',
+  'fontSize',
+  'fontStyle',
+  'fontWeight',
+  'letterSpacing',
+  'opacity',
+  'textDecoration',
+  'textTransform',
+  'lineHeight',
+  'textAlign',
+] as const satisfies ReadonlyArray<keyof Resolved>;
+
+const inheritableInText = [...inheritable, 'backgroundColor'] as const;
+
+const inherit = (
+  style: Resolved,
+  from: Resolved,
+  keys: ReadonlyArray<(typeof inheritableInText)[number]>,
+): Resolved => {
+  const inherited: Record<string, unknown> = {};
+  for (const key of keys) {
+    if (key in from) {
+      inherited[key] = from[key];
+    }
+  }
+  const decoration =
+    'textDecoration' in style
+      ? [from.textDecoration, style.textDecoration]
+          .filter((value) => value && value !== 'none')
+          .join(' ')
+      : from.textDecoration;
+  return 'textDecoration' in style || 'textDecoration' in from
+    ? { ...inherited, ...style, textDecoration: decoration }
+    : { ...inherited, ...style };
+};
+
+const inline = (container: Container, node: TextNode, style: Resolved): Inline => ({
+  style,
+  children: node.children.map((child) =>
+    typeof child === 'string'
+      ? child
+      : inline(
+          container,
+          child,
+          inherit(resolve(container, child.style), style, inheritableInText),
+        ),
+  ),
+});
+
+const styled = (
+  container: Container,
+  hyphenate: Hyphenate,
+  node: Node,
+  parent: Resolved,
+): Styled => {
+  const style = inherit(resolve(container, node.style), parent, inheritable);
+  if (node._tag === 'Text') {
+    return {
+      _tag: 'Text',
+      style,
+      paragraph: { inline: inline(container, node, style), props: node.props, hyphenate },
+    };
+  }
+  return {
+    _tag: 'View',
+    style,
+    children: node.children.map((child) => styled(container, hyphenate, child, style)),
+  };
 };
 
 const fixedPercent = (value: number | string | undefined, of: number) => {
@@ -259,26 +351,98 @@ const configure = (node: YogaNode, style: Resolved, height: number | string | un
   });
 };
 
-const build = (
-  create: () => YogaNode,
-  node: Styled,
-  height: number | string | undefined,
-): Built => {
-  const yogaNode = create();
-  configure(yogaNode, node.style, height);
-  const children = node.children.map((child) => {
-    const built = build(create, child, child.style.height);
-    yogaNode.insertChild(built.yogaNode, yogaNode.getChildCount());
-    return built;
-  });
-  return { yogaNode, style: node.style, children };
-};
+const alignFactors: Readonly<Record<string, number>> = { center: 0.5, right: 1 };
 
-interface Built {
+interface Measured {
+  lines: ReadonlyArray<TextLine> | undefined;
+  alignOffset: number;
+}
+
+const linesWidth = (lines: ReadonlyArray<TextLine>) =>
+  Math.max(0, ...lines.map((line) => line.xAdvance));
+
+const linesHeight = (lines: ReadonlyArray<TextLine>) =>
+  lines.reduce((total, line) => total + line.box.height, 0);
+
+const typeset = (style: Resolved, text: Paragraph, width: number, height: number) =>
+  layoutText(
+    fromFragments(fragments(text.inline)),
+    {
+      width,
+      height: height || Infinity,
+      maxLines: style.maxLines,
+      truncate: style.textOverflow === 'ellipsis',
+    },
+    {
+      hyphenate: text.hyphenate,
+      hyphenationCallback: text.props.hyphenationCallback,
+      hyphenationPenalty: text.props.hyphenationPenalty,
+    },
+  );
+
+const measure =
+  (style: Resolved, text: Paragraph, measured: Measured) =>
+  (width: number, widthMode: MeasureMode, height: number) => {
+    if (widthMode === MeasureMode.Exactly) {
+      measured.lines ??= typeset(style, text, width, height);
+      return { width, height: linesHeight(measured.lines) };
+    }
+    if (widthMode === MeasureMode.AtMost) {
+      if (measured.lines === undefined) {
+        measured.lines = typeset(style, text, width, height);
+        measured.alignOffset =
+          (width - linesWidth(measured.lines)) * (alignFactors[style.textAlign ?? ''] || 0);
+      }
+      return {
+        width: Math.min(width, linesWidth(measured.lines)),
+        height: linesHeight(measured.lines),
+      };
+    }
+    return { width: Number.NaN, height: Number.NaN };
+  };
+
+interface BuiltView {
+  readonly _tag: 'View';
   readonly yogaNode: YogaNode;
   readonly style: Resolved;
   readonly children: ReadonlyArray<Built>;
 }
+
+interface BuiltText {
+  readonly _tag: 'Text';
+  readonly yogaNode: YogaNode;
+  readonly style: Resolved;
+  readonly paragraph: Paragraph;
+  readonly measured: Measured;
+}
+
+type Built = BuiltView | BuiltText;
+
+const build = (create: () => YogaNode, node: Styled): Built => {
+  if (node._tag === 'View') {
+    return buildView(create, node, node.style.height);
+  }
+  const yogaNode = create();
+  configure(yogaNode, node.style, node.style.height);
+  const measured: Measured = { lines: undefined, alignOffset: 0 };
+  yogaNode.setMeasureFunc(measure(node.style, node.paragraph, measured));
+  return { _tag: 'Text', yogaNode, style: node.style, paragraph: node.paragraph, measured };
+};
+
+const buildView = (
+  create: () => YogaNode,
+  node: StyledView,
+  height: number | string | undefined,
+): BuiltView => {
+  const yogaNode = create();
+  configure(yogaNode, node.style, height);
+  const children = node.children.map((child) => {
+    const built = build(create, child);
+    yogaNode.insertChild(built.yogaNode, yogaNode.getChildCount());
+    return built;
+  });
+  return { _tag: 'View', yogaNode, style: node.style, children };
+};
 
 const zIndexOrder = (a: Laid, b: Laid) => {
   const za = a.style.zIndex;
@@ -325,7 +489,7 @@ const radiiOf = (style: Resolved, { width, height }: Box): Radii => {
   };
 };
 
-const persist = ({ yogaNode: node, style, children }: Built): Laid => {
+const frameOf = ({ yogaNode: node, style }: Built): Frame => {
   const box: Box = {
     paddingTop: node.getComputedPadding(Edge.Top) || numeric(style.paddingTop),
     paddingRight: node.getComputedPadding(Edge.Right) || numeric(style.paddingRight),
@@ -346,16 +510,33 @@ const persist = ({ yogaNode: node, style, children }: Built): Laid => {
     width: node.getComputedWidth(),
     height: node.getComputedHeight(),
   };
-  return {
-    style,
-    box,
-    origin: originOf(style, box),
-    radii: radiiOf(style, box),
-    children: children.map(persist).toSorted(zIndexOrder),
-  };
+  return { style, box, origin: originOf(style, box), radii: radiiOf(style, box) };
 };
 
-export const layoutPage = (yoga: Yoga, page: Page): LaidPage => {
+const persistView = (built: BuiltView): LaidView => ({
+  _tag: 'View',
+  ...frameOf(built),
+  children: built.children.map(persist).toSorted(zIndexOrder),
+});
+
+const persistText = (built: BuiltText): LaidText => {
+  const frame = frameOf(built);
+  const { box } = frame;
+  const lines =
+    built.measured.lines ??
+    typeset(
+      built.style,
+      built.paragraph,
+      box.width - box.paddingRight - box.paddingLeft,
+      box.height - box.paddingTop - box.paddingBottom,
+    );
+  return { _tag: 'Text', ...frame, lines, alignOffset: built.measured.alignOffset };
+};
+
+const persist = (built: Built): Laid =>
+  built._tag === 'View' ? persistView(built) : persistText(built);
+
+export const layoutPage = (yoga: Yoga, hyphenate: Hyphenate, page: Page): LaidPage => {
   const dpi = page.props.dpi || 72;
   const size = pageSize(page.props, dpi);
   const container: Container = {
@@ -373,7 +554,7 @@ export const layoutPage = (yoga: Yoga, page: Page): LaidPage => {
     paddingLeft: fixedPercent(resolved.paddingLeft, size.width),
   };
   const children = page.children.map((child) => {
-    const node = styled(container, child, style);
+    const node = styled(container, hyphenate, child, style);
     if (size.height === undefined) {
       return node;
     }
@@ -390,9 +571,9 @@ export const layoutPage = (yoga: Yoga, page: Page): LaidPage => {
     return node;
   };
   try {
-    const root = build(create, { style, children }, size.height);
+    const root = buildView(create, { _tag: 'View', style, children }, size.height);
     root.yogaNode.calculateLayout(undefined, undefined);
-    return { ...persist(root), dpi };
+    return { ...persistView(root), dpi };
   } finally {
     for (const node of created) {
       node.free();

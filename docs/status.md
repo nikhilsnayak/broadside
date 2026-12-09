@@ -9,10 +9,8 @@ links to them. Remove an entry once it's resolved.
 private until the last one lands. Its rules are in [Product](product.md#pdf) and the
 [PDF topics](README.md#find-the-owner).
 
-1. Text: the standard fonts, line breaking, hyphenation, floats, drawing and `debug`:
-   [Layout](pdf/layout.md). The fonts land here because pdfkit writes a font only once text uses
-   it, floats because they shape the text around them, and `debug` because it labels each box with
-   its size in text.
+1. Floats and `debug`: [Layout](pdf/layout.md). Floats shape the text around them, and `debug`
+   labels each box with its size in text.
 2. Images, links and `PdfAssets`: [Assets](pdf/assets.md).
 3. Page breaking: [Layout](pdf/layout.md).
 

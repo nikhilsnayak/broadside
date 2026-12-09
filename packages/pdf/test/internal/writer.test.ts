@@ -3,6 +3,8 @@ import type { Document, Info, Page } from '@broadside/pdf/internal/writer';
 import { assert, describe, it } from '@effect/vitest';
 import { Effect } from 'effect';
 
+import { latin1 } from '../utils/render.ts';
+
 const reactPdf = {
   blank: [
     '%PDF-1.3',
@@ -667,15 +669,13 @@ const info: Info = { Producer: 'test', Creator: 'test', CreationDate: creationDa
 const emptyPage = (size: Page['size']): Page => ({ size, content: ['q', 'q', 'Q', 'Q'] });
 const a4 = emptyPage([Math.fround(595.28), Math.fround(841.89)]);
 
-const text = (bytes: Uint8Array) => Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
-
 const writeText = (document: Partial<Document>) =>
-  write({ info, pages: [a4], ...document }, { compress: false }).pipe(Effect.map(text));
+  write({ info, pages: [a4], ...document }, { compress: false }).pipe(Effect.map(latin1));
 
 const inflate = (bytes: Uint8Array<ArrayBuffer>) =>
   Effect.promise(async () => {
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
-    return text(new Uint8Array(await new Response(stream).arrayBuffer()));
+    return latin1(new Uint8Array(await new Response(stream).arrayBuffer()));
   });
 
 describe("react-pdf 4.9.2's output, for empty pages drawn as react-pdf draws them", () => {
@@ -735,7 +735,7 @@ describe('compression', () => {
   it.effect('deflates content streams, which inflate to the uncompressed content', () =>
     Effect.gen(function* () {
       const bytes = yield* write({ info, pages: [a4] }, { compress: true });
-      const pdf = text(bytes);
+      const pdf = latin1(bytes);
       const match = /\/Length (\d+)\n\/Filter \/FlateDecode\n>>\nstream\n/.exec(pdf);
       assert.isNotNull(match);
       const start = (match?.index ?? 0) + (match?.[0].length ?? 0);

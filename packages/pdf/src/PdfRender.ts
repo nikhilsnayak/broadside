@@ -31,8 +31,9 @@ import { Cause, Clock, Data, Effect } from 'effect';
 import { type Component, Renderer } from 'effect/ui';
 
 import { drawPages } from './internal/draw.ts';
-import { layoutPage, yoga } from './internal/layout.ts';
-import type { Node, Page } from './internal/layout.ts';
+import { hyphenator } from './internal/hyphenation/hyphenate.ts';
+import { layoutPage, loadEngine } from './internal/layout.ts';
+import { tree } from './internal/tree.ts';
 import { write } from './internal/writer.ts';
 import * as Pdf from './Pdf.ts';
 
@@ -68,56 +69,14 @@ export interface Options {
   readonly compress?: boolean | undefined;
 }
 
-type Element = Extract<Renderer.ServerNode, { readonly _tag: 'Element' }>;
-
-const elements = (nodes: ReadonlyArray<Renderer.ServerNode>): ReadonlyArray<Element> =>
-  nodes.flatMap((node) => {
-    switch (node._tag) {
-      case 'Element':
-        return [node];
-      case 'Range':
-        return elements(node.children);
-      case 'Text':
-        throw new Error('Text must be inside a text element');
-    }
-  });
-
-const expect = (tag: string, node: Element, parent: string) => {
-  if (node.tag !== tag) {
-    throw new Error(`A ${parent} holds ${tag} elements, not ${node.tag}`);
-  }
-  return node;
-};
-
-const view = (node: Element): Node => ({
-  style: node.props['style'] as Pdf.Style | undefined,
-  children: elements(node.children).map((child) => view(expect('view', child, 'view'))),
-});
-
-const page = (node: Element): Page => ({
-  props: node.props as Pdf.PageProps,
-  style: node.props['style'] as Pdf.Style | undefined,
-  children: elements(node.children).map((child) => view(expect('view', child, 'page'))),
-});
-
-const root = (nodes: ReadonlyArray<Renderer.ServerNode>) => {
-  const [document, ...rest] = elements(nodes);
-  if (document === undefined || rest.length > 0 || document.tag !== 'document') {
-    throw new Error('A PDF template renders one document element');
-  }
-  return {
-    props: document.props as Pdf.DocumentProps,
-    pages: elements(document.children).map((child) => page(expect('page', child, 'document'))),
-  };
-};
-
 /**
  * Renders a template with its props to a PDF file.
  *
  * **Details**
  *
- * The template's root is one `document` whose children are `page`s, and a
- * page's children are `view`s. Pages are laid out with flexbox, and each
+ * The template's root is one `document` whose children are `page`s. Pages
+ * and views hold `view`s and `text`s, and a `text` holds strings and
+ * `text`s. Pages are laid out with flexbox, and each
  * keeps its size: content that doesn't fit isn't moved to another page.
  *
  * The render is asynchronous and waits for the whole template: provided
@@ -127,9 +86,10 @@ const root = (nodes: ReadonlyArray<Renderer.ServerNode>) => {
  *
  * **Gotchas**
  *
- * A template that isn't a `document` of `page`s of `view`s, a length that
- * doesn't parse, such as `width: "wide"`, or a percentage border width is a
- * defect: the render dies.
+ * A template that doesn't have that shape, a length that doesn't parse, such
+ * as `width: "wide"`, a percentage border width, a `matrix()` transform with
+ * fewer than six values, a font family other than the standard ones, or a
+ * `hyphenationCallback` that throws is a defect: the render dies.
  *
  * @stability experimental
  * @category constructors
@@ -144,12 +104,15 @@ export const render = <Name extends string, Props, Model, Msg, Events, R, RP = n
     const rendered = yield* Renderer.prerender(component, props, {
       budget: 'Infinity',
       elements: [Pdf.name],
-    });
-    if (rendered.failures.length > 0) {
-      return yield* new RenderError({ failures: rendered.failures });
-    }
-    const document = root(rendered.nodes);
-    const engine = yield* yoga;
+    }).pipe(
+      Effect.filterOrFail(
+        (rendered) => rendered.failures.length === 0,
+        (rendered) => new RenderError({ failures: rendered.failures }),
+      ),
+    );
+    const document = tree(rendered.nodes);
+    const engine = yield* loadEngine;
+    const hyphenate = hyphenator();
     const now = yield* Clock.currentTimeMillis;
     const { props: info } = document;
     return yield* write(
@@ -167,7 +130,7 @@ export const render = <Name extends string, Props, Model, Msg, Events, R, RP = n
         lang: info.language,
         pageLayout: info.pageLayout,
         pageMode: info.pageMode,
-        pages: drawPages(document.pages.map((page) => layoutPage(engine, page))),
+        pages: drawPages(document.pages.map((page) => layoutPage(engine, hyphenate, page))),
       },
       { compress: options?.compress ?? true },
     );

@@ -1,10 +1,12 @@
-// Ported from pdfkit's `PDFDocument`, `PDFReference`, `PDFPage` and `PDFOutline` and its file ID
-// (lib/document.js, lib/reference.js, lib/page.js, lib/outline.js, lib/security.js),
+// Ported from pdfkit's `PDFDocument`, `PDFReference`, `PDFPage`, `PDFOutline` and
+// `StandardFont` and its file ID (lib/document.js, lib/reference.js, lib/page.js,
+// lib/outline.js, lib/font.js, lib/font/standard.js, lib/security.js),
 // MIT License, Copyright (c) 2014 Devon Govett.
 
 import { Effect } from 'effect';
 import { Digest } from 'effect/crypto';
 
+import type { PageLayout, PageMode } from '../Pdf.ts';
 import { convert, latin1, NameTree, number, PdfRef, PdfString } from './object.ts';
 import type { Dictionary, Value } from './object.ts';
 
@@ -19,11 +21,22 @@ export interface Info {
   readonly ModificationDate?: Date | undefined;
 }
 
-export interface Resource {
-  readonly category: 'ExtGState';
-  readonly name: string;
-  readonly value: Dictionary;
-}
+export type Resource =
+  | { readonly category: 'ExtGState'; readonly name: string; readonly value: Dictionary }
+  | { readonly category: 'Font'; readonly baseFont: string; readonly order: number };
+
+const named = (resource: Resource) =>
+  resource.category === 'Font'
+    ? {
+        name: `F${resource.order}`,
+        value: {
+          Type: 'Font',
+          BaseFont: resource.baseFont,
+          Subtype: 'Type1',
+          Encoding: 'WinAnsiEncoding',
+        },
+      }
+    : resource;
 
 export interface Page {
   readonly size: readonly [width: number, height: number];
@@ -39,22 +52,6 @@ export interface Document {
   readonly pageMode?: PageMode | undefined;
   readonly pages: ReadonlyArray<Page>;
 }
-
-export type PageLayout =
-  | 'singlePage'
-  | 'oneColumn'
-  | 'twoColumnLeft'
-  | 'twoColumnRight'
-  | 'twoPageLeft'
-  | 'twoPageRight';
-
-export type PageMode =
-  | 'useNone'
-  | 'useOutlines'
-  | 'useThumbs'
-  | 'fullScreen'
-  | 'useOC'
-  | 'useAttachments';
 
 export interface Options {
   readonly compress: boolean;
@@ -121,6 +118,7 @@ const objects = (document: Document) => {
   const written: Array<IndirectObject> = [];
   const kids: Array<PdfRef> = [];
   const shared = new Map<string, PdfRef>();
+  const fonts: Array<{ readonly object: IndirectObject; readonly order: number }> = [];
   for (const {
     size: [width, height],
     userUnit = 1,
@@ -132,13 +130,19 @@ const objects = (document: Document) => {
     const page = ref();
     const flip = `${[1, 0, 0, -1, 0, height].map(number).join(' ')} cm`;
     const categories: Record<string, Record<string, PdfRef>> = {};
-    for (const { category, name, value } of used) {
+    for (const resource of used) {
+      const { category } = resource;
+      const { name, value } = named(resource);
       const key = `${category}/${name}`;
       let target = shared.get(key);
       if (target === undefined) {
         target = ref();
         shared.set(key, target);
-        written.push({ ref: target, value });
+        if (resource.category === 'Font') {
+          fonts.push({ object: { ref: target, value }, order: resource.order });
+        } else {
+          written.push({ ref: target, value });
+        }
       }
       (categories[category] ??= {})[name] = target;
     }
@@ -181,6 +185,7 @@ const objects = (document: Document) => {
 
   written.push(
     { ref: info, value: infoDictionary },
+    ...fonts.toSorted((a, b) => a.order - b.order).map(({ object }) => object),
     { ref: outline, value: {} },
     {
       ref: root,

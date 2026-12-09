@@ -81,7 +81,17 @@ export type Length = number | string;
  * `transform` takes `scale`, `scaleX`, `scaleY`, `rotate` (in degrees, or
  * `rad`), `translate`, `translateX`, `translateY`, `skew`, `skewX`, `skewY`
  * and `matrix`, applied about `transformOrigin`, the center by default.
- * Children inherit `opacity` unless they set their own.
+ *
+ * Text is Helvetica at 18 points unless set. `fontFamily` takes a standard
+ * font, or a list tried in order for each character, and `fontWeight` and
+ * `fontStyle` pick its face. A unitless or percentage `lineHeight`, and a
+ * percentage `letterSpacing`, are relative to the element's own `fontSize`.
+ * `maxLines` drops the lines after it, and `textOverflow: "ellipsis"` ends a
+ * cut text with an ellipsis.
+ *
+ * Children inherit `color`, the font, `letterSpacing`, `lineHeight`,
+ * `opacity`, `textAlign`, `textDecoration` and `textTransform` unless they
+ * set their own, and a nested `text` inherits `backgroundColor` too.
  *
  * @stability experimental
  * @category styles
@@ -190,7 +200,90 @@ export interface Style {
   readonly transformOrigin?: string | undefined;
   readonly transformOriginX?: Length | undefined;
   readonly transformOriginY?: Length | undefined;
+
+  readonly color?: string | undefined;
+  readonly fontFamily?: FontFamily | ReadonlyArray<FontFamily> | undefined;
+  readonly fontSize?: Length | undefined;
+  readonly fontStyle?: 'normal' | 'italic' | undefined;
+  readonly fontWeight?: FontWeight | undefined;
+  readonly letterSpacing?: Length | undefined;
+  readonly lineHeight?: Length | undefined;
+  readonly maxLines?: number | undefined;
+  readonly textAlign?: 'left' | 'right' | 'center' | 'justify' | undefined;
+  readonly textDecoration?: TextDecoration | undefined;
+  readonly textDecorationColor?: string | undefined;
+  readonly textDecorationStyle?: 'solid' | 'dashed' | 'dotted' | 'double' | 'wavy' | undefined;
+  readonly textIndent?: Length | undefined;
+  readonly textOverflow?: 'ellipsis' | undefined;
+  readonly textTransform?:
+    | 'none'
+    | 'uppercase'
+    | 'lowercase'
+    | 'capitalize'
+    | 'upperfirst'
+    | undefined;
+  readonly verticalAlign?: 'sub' | 'super' | undefined;
 }
+
+/**
+ * A standard PDF font family. Each has a regular, bold, italic and bold
+ * italic face; the faces are also families of their own.
+ *
+ * @stability experimental
+ * @category styles
+ * @since 0.1.0
+ */
+export type FontFamily =
+  | 'Helvetica'
+  | 'Helvetica-Bold'
+  | 'Helvetica-Oblique'
+  | 'Helvetica-BoldOblique'
+  | 'Courier'
+  | 'Courier-Bold'
+  | 'Courier-Oblique'
+  | 'Courier-BoldOblique'
+  | 'Times-Roman'
+  | 'Times-Bold'
+  | 'Times-Italic'
+  | 'Times-BoldItalic';
+
+/**
+ * A font weight: a number from 100 to 900, or a keyword such as `"bold"`.
+ *
+ * @stability experimental
+ * @category styles
+ * @since 0.1.0
+ */
+export type FontWeight =
+  | number
+  | 'thin'
+  | 'hairline'
+  | 'ultralight'
+  | 'extralight'
+  | 'light'
+  | 'normal'
+  | 'medium'
+  | 'semibold'
+  | 'demibold'
+  | 'bold'
+  | 'ultrabold'
+  | 'extrabold'
+  | 'heavy'
+  | 'black';
+
+/**
+ * Lines drawn with text.
+ *
+ * @stability experimental
+ * @category styles
+ * @since 0.1.0
+ */
+export type TextDecoration =
+  | 'none'
+  | 'underline'
+  | 'line-through'
+  | 'underline line-through'
+  | 'line-through underline';
 
 /**
  * How a border is drawn.
@@ -435,6 +528,76 @@ export class Element<
 }
 
 /**
+ * Props of `text`.
+ *
+ * **Details**
+ *
+ * `hyphenationCallback` splits a word into the parts a line may break
+ * between. It receives the word and the built-in hyphenation, which splits
+ * with American English patterns and is used when the prop isn't set. A part
+ * is a string, followed by a hyphen when a line breaks after it unless it ends
+ * in `-`, or `{ string, hyphen }`, where `hyphen: null` breaks without one.
+ *
+ * `hyphenationPenalty` is the cost of breaking a line at a hyphen: higher
+ * values hyphenate less. It is 600 by default, and 100 for justified text.
+ *
+ * @stability experimental
+ * @category props
+ * @since 0.1.0
+ */
+export interface TextProps {
+  readonly hyphenationCallback?:
+    | ((
+        word: string,
+        fallback: (word: string) => ReadonlyArray<string>,
+      ) => ReadonlyArray<string | HyphenatedPart>)
+    | undefined;
+  readonly hyphenationPenalty?: number | undefined;
+}
+
+/**
+ * A part of a hyphenated word, with the hyphen drawn when a line breaks
+ * after it: `"-"`, or `null` for none.
+ *
+ * @stability experimental
+ * @category props
+ * @since 0.1.0
+ */
+export interface HyphenatedPart {
+  readonly string: string;
+  readonly hyphen?: '-' | null | undefined;
+}
+
+/**
+ * The builder of `text`: an element whose children are strings and nested
+ * `text` elements.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
+export class TextElement<out Msg, out R = never> extends Element<Msg, R, 'text', TextProps> {
+  /**
+   * Phantom: keeps the text methods through `View.WithRequirements`.
+   *
+   * @since 0.1.0
+   */
+  declare readonly '~With'?: TextElement<Msg, R | this['~Add']>;
+  /**
+   * Adds children: strings and nested `text` elements.
+   *
+   * @since 0.1.0
+   */
+  override children<This, const C extends ReadonlyArray<View.Input<Msg, unknown>>>(
+    this: This,
+    ...inputs: C
+  ): View.WithRequirements<This, View.Requirements<C[number]>>;
+  override children(...inputs: ReadonlyArray<View.Input<Msg, unknown>>): unknown {
+    return View.withContent(this, inputs);
+  }
+}
+
+/**
  * Any child of a PDF element: an element, a child component, an outlet, a
  * builder, or a hole. Text isn't one.
  *
@@ -466,8 +629,8 @@ export type NoTextInput<Msg, R = never> =
  *
  * **Details**
  *
- * A template's root is one `document`, whose children are `page`s. A page
- * holds views, and views hold views.
+ * A template's root is one `document`, whose children are `page`s. Pages
+ * and views hold views and `text`, and only `text` holds strings.
  *
  * @stability experimental
  * @category vocabulary
@@ -477,6 +640,7 @@ export interface Tags<Msg> {
   readonly document: View.Shorthand<Element<Msg, never, 'document', DocumentProps>>;
   readonly page: View.Shorthand<Element<Msg, never, 'page', PageProps>>;
   readonly view: View.Shorthand<Element<Msg, never, 'view', ViewProps>>;
+  readonly text: View.Shorthand<TextElement<Msg>>;
 }
 
 /**
@@ -531,6 +695,7 @@ export const tags: Readonly<Record<keyof Tags<unknown>, Element<any, any, any, a
   document: View.shorthand(new Element('document')),
   page: View.shorthand(new Element('page')),
   view: View.shorthand(new Element('view')),
+  text: View.shorthand(new TextElement('text')),
 };
 
 /**
@@ -541,7 +706,7 @@ export const tags: Readonly<Record<keyof Tags<unknown>, Element<any, any, any, a
  * @category vocabulary
  * @since 0.1.0
  */
-export const vocabulary: View.Vocabulary<Elements> = { name, tags, textParents: [] };
+export const vocabulary: View.Vocabulary<Elements> = { name, tags, textParents: ['text'] };
 
 /**
  * Defines a PDF template with the PDF vocabulary already supplied,

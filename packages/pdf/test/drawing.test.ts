@@ -1,45 +1,12 @@
-import { readFile } from 'node:fs/promises';
+import { describe, it } from '@effect/vitest';
 
-import { Pdf, PdfRender } from '@broadside/pdf';
-import { assert, describe, it } from '@effect/vitest';
-import { Cause, Effect, Exit, Schema } from 'effect';
-import type { View } from 'effect/ui';
-
-const fixed = {
-  creationDate: new Date(Date.UTC(2026, 0, 2, 3, 4, 5)),
-  creator: 'test',
-  producer: 'test',
-} as const;
-
-const text = (bytes: Uint8Array) => Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
-
-const reactPdf = (name: string) =>
-  Effect.promise(() => readFile(new URL(`fixtures/draw-${name}.pdf`, import.meta.url))).pipe(
-    Effect.map(text),
-  );
-
-const template = (view: (h: Pdf.H<never>) => View.Content<never, never>) =>
-  Pdf.component({ name: 'Template', model: Schema.Struct({}), message: Schema.Never }).make({
-    init: () => ({}),
-    update: {},
-    view,
-  });
-
-const render = (view: (h: Pdf.H<never>) => View.Content<never, never>) =>
-  PdfRender.render(template(view), {}, { compress: false }).pipe(Effect.map(text));
+import { dies, fixed, matchesFixture, render } from './utils/render.ts';
 
 const box = { width: 60, height: 40, margin: 6 } as const;
 
-const matches = (name: string, view: (h: Pdf.H<never>) => View.Content<never, never>) =>
-  Effect.gen(function* () {
-    const pdf = yield* render(view);
-    const expected = yield* reactPdf(name);
-    assert.strictEqual(pdf, expected);
-  });
-
 describe("react-pdf 4.9.2's drawing", () => {
   it.effect('background colors in every notation', () =>
-    matches('colors', (h) =>
+    matchesFixture('draw-colors', (h) =>
       h.document.props(fixed).children(
         h.page
           .props({ size: [400, 400] })
@@ -72,7 +39,7 @@ describe("react-pdf 4.9.2's drawing", () => {
   );
 
   it.effect('opacity, inherited and shared across pages', () =>
-    matches('opacity', (h) =>
+    matchesFixture('draw-opacity', (h) =>
       h.document
         .props(fixed)
         .children(
@@ -100,7 +67,7 @@ describe("react-pdf 4.9.2's drawing", () => {
   );
 
   it.effect('borders: shorthands, sides, styles, colors and radii', () =>
-    matches('borders', (h) =>
+    matchesFixture('draw-borders', (h) =>
       h.document.props(fixed).children(
         h.page
           .props({ size: [500, 700] })
@@ -161,7 +128,7 @@ describe("react-pdf 4.9.2's drawing", () => {
   );
 
   it.effect('overflow clipped to rounded corners', () =>
-    matches('clipping', (h) =>
+    matchesFixture('draw-clipping', (h) =>
       h.document.props(fixed).children(
         h.page
           .props({ size: [300, 300] })
@@ -191,7 +158,7 @@ describe("react-pdf 4.9.2's drawing", () => {
   );
 
   it.effect('transforms about their origins', () =>
-    matches('transforms', (h) =>
+    matchesFixture('draw-transforms', (h) =>
       h.document.props(fixed).children(
         h.page
           .props({ size: [400, 600] })
@@ -249,17 +216,18 @@ describe("react-pdf 4.9.2's drawing", () => {
 
 describe('drawing defects', () => {
   it.effect('dies on a percentage border width', () =>
-    Effect.gen(function* () {
-      const exit = yield* Effect.exit(
-        render((h) =>
-          h.document.children(h.page.children(h.view.style({ borderTopWidth: '10%' }))),
-        ),
-      );
-      assert.isTrue(Exit.isFailure(exit) && Cause.hasDies(exit.cause));
-      assert.include(
-        String(Exit.isFailure(exit) && Cause.squash(exit.cause)),
-        "You can't pass percentage values to border property",
-      );
-    }),
+    dies(
+      render((h) => h.document.children(h.page.children(h.view.style({ borderTopWidth: '10%' })))),
+      "You can't pass percentage values to border property",
+    ),
+  );
+
+  it.effect('dies on a matrix transform with fewer than six values', () =>
+    dies(
+      render((h) =>
+        h.document.children(h.page.children(h.view.style({ transform: 'matrix(1, 0, 0)' }))),
+      ),
+      'unsupported number',
+    ),
   );
 });

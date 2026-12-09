@@ -1,8 +1,8 @@
 # PDF layout
 
 Owns how a document is laid out: styles, units, flexbox, fonts, text and page breaking. Page sizes,
-units, the flexbox layout of views and the styles boxes are drawn with are built; the rest is not
-yet: [Status](../status.md) tracks it.
+units, the flexbox layout of views, the styles boxes are drawn with, fonts and text are built;
+floats and page breaking are not yet: [Status](../status.md) tracks it.
 
 The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hyphenate` packages
 (`vendor/react-pdf/packages/`) and pdfkit's fonts (`vendor/pdfkit/lib/font`).
@@ -22,8 +22,10 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   stylesheet and renderer parse them between them with `color-string`. That package and its
   named colors are ported rather than depended on.
 - After layout, percentage radii resolve against the box's shorter side and transform origins
-  against its size, and children inherit `opacity`, as in react-pdf. A border width is set on the
-  yoga node, so it takes room; a percentage border width is a defect.
+  against its size, and children inherit react-pdf's inheritable styles: `color`, the font,
+  `letterSpacing`, `lineHeight`, `opacity`, `textAlign`, `textDecoration` and `textTransform`, and,
+  within text, `backgroundColor`. Nested decorations combine, as in react-pdf. A border width is set
+  on the yoga node, so it takes room; a percentage border width is a defect.
 - Fonts are the 12 standard fonts react-pdf can use: Helvetica, Times and Courier, each regular,
   bold, italic and bold italic. Their metrics and kerning are pdfkit's pre-converted tables, ported
   as data. A character outside the WinAnsi encoding has no glyph, as in react-pdf.
@@ -32,9 +34,16 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   - text direction is always left to right, so right-to-left text renders left to right;
   - script detection uses `\p{Script=…}` regular expressions, and must split text into the same
     runs as react-pdf, since a split changes kerning;
-  - emoji detection uses `\p{Extended_Pictographic}`, only so text splits into react-pdf's runs;
-    drawing emoji is left out.
+  - emoji detection ports emoji-regex-xs's pattern, the one react-pdf uses, only so text splits
+    into react-pdf's runs; drawing emoji is left out.
 - Hyphenation is English, on by default, as in react-pdf: Liang's algorithm with react-pdf's
-  English patterns, ported as data. A text's `hyphenationCallback` replaces it.
+  English patterns, ported as data. A text's `hyphenationCallback` replaces it. Hyphenated words
+  are cached for one render, where react-pdf caches them for the process, so the cache can't grow
+  with every document a server renders.
+- A text is measured by yoga with react-pdf's measure function, so its lines are those of the
+  first width yoga asks about, and a text in a shrinking container keeps react-pdf's alignment
+  offset.
 - Page breaking ports react-pdf's default engine: `wrap`, `break`, `fixed`, `minPresenceAhead`,
   `orphans`, `widows`, and the `render` prop that draws page numbers.
+  react-pdf 4.9.2 hangs paginating some multi-line text with a tall line height, such as
+  `lineHeight: 20` at `fontSize: 10`; the port must not.

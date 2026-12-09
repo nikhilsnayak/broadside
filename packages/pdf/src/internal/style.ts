@@ -43,9 +43,18 @@ const lengthKeys = [
   'borderTopRightRadius',
   'borderBottomRightRadius',
   'borderBottomLeftRadius',
+  'fontSize',
+  'textIndent',
 ] as const;
 
-const numberKeys = ['zIndex', 'aspectRatio', 'flexGrow', 'flexShrink', 'opacity'] as const;
+const numberKeys = [
+  'zIndex',
+  'aspectRatio',
+  'flexGrow',
+  'flexShrink',
+  'opacity',
+  'maxLines',
+] as const;
 
 const colorKeys = [
   'backgroundColor',
@@ -53,6 +62,8 @@ const colorKeys = [
   'borderRightColor',
   'borderBottomColor',
   'borderLeftColor',
+  'color',
+  'textDecorationColor',
 ] as const;
 
 const borderStyleKeys = [
@@ -72,6 +83,13 @@ const keywordKeys = [
   'alignItems',
   'alignSelf',
   'justifyContent',
+  'fontFamily',
+  'fontStyle',
+  'textAlign',
+  'textDecorationStyle',
+  'textOverflow',
+  'textTransform',
+  'verticalAlign',
 ] as const;
 
 type LengthKey = (typeof lengthKeys)[number];
@@ -102,6 +120,10 @@ export type Resolved = { readonly [K in LengthKey]?: number | string | undefined
   readonly transform?: ReadonlyArray<Transform> | undefined;
   readonly transformOriginX?: number | string | undefined;
   readonly transformOriginY?: number | string | undefined;
+  readonly fontWeight?: number | undefined;
+  readonly textDecoration?: string | undefined;
+  readonly lineHeight?: number | string | undefined;
+  readonly letterSpacing?: number | string | undefined;
 };
 
 type Mutable = { -readonly [K in keyof Resolved]: Resolved[K] };
@@ -391,12 +413,74 @@ const transformOrigin = (container: Container, value: string | number): Mutable 
   return { transformOriginX: origin(container, x), transformOriginY: origin(container, y) };
 };
 
+const fontWeights: Readonly<Record<string, number>> = {
+  thin: 100,
+  hairline: 100,
+  ultralight: 200,
+  extralight: 200,
+  light: 300,
+  normal: 400,
+  medium: 500,
+  semibold: 600,
+  demibold: 600,
+  bold: 700,
+  ultrabold: 800,
+  extrabold: 800,
+  heavy: 900,
+  black: 900,
+};
+
+const fontWeight = (value: string | number) => {
+  if (!value) {
+    return 400;
+  }
+  if (typeof value === 'number') {
+    return value;
+  }
+  const keyword = value.toLowerCase();
+  return Object.hasOwn(fontWeights, keyword)
+    ? (fontWeights[keyword] ?? 400)
+    : Number.parseInt(value, 10);
+};
+
+const ownFontSize = (container: Container, style: Style) =>
+  toPoints(container, style.fontSize || 18) as number;
+
+const lineHeight = (container: Container, value: string | number, style: Style) => {
+  if (value === '') {
+    return value;
+  }
+  const points = toPoints(container, value);
+  const share = percent(points);
+  if (share) {
+    return (share / 100) * ownFontSize(container, style);
+  }
+  return Number.isNaN(Number(value)) ? points : (points as number) * ownFontSize(container, style);
+};
+
+const letterSpacing = (container: Container, value: string | number, style: Style) => {
+  const points = toPoints(container, value);
+  const share = percent(points);
+  return share === undefined ? points : (share / 100) * ownFontSize(container, style);
+};
+
 const lengths: ReadonlySet<string> = new Set(lengthKeys);
 const colors: ReadonlySet<string> = new Set(colorKeys);
 const numbers: ReadonlySet<string> = new Set(numberKeys);
 
-const expand = (container: Container, key: string, value: string | number): Mutable => {
+const expand = (
+  container: Container,
+  style: Style,
+  key: string,
+  value: string | number,
+): Mutable => {
   switch (key) {
+    case 'fontWeight':
+      return { fontWeight: fontWeight(value) };
+    case 'lineHeight':
+      return { lineHeight: lineHeight(container, value, style) };
+    case 'letterSpacing':
+      return { letterSpacing: letterSpacing(container, value, style) };
     case 'margin':
     case 'padding':
       return boxSides(container, key, value);
@@ -456,7 +540,7 @@ export const resolve = (container: Container, style: Style | undefined): Resolve
   const out: Mutable = {};
   for (const [key, value] of Object.entries(style ?? {})) {
     if (value !== undefined && value !== null) {
-      Object.assign(out, expand(container, key, value as string | number));
+      Object.assign(out, expand(container, style ?? {}, key, value as string | number));
     }
   }
   return out;

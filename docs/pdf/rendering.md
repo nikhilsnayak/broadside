@@ -15,10 +15,12 @@ The references are react-pdf's `render` package and the parts of pdfkit it drive
 - Drawing produces each page's content as a list of PDF operators, a value the writer then
   serializes, rather than calling a drawing context as react-pdf calls pdfkit. A page also lists
   the resources its content names, in the order it first names them.
-- Drawing ports react-pdf's backgrounds, borders, overflow clipping and transforms. pdfkit numbers
+- Drawing ports react-pdf's backgrounds, borders, overflow clipping, transforms and text: lines,
+  runs, their backgrounds, glyphs and decoration lines. pdfkit numbers
   opacity states across the document and writes each when it is first used, before the page that
   uses it; drawing keeps the same numbering, and the writer writes each state before the first
-  page that names it.
+  page that names it. Fonts are numbered in the order they are first used, Helvetica always `F1`,
+  and written once, after the metadata, as pdfkit writes them when the document ends.
 - The writer ports the parts of pdfkit that react-pdf drives: objects, pages, the cross-reference
   table, metadata, standard fonts, images, links and vector drawing. It uses web APIs only:
   `CompressionStream("deflate")` compresses, so writing is asynchronous.
@@ -43,3 +45,7 @@ after decompression.
 - Compressed streams differ in their bytes, because the compressor differs; they decompress to the
   same content.
 - `creator` and `producer` default to `@broadside/pdf`, not `react-pdf`.
+- `textIndent` takes units, such as `"1cm"`; react-pdf passes a unit string through and lays the
+  text out at a width that isn't a number.
+- Where react-pdf crashes on input it doesn't expect, such as justifying a line wider than an
+  indent leaves room for, the port lays the text out instead.

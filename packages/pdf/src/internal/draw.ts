@@ -1,23 +1,30 @@
 // Ported from react-pdf's render (packages/render/src: primitives/renderNode,
 // primitives/renderPage, primitives/renderBackground, primitives/renderBorders,
-// operations/clipNode, operations/transform), MIT License, Copyright (c) 2017-present Diego
-// Muracciole, and pdfkit's vector and color operators (lib/mixins/vector.js,
-// lib/mixins/color.js), MIT License, Copyright (c) 2014 Devon Govett.
+// primitives/renderText, primitives/renderGlyphs, operations/clipNode, operations/transform,
+// operations/encodeGlyphs), MIT License, Copyright (c) 2017-present Diego Muracciole, and
+// pdfkit's vector, color and font operators (lib/mixins/vector.js, lib/mixins/color.js,
+// lib/mixins/fonts.js), MIT License, Copyright (c) 2014 Devon Govett.
 
 import { black } from './color.ts';
 import type { Color } from './color.ts';
-import type { Box, Laid, LaidPage, Point, Radii } from './layout.ts';
+import type { Glyph, Position } from './font.ts';
+import type { Box, Laid, LaidPage, LaidText, Point, Radii } from './layout.ts';
 import { number } from './object.ts';
 import type { Transform } from './style.ts';
+import type { MeasuredRun } from './text/run.ts';
+import type { DecorationLine, Rect, TextLine } from './text/string.ts';
 import type { Page, Resource } from './writer.ts';
 
 const kappa = 4 * ((Math.sqrt(2) - 1) / 3);
 
 const points = (...values: ReadonlyArray<number>) => values.map(number).join(' ');
 
-type Opacities = Map<string, string>;
+interface Shared {
+  readonly opacities: Map<string, string>;
+  readonly fonts: Map<string, number>;
+}
 
-const canvas = (opacities: Opacities) => {
+const canvas = ({ opacities, fonts }: Shared, pageHeight: number) => {
   const content: Array<string> = [];
   const resources: Array<Resource> = [];
   const used = new Set<string>();
@@ -55,6 +62,21 @@ const canvas = (opacities: Opacities) => {
   return {
     content,
     resources,
+    pageHeight,
+    raw: (line: string) => content.push(line),
+    font: (name: string) => {
+      let order = fonts.get(name);
+      if (order === undefined) {
+        order = fonts.size + 1;
+        fonts.set(name, order);
+      }
+      const id = `F${order}`;
+      if (!used.has(id)) {
+        used.add(id);
+        resources.push({ category: 'Font', baseFont: name, order });
+      }
+      return id;
+    },
     save: () => content.push('q'),
     restore: () => content.push('Q'),
     transform,
@@ -554,8 +576,176 @@ const borders = (ctx: Canvas, { style, box, radii }: Laid) => {
   ctx.restore();
 };
 
+const glyphs = (
+  ctx: Canvas,
+  font: { readonly id: string; readonly size: number },
+  encoded: ReadonlyArray<string>,
+  positions: ReadonlyArray<Position>,
+) => {
+  const { id, size } = font;
+  const scale = size / 1000;
+  const commands: Array<string> = [];
+  let x = 0;
+  const y = ctx.pageHeight;
+  let last = 0;
+  let hadOffset = false;
+  ctx.save();
+  ctx.transform(1, 0, 0, -1, 0, ctx.pageHeight);
+  ctx.raw('BT');
+  ctx.raw(`1 0 0 1 ${points(x, y)} Tm`);
+  ctx.raw(`/${id} ${points(size)} Tf`);
+  const segment = (current: number) => {
+    const position = positions[current - 1];
+    if (last < current && position !== undefined) {
+      const advance = position.xAdvance - position.advanceWidth;
+      commands.push(`<${encoded.slice(last, current).join('')}> ${points(-advance)}`);
+    }
+    last = current;
+  };
+  const flush = (at: number) => {
+    segment(at);
+    if (commands.length > 0) {
+      ctx.raw(`[${commands.join(' ')}] TJ`);
+      commands.length = 0;
+    }
+  };
+  for (const [index, position] of positions.entries()) {
+    if (position.xOffset || position.yOffset) {
+      flush(index);
+      ctx.raw(`1 0 0 1 ${points(x + position.xOffset * scale, y + position.yOffset * scale)} Tm`);
+      flush(index + 1);
+      hadOffset = true;
+    } else {
+      if (hadOffset) {
+        ctx.raw(`1 0 0 1 ${points(x, y)} Tm`);
+        hadOffset = false;
+      }
+      if (position.xAdvance - position.advanceWidth !== 0) {
+        segment(index + 1);
+      }
+    }
+    x += position.xAdvance * scale;
+  }
+  flush(positions.length);
+  ctx.raw('ET');
+  ctx.restore();
+};
+
+const encode = (glyph: Glyph) => `00${glyph.id.toString(16)}`.slice(-2);
+
+const run = (ctx: Canvas, target: MeasuredRun) => {
+  const font = target.attributes.font?.[0];
+  if (font === undefined) {
+    return;
+  }
+  const size = target.attributes.fontSize ?? 12;
+  const color = target.attributes.color ?? black;
+  ctx.fillColor(color);
+  ctx.fillOpacity(target.attributes.opacity ?? color.opacity);
+  ctx.save();
+  ctx.restore();
+  const id = ctx.font(font.name);
+  const scale = 1000 / size;
+  glyphs(
+    ctx,
+    { id, size },
+    target.glyphs.map(encode),
+    target.positions.map((position, index) => ({
+      xAdvance: position.xAdvance * scale,
+      yAdvance: position.yAdvance * scale,
+      xOffset: position.xOffset,
+      yOffset: position.yOffset,
+      advanceWidth: (target.glyphs[index]?.advanceWidth ?? 0) * (1000 / font.unitsPerEm),
+    })),
+  );
+  ctx.translate(target.xAdvance, 0);
+};
+
+const runBackground = (ctx: Canvas, rect: Rect, color: Color) => {
+  ctx.save();
+  ctx.fillOpacity(color.opacity);
+  ctx.rect(rect.x, rect.y, rect.width, rect.height);
+  ctx.fillColor(color);
+  ctx.fill();
+  ctx.restore();
+};
+
+const decorationLine = (ctx: Canvas, line: DecorationLine) => {
+  const color = line.color ?? black;
+  const { x, y, width, height } = line.rect;
+  ctx.save();
+  ctx.lineWidth(height);
+  ctx.strokeOpacity(line.opacity ?? color.opacity);
+  if (/dashed/.test(line.style)) {
+    ctx.dash(3 * height, 3 * height);
+  } else if (/dotted/.test(line.style)) {
+    ctx.dash(height, height);
+  }
+  if (/wavy/.test(line.style)) {
+    const distance = Math.max(2, height);
+    let step = 1.1 * distance;
+    const count = Math.floor(width / (2 * step));
+    step += (width - count * 2 * step) / count / 2;
+    let at = x;
+    ctx.moveTo(x, y);
+    for (let index = 0; index < count; index += 1) {
+      ctx.bezierCurveTo(at + step, y + distance, at + step, y - distance, at + 2 * step, y);
+      at += 2 * step;
+    }
+  } else {
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + width, y);
+    if (/double/.test(line.style)) {
+      ctx.moveTo(x, y + height * 2);
+      ctx.lineTo(x + width, y + height * 2);
+    }
+  }
+  ctx.strokeColor(color);
+  ctx.stroke();
+  ctx.restore();
+};
+
+const line = (ctx: Canvas, target: TextLine) => {
+  const { box } = target;
+  const { ascent } = target;
+  ctx.save();
+  ctx.translate(box.x, box.y + ascent);
+  for (const [index, each] of target.runs.entries()) {
+    const color = each.attributes.backgroundColor;
+    if (color) {
+      const overflowRight = index === target.runs.length - 1 ? target.overflowRight : 0;
+      runBackground(
+        ctx,
+        { x: 0, y: -ascent, height: box.height, width: each.xAdvance - overflowRight },
+        color,
+      );
+    }
+    run(ctx, each);
+  }
+  ctx.restore();
+  ctx.save();
+  ctx.translate(box.x, box.y);
+  for (const decoration of target.decorationLines) {
+    decorationLine(ctx, decoration);
+  }
+  ctx.restore();
+};
+
+const text = (ctx: Canvas, { box, lines, alignOffset }: LaidText) => {
+  const initialY = lines[0]?.box.y ?? 0;
+  ctx.save();
+  ctx.translate(
+    box.left + (box.paddingLeft || 0) - alignOffset,
+    box.top + (box.paddingTop || 0) - initialY,
+  );
+  for (const each of lines) {
+    line(ctx, each);
+  }
+  ctx.restore();
+};
+
 const node = (ctx: Canvas, laid: Laid) => {
-  const { style, box, origin, radii, children } = laid;
+  const { style, box, origin, radii } = laid;
   ctx.save();
   if (style.overflow === 'hidden') {
     clip(ctx, box, radii);
@@ -563,19 +753,23 @@ const node = (ctx: Canvas, laid: Laid) => {
   transforms(ctx, style.transform ?? [], origin);
   background(ctx, laid);
   borders(ctx, laid);
-  ctx.save();
-  ctx.translate(box.left, box.top);
-  for (const child of children) {
-    node(ctx, child);
+  if (laid._tag === 'View') {
+    ctx.save();
+    ctx.translate(box.left, box.top);
+    for (const child of laid.children) {
+      node(ctx, child);
+    }
+    ctx.restore();
+  } else {
+    text(ctx, laid);
   }
-  ctx.restore();
   ctx.restore();
 };
 
 export const drawPages = (pages: ReadonlyArray<LaidPage>): ReadonlyArray<Page> => {
-  const opacities: Opacities = new Map();
+  const shared: Shared = { opacities: new Map(), fonts: new Map([['Helvetica', 1]]) };
   return pages.map((page) => {
-    const ctx = canvas(opacities);
+    const ctx = canvas(shared, page.box.height);
     node(ctx, page);
     return {
       size: [page.box.width, page.box.height],
