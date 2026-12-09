@@ -52,3 +52,7 @@ declares its own `text` element. The reference is react-pdf's primitives and the
   as a non-empty list of `{ src, width }` and its `sizes`, so `sizes` can't be given without a
   set. An image takes `id` and `debug` as a view does. An image inside a text isn't supported
   yet, and dies.
+- `h.view`, `h.text`, `h.link` and `h.image` take react-pdf's `fixed`, `break`, `wrap` and
+  `minPresenceAhead` props, except `wrap` on an image, which never splits. `h.text` takes
+  `orphans` and `widows`, and `h.page` takes `wrap`. `h.view` and `h.text` take `render`, called
+  with `PageNumbers`: [Layout](layout.md) owns how they paginate.

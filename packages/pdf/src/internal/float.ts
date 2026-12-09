@@ -6,23 +6,28 @@ import type { Box, Corners } from './layout.ts';
 import type { Resolved, Scalar, ShapeOutside } from './style.ts';
 import { translate } from './text/exclusion.ts';
 import type { Exclusion } from './text/exclusion.ts';
-import type { RenderProps } from './tree.ts';
+import type { Dynamic, LineBreaks, Placement, RenderProps } from './tree.ts';
 
 interface Frame {
   readonly style: Resolved;
   readonly render: RenderProps;
+  readonly placement: Placement;
   readonly box: Box;
   readonly corners: Corners;
 }
 
 export interface FlowView<T> extends Frame {
   readonly _tag: 'View';
+  readonly dynamic: Dynamic | undefined;
   readonly children: ReadonlyArray<Flow<T>>;
 }
 
 export interface FlowText<T> extends Frame {
   readonly _tag: 'Text';
+  readonly dynamic: Dynamic | undefined;
+  readonly lineBreaks: LineBreaks;
   readonly text: T;
+  readonly split: boolean;
   readonly exclusions: ReadonlyArray<Exclusion>;
 }
 
@@ -177,7 +182,7 @@ export const resolveFloats = <T>(node: FlowView<T>): FlowView<T> => {
       case 'Image':
         return current;
       case 'Text':
-        return edges.length > 0 ? { ...current, exclusions } : current;
+        return edges.length > 0 && !current.split ? { ...current, exclusions } : current;
     }
   });
   const box = offset > 0 ? { ...node.box, height: node.box.height + offset } : node.box;

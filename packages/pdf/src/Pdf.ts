@@ -465,6 +465,10 @@ export interface DocumentProps {
  * page's user unit and how `px` converts. `debug` shades the page's box
  * model, and `id` names the page's top left as a destination, as on `view`.
  *
+ * Content that doesn't fit continues on a new page of the same size, unless
+ * `wrap` is `false`: then it overflows the page. A page without a height
+ * never splits: it grows to fit its content.
+ *
  * @stability experimental
  * @category props
  * @since 0.1.0
@@ -473,8 +477,57 @@ export interface PageProps {
   readonly size?: PageSize | undefined;
   readonly orientation?: 'portrait' | 'landscape' | undefined;
   readonly dpi?: number | undefined;
+  readonly wrap?: boolean | undefined;
   readonly id?: string | undefined;
   readonly debug?: boolean | undefined;
+}
+
+/**
+ * The page numbers a `render` prop is called with.
+ *
+ * **Details**
+ *
+ * While content is split into pages, `render` is called with `Splitting`,
+ * which knows only the page's number. Once every page exists, it is called
+ * again with `Final`, and that output is drawn. `subPageNumber` and
+ * `subPageTotalPages` count the pages one `page` element made.
+ *
+ * @stability experimental
+ * @category props
+ * @since 0.1.0
+ */
+export type PageNumbers =
+  | { readonly _tag: 'Splitting'; readonly pageNumber: number }
+  | {
+      readonly _tag: 'Final';
+      readonly pageNumber: number;
+      readonly totalPages: number;
+      readonly subPageNumber: number;
+      readonly subPageTotalPages: number;
+    };
+
+/**
+ * How an element is placed across pages.
+ *
+ * **Details**
+ *
+ * `fixed` repeats the element on every page its page element makes, and
+ * can't be set with the other three. `break` starts the element on a new
+ * page. `wrap: false` keeps it whole, moving it to the next page when it
+ * doesn't fit. `minPresenceAhead` moves it to the next page unless that many
+ * points below it fit on this one, or its later siblings all end within
+ * them. An element first on its page stays, and one taller than a page
+ * that can't split overflows it with a logged warning.
+ *
+ * @stability experimental
+ * @category props
+ * @since 0.1.0
+ */
+export interface PlacementProps {
+  readonly fixed?: boolean | undefined;
+  readonly break?: boolean | undefined;
+  readonly wrap?: boolean | undefined;
+  readonly minPresenceAhead?: number | undefined;
 }
 
 /**
@@ -490,13 +543,18 @@ export interface PageProps {
  * transforms, as in react-pdf. When two elements share an `id`, the one
  * drawn last wins, and a parent is drawn after its children.
  *
+ * `render` draws the view's children from the page numbers, for each page
+ * the view is on, so a view with `render` holds no other children. Its
+ * output is rendered as the template is, with its own `h`.
+ *
  * @stability experimental
  * @category props
  * @since 0.1.0
  */
-export interface ViewProps {
+export interface ViewProps extends PlacementProps {
   readonly id?: string | undefined;
   readonly debug?: boolean | undefined;
+  readonly render?: ((page: PageNumbers) => NoTextInput<unknown>) | undefined;
 }
 
 /**
@@ -582,13 +640,22 @@ export class Element<
  * values hyphenate less. It is 600 by default, and 100 for justified text.
  *
  * `debug` shades the text's box model, and `id` names it as a destination,
- * as on `view`. A nested `text` has no box, so it ignores both.
+ * as on `view`. A nested `text` has no box, so it ignores both, and the
+ * placement props.
+ *
+ * `orphans` and `widows`, 2 by default, are the fewest lines a text split
+ * across pages leaves at the bottom of one page and the top of the next.
+ * `render` draws the text's content from the page numbers, as on `view`; a
+ * nested `text` can't have one.
  *
  * @stability experimental
  * @category props
  * @since 0.1.0
  */
-export interface TextProps {
+export interface TextProps extends PlacementProps {
+  readonly orphans?: number | undefined;
+  readonly widows?: number | undefined;
+  readonly render?: ((page: PageNumbers) => View.Input<unknown>) | undefined;
   readonly hyphenationCallback?:
     | ((
         word: string,
@@ -635,7 +702,7 @@ export type HitSlop =
  * @category props
  * @since 0.1.0
  */
-export interface LinkProps {
+export interface LinkProps extends PlacementProps {
   readonly src?: string | undefined;
   readonly hitSlop?: HitSlop | undefined;
   readonly id?: string | undefined;
@@ -686,13 +753,13 @@ export interface ImageSet {
  * Without a width or height, an image fills the space its parent gives it,
  * keeping its ratio, and with one of them set it keeps its ratio, as in
  * react-pdf; its height stays within the page. `id` and `debug` are as on
- * `view`.
+ * `view`. An image is never split across pages.
  *
  * @stability experimental
  * @category props
  * @since 0.1.0
  */
-export interface ImageProps {
+export interface ImageProps extends Omit<PlacementProps, 'wrap'> {
   readonly src?: ImageSource | ImageSet | undefined;
   readonly id?: string | undefined;
   readonly debug?: boolean | undefined;

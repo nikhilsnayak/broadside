@@ -27,14 +27,17 @@
  * @stability experimental
  * @since 0.1.0
  */
-import { Cause, Clock, Data, Effect } from 'effect';
-import { type Component, Renderer } from 'effect/ui';
+import { Cause, Clock, Data, Effect, Schema } from 'effect';
+import { type Component, Renderer, type View } from 'effect/ui';
 
 import { drawPages } from './internal/draw.ts';
 import { hyphenator } from './internal/hyphenation/hyphenate.ts';
-import { loadImages } from './internal/images.ts';
-import { layoutPage, loadEngine } from './internal/layout.ts';
-import { tree } from './internal/tree.ts';
+import { makeImageLoader } from './internal/images.ts';
+import type { ImageLoader } from './internal/images.ts';
+import { loadEngine, preparePage } from './internal/layout.ts';
+import { paginateDocument } from './internal/paginate.ts';
+import type { Resolver } from './internal/paginate.ts';
+import { children, content, inner, tree } from './internal/tree.ts';
 import { write } from './internal/writer.ts';
 import * as Pdf from './Pdf.ts';
 import type { PdfAssetError } from './PdfAssets.ts';
@@ -71,6 +74,36 @@ export interface Options {
   readonly compress?: boolean | undefined;
 }
 
+const rendered = (view: (h: Pdf.H<never>) => View.Content<never>) =>
+  Renderer.prerender(
+    Pdf.component({ name: 'Render', model: Schema.Struct({}), message: Schema.Never }).make({
+      init: () => ({}),
+      update: {},
+      view,
+    }),
+    {},
+    { budget: 'Infinity', elements: [Pdf.name] },
+  ).pipe(
+    Effect.filterOrFail(
+      (result) => result.failures.length === 0,
+      (result) => new RenderError({ failures: result.failures }),
+    ),
+    Effect.map((result) => inner(result.nodes)),
+  );
+
+const resolver = (images: ImageLoader): Resolver<RenderError | PdfAssetError> => ({
+  view: Effect.fnUntraced(function* (dynamic, page, sheet) {
+    const output = yield* Effect.sync(() => dynamic(page));
+    const nodes = yield* rendered((h) => h.view.children(output as Pdf.NoTextInput<never>));
+    return yield* images.nodes(children(nodes, 'view'), sheet.scope.container.width);
+  }),
+  text: Effect.fnUntraced(function* (dynamic, page) {
+    const output = yield* Effect.sync(() => dynamic(page));
+    const nodes = yield* rendered((h) => h.text.children(output as View.Input<never>));
+    return content(nodes, 'text');
+  }),
+});
+
 /**
  * Renders a template with its props to a PDF file.
  *
@@ -79,7 +112,9 @@ export interface Options {
  * The template's root is one `document` whose children are `page`s. Pages,
  * views and links hold `view`s, `text`s, `link`s and `image`s, and a `text`
  * holds strings, `text`s and `link`s. Pages are laid out with flexbox, and
- * each keeps its size: content that doesn't fit isn't moved to another page.
+ * content that doesn't fit continues on new pages.
+ * A `render` prop's output is rendered as the template is, and a failure
+ * there fails the render with `RenderError` too.
  *
  * The render is asynchronous and waits for the whole template: provided
  * Layers, queries and `Component.lazy` children. If any instance fails, the
@@ -95,8 +130,9 @@ export interface Options {
  * A template that doesn't have that shape, a length that doesn't parse, such
  * as `width: "wide"`, a percentage border width, a `matrix()` transform with
  * fewer than six values, a font family other than the standard ones, a
- * `hyphenationCallback` that throws, or an image without a source is a
- * defect: the render dies.
+ * `hyphenationCallback` or `render` that throws, an image without a source,
+ * a fixed element with `break`, `wrap` or `minPresenceAhead`, or an element
+ * with both `render` and children is a defect: the render dies.
  *
  * @stability experimental
  * @category constructors
@@ -117,10 +153,15 @@ export const render = <Name extends string, Props, Model, Msg, Events, R, RP = n
         (rendered) => new RenderError({ failures: rendered.failures }),
       ),
     );
-    const document = yield* loadImages(tree(rendered.nodes));
+    const images = yield* makeImageLoader;
+    const document = yield* images.tree(tree(rendered.nodes));
     const engine = yield* loadEngine;
     const hyphenate = hyphenator();
     const now = yield* Clock.currentTimeMillis;
+    const laid = yield* paginateDocument(
+      resolver(images),
+      document.pages.map((page) => preparePage(engine, hyphenate, page)),
+    );
     const { props: info } = document;
     return yield* write(
       {
@@ -137,7 +178,7 @@ export const render = <Name extends string, Props, Model, Msg, Events, R, RP = n
         lang: info.language,
         pageLayout: info.pageLayout,
         pageMode: info.pageMode,
-        pages: drawPages(document.pages.map((page) => layoutPage(engine, hyphenate, page))),
+        pages: drawPages(laid),
       },
       { compress: options?.compress ?? true },
     );

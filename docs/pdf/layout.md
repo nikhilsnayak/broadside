@@ -1,20 +1,16 @@
 # PDF layout
 
 Owns how a document is laid out: styles, units, flexbox, floats, fonts, text and page breaking.
-Page sizes, units, the flexbox layout of views, the styles boxes are drawn with, floats, fonts and
-text are built; page breaking is not yet: [Status](../status.md) tracks it.
 
 The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hyphenate` packages
 (`vendor/react-pdf/packages/`) and pdfkit's fonts (`vendor/pdfkit/lib/font`).
 
 - Layout ports react-pdf's layout steps in their order, leaving out SVG, page templates and the
-  experimental pagination engine. Until page breaking lands, a page is laid out once, at its
-  size's height or, without one, as tall as its content: the layout react-pdf's pagination ends
-  with for a page whose content fits. That engine lays every page out twice; the port lays it out
-  a second time only when a text flows around a float, the one case where the second layout
-  differs: each text keeps the lines of the first, so yoga measures a wrapped text at its wrapped
-  height, and each box keeps the percentage radii of the first. Radii are limited to half the box
-  after floats, as react-pdf limits them when drawing.
+  experimental pagination engine. A page is laid out first as tall as its content, then split,
+  and each page it makes is laid out again at its size's height. A relayout keeps each text's
+  lines, so yoga measures a text that flowed around a float at its wrapped height, and each box's
+  percentage radii, as react-pdf does. Radii are limited to half the box after floats, as
+  react-pdf limits them when drawing.
 - Each step is a function from one immutable tree to the next. Yoga's nodes live only while a page
   is measured, and are freed after it.
 - Flexbox is computed by `yoga-layout`, the engine react-pdf uses, loaded through its asynchronous
@@ -54,6 +50,30 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   first width yoga asks about, and a text in a shrinking container keeps react-pdf's alignment
   offset.
 - Page breaking ports react-pdf's default engine: `wrap`, `break`, `fixed`, `minPresenceAhead`,
-  `orphans`, `widows`, and the `render` prop that draws page numbers.
-  react-pdf 4.9.2 hangs paginating some multi-line text with a tall line height, such as
-  `lineHeight: 20` at `fontSize: 10`; the port must not.
+  `orphans`, `widows`, and the `render` prop that draws page numbers. Its placement props are one
+  model: a fixed element repeats on every page, and setting `break`, `wrap` or `minPresenceAhead`
+  beside `fixed`, which react-pdf ignores, is a defect. An image never wraps.
+- `render` takes the page numbers and returns what the element holds, built with the template's
+  `h`, so an element with `render` holds no children, and a nested text can't have one. Each call
+  is rendered as the template is, so a failure fails the render with `RenderError`, and its images
+  load through the render's image loader. react-pdf calls it with only `pageNumber` while it
+  splits pages, and with every number once they exist; `PageNumbers` tags the two calls
+  `Splitting` and `Final`, so a template can't read a total that isn't known yet.
+- An element that can't wrap and is taller than the page overflows it, logged with
+  `Effect.logWarning` where react-pdf calls `console.warn`.
+- Where react-pdf moves content to the next page forever, so it hangs, the port places it. A
+  split makes progress when it leaves the next page fewer elements, lines or pending `break` and
+  `wrap: false` props, or shorter content. When it makes none, the split is retried with the
+  first element put on this page, a text with at least one line; when that makes none either,
+  the first element is put on this page whole, overflowing it with the warning. That covers a
+  text whose `orphans` don't fit on an empty page, a box pushed below the page by its margin, and
+  a box whose `height` or `minHeight` is taller than the page, so static content always ends.
+- A page with `wrap: false` keeps its size, its content overflowing it, where react-pdf shrinks
+  it to its content. A page without a height never splits and grows to fit, where react-pdf puts
+  each element that can't wrap, and each `break`, on a page of its own with a warning.
+- A `render` inside `render` output is called too and drawn, where react-pdf draws nothing.
+- effect/ui joins adjacent strings of one element, so `children("a", " ", "b")` is one string,
+  where react-pdf keeps three runs: the page looks the same, but its bytes differ.
+- react-pdf resolves every style again on each relayout, so a unitless `lineHeight` is multiplied
+  by the font size again each time a text is laid out anew, as a `render` text or a text beside a
+  float is. The port resolves styles once.

@@ -34,7 +34,16 @@ import type { Inline } from './text/fragments.ts';
 import { layoutText } from './text/layout.ts';
 import { fromFragments } from './text/string.ts';
 import type { TextLine } from './text/string.ts';
-import type { Hyphenation, Node, Page, RenderProps, TextNode } from './tree.ts';
+import type {
+  Dynamic,
+  Hyphenation,
+  LineBreaks,
+  Node,
+  Page,
+  Placement,
+  RenderProps,
+  Span,
+} from './tree.ts';
 
 export interface Box {
   readonly top: number;
@@ -116,34 +125,46 @@ export const loadEngine: Effect.Effect<Yoga> = Effect.promise(
     })),
 );
 
-interface Paragraph {
+export interface Paragraph {
   readonly inline: Inline;
   readonly hyphenation: Hyphenation;
   readonly hyphenate: Hyphenate;
 }
 
-interface StyledView {
-  readonly _tag: 'View';
+export interface Typeset {
+  readonly paragraph: Paragraph;
+  readonly lines: ReadonlyArray<TextLine>;
+  readonly alignOffset: number;
+}
+
+interface StyledFrame {
   readonly style: Resolved;
   readonly render: RenderProps;
+  readonly placement: Placement;
+  readonly corners: Corners | undefined;
+}
+
+export interface StyledView extends StyledFrame {
+  readonly _tag: 'View';
+  readonly dynamic: Dynamic | undefined;
   readonly children: ReadonlyArray<Styled>;
 }
 
-interface StyledText {
+export interface StyledText extends StyledFrame {
   readonly _tag: 'Text';
-  readonly style: Resolved;
-  readonly render: RenderProps;
+  readonly dynamic: Dynamic | undefined;
+  readonly lineBreaks: LineBreaks;
   readonly paragraph: Paragraph;
+  readonly typeset: Omit<Typeset, 'paragraph'> | undefined;
+  readonly split: boolean;
 }
 
-interface StyledImage {
+interface StyledImage extends StyledFrame {
   readonly _tag: 'Image';
-  readonly style: Resolved;
-  readonly render: RenderProps;
   readonly image: LoadedImage;
 }
 
-type Styled = StyledView | StyledText | StyledImage;
+export type Styled = StyledView | StyledText | StyledImage;
 
 const inheritable = [
   'color',
@@ -185,12 +206,12 @@ const inherit = (
 
 const inline = (
   container: Container,
-  node: TextNode,
+  node: Pick<Span, 'link' | 'children'>,
   style: Resolved,
   parentLink: string | undefined,
 ): Inline => {
-  const link = parentLink || node.render.link?.target;
-  const own = node.render.link === undefined ? style : inherit({}, style, inheritable);
+  const link = parentLink || node.link?.target;
+  const own = node.link === undefined ? style : inherit({}, style, inheritable);
   return {
     style: own,
     link,
@@ -207,34 +228,54 @@ const inline = (
   };
 };
 
-const styled = (
-  container: Container,
-  hyphenate: Hyphenate,
-  node: Node,
-  parent: Resolved,
-): Styled => {
-  const style = inherit(resolve(container, node.style), parent, inheritable);
-  if (node._tag === 'Image') {
-    return { _tag: 'Image', style, render: node.render, image: node.image };
+export interface Scope {
+  readonly container: Container;
+  readonly hyphenate: Hyphenate;
+}
+
+export const paragraphOf = (
+  { container, hyphenate }: Scope,
+  hyphenation: Hyphenation,
+  children: ReadonlyArray<string | Span>,
+  style: Resolved,
+): Paragraph => ({
+  inline: inline(container, { link: undefined, children }, style, undefined),
+  hyphenation,
+  hyphenate,
+});
+
+export const styled = (scope: Scope, node: Node, parent: Resolved): Styled => {
+  const style = inherit(resolve(scope.container, node.style), parent, inheritable);
+  const frame = { style, render: node.render, placement: node.placement, corners: undefined };
+  switch (node._tag) {
+    case 'Image':
+      return { _tag: 'Image', ...frame, image: node.image };
+    case 'Text':
+      return {
+        _tag: 'Text',
+        ...frame,
+        dynamic: node.content._tag === 'Render' ? node.content.render : undefined,
+        lineBreaks: node.lineBreaks,
+        paragraph: paragraphOf(
+          scope,
+          node.hyphenation,
+          node.content._tag === 'Children' ? node.content.children : [],
+          style,
+        ),
+        typeset: undefined,
+        split: false,
+      };
+    case 'View':
+      return {
+        _tag: 'View',
+        ...frame,
+        dynamic: node.content._tag === 'Render' ? node.content.render : undefined,
+        children:
+          node.content._tag === 'Children'
+            ? node.content.children.map((child) => styled(scope, child, style))
+            : [],
+      };
   }
-  if (node._tag === 'Text') {
-    return {
-      _tag: 'Text',
-      style,
-      render: node.render,
-      paragraph: {
-        inline: inline(container, node, style, undefined),
-        hyphenation: node.hyphenation,
-        hyphenate,
-      },
-    };
-  }
-  return {
-    _tag: 'View',
-    style,
-    render: node.render,
-    children: node.children.map((child) => styled(container, hyphenate, child, style)),
-  };
 };
 
 const fixedPercent = (value: number | string | undefined, of: number) => {
@@ -457,38 +498,27 @@ const measure =
 interface BuiltView {
   readonly _tag: 'View';
   readonly yogaNode: YogaNode;
-  readonly style: Resolved;
-  readonly render: RenderProps;
+  readonly node: StyledView;
   readonly children: ReadonlyArray<Built>;
 }
 
 interface BuiltText {
   readonly _tag: 'Text';
   readonly yogaNode: YogaNode;
-  readonly style: Resolved;
-  readonly render: RenderProps;
-  readonly paragraph: Paragraph;
+  readonly node: StyledText;
   readonly measured: Measured;
 }
 
 interface BuiltImage {
   readonly _tag: 'Image';
   readonly yogaNode: YogaNode;
-  readonly style: Resolved;
-  readonly render: RenderProps;
-  readonly image: LoadedImage;
+  readonly node: StyledImage;
 }
 
 type Built = BuiltView | BuiltText | BuiltImage;
 
-interface Seed {
-  readonly corners: Corners;
-  readonly text?: Typeset | undefined;
-}
-
 interface Pass {
   readonly create: () => YogaNode;
-  readonly seeds: ReadonlyMap<Resolved, Seed>;
   readonly pageArea: number;
 }
 
@@ -520,43 +550,39 @@ const measureImage =
   };
 
 const build = (pass: Pass, node: Styled): Built => {
-  if (node._tag === 'View') {
-    return buildView(pass, node, node.style.height);
-  }
-  if (node._tag === 'Image') {
-    const yogaNode = pass.create();
-    configure(yogaNode, node.style, node.style.height);
-    yogaNode.setMeasureFunc(measureImage(node.image, node.style, pass.pageArea));
-    return { ...node, yogaNode };
-  }
   const yogaNode = pass.create();
-  configure(yogaNode, node.style, node.style.height);
-  const seed = pass.seeds.get(node.style)?.text;
-  const measured: Measured = { lines: seed?.lines, alignOffset: seed?.alignOffset ?? 0 };
-  yogaNode.setMeasureFunc(measure(node.style, node.paragraph, measured));
-  return {
-    _tag: 'Text',
-    yogaNode,
-    style: node.style,
-    render: node.render,
-    paragraph: node.paragraph,
-    measured,
-  };
+  switch (node._tag) {
+    case 'View':
+      return buildView(pass, yogaNode, node, node.style.height);
+    case 'Image':
+      configure(yogaNode, node.style, node.style.height);
+      yogaNode.setMeasureFunc(measureImage(node.image, node.style, pass.pageArea));
+      return { _tag: 'Image', yogaNode, node };
+    case 'Text': {
+      configure(yogaNode, node.style, node.style.height);
+      const measured: Measured = {
+        lines: node.typeset?.lines,
+        alignOffset: node.typeset?.alignOffset ?? 0,
+      };
+      yogaNode.setMeasureFunc(measure(node.style, node.paragraph, measured));
+      return { _tag: 'Text', yogaNode, node, measured };
+    }
+  }
 };
 
 const buildView = (
   pass: Pass,
+  yogaNode: YogaNode,
   node: StyledView,
   height: number | string | undefined,
 ): BuiltView => {
-  const yogaNode = pass.create();
   configure(yogaNode, node.style, height);
   const children = node.children.map((child) => {
     const built = build(pass, child);
     yogaNode.insertChild(built.yogaNode, yogaNode.getChildCount());
     return built;
   });
-  return { _tag: 'View', yogaNode, style: node.style, render: node.render, children };
+  return { _tag: 'View', yogaNode, node, children };
 };
 
 const zIndexOrder = (a: Laid, b: Laid) => {
@@ -614,7 +640,7 @@ const radiiOf = (corners: Corners, { width, height }: Box): Radii => {
   };
 };
 
-const boxOf = ({ yogaNode: node, style }: Built): Box => {
+const boxOf = ({ yogaNode: node, node: { style } }: Built): Box => {
   return {
     paddingTop: node.getComputedPadding(Edge.Top) || numeric(style.paddingTop),
     paddingRight: node.getComputedPadding(Edge.Right) || numeric(style.paddingRight),
@@ -637,43 +663,49 @@ const boxOf = ({ yogaNode: node, style }: Built): Box => {
   };
 };
 
-interface Typeset {
-  readonly paragraph: Paragraph;
-  readonly lines: ReadonlyArray<TextLine>;
-  readonly alignOffset: number;
-}
-
-const frameOf = (pass: Pass, built: Built) => {
-  const box = boxOf(built);
-  const corners = pass.seeds.get(built.style)?.corners ?? cornersOf(built.style, box);
-  return { style: built.style, render: built.render, box, corners };
-};
-
-const flowOfView = (pass: Pass, built: BuiltView): FlowView<Typeset> => ({
-  _tag: 'View',
-  ...frameOf(pass, built),
-  children: built.children.map((child) => flowOf(pass, child)),
+const frameOf = ({ node }: Built, box: Box) => ({
+  style: node.style,
+  render: node.render,
+  placement: node.placement,
+  box,
+  corners: node.corners ?? cornersOf(node.style, box),
 });
 
-const flowOf = (pass: Pass, built: Built): Flow<Typeset> => {
-  if (built._tag === 'View') {
-    return flowOfView(pass, built);
+const flowOfView = (built: BuiltView): FlowView<Typeset> => ({
+  _tag: 'View',
+  ...frameOf(built, boxOf(built)),
+  dynamic: built.node.dynamic,
+  children: built.children.map(flowOf),
+});
+
+const flowOf = (built: Built): Flow<Typeset> => {
+  switch (built._tag) {
+    case 'View':
+      return flowOfView(built);
+    case 'Image':
+      return { _tag: 'Image', ...frameOf(built, boxOf(built)), image: built.node.image };
+    case 'Text': {
+      const box = boxOf(built);
+      const { node, measured } = built;
+      const lines =
+        measured.lines ??
+        typeset(
+          node.style,
+          node.paragraph,
+          box.width - box.paddingRight - box.paddingLeft,
+          box.height - box.paddingTop - box.paddingBottom,
+        );
+      return {
+        _tag: 'Text',
+        ...frameOf(built, box),
+        dynamic: node.dynamic,
+        lineBreaks: node.lineBreaks,
+        text: { paragraph: node.paragraph, lines, alignOffset: measured.alignOffset },
+        split: node.split,
+        exclusions: [],
+      };
+    }
   }
-  if (built._tag === 'Image') {
-    return { _tag: 'Image', ...frameOf(pass, built), image: built.image };
-  }
-  const frame = frameOf(pass, built);
-  const { box } = frame;
-  const lines =
-    built.measured.lines ??
-    typeset(
-      built.style,
-      built.paragraph,
-      box.width - box.paddingRight - box.paddingLeft,
-      box.height - box.paddingTop - box.paddingBottom,
-    );
-  const text = { paragraph: built.paragraph, lines, alignOffset: built.measured.alignOffset };
-  return { _tag: 'Text', ...frame, text, exclusions: [] };
 };
 
 const wrapText = (flow: FlowText<Typeset>): FlowText<Typeset> => {
@@ -704,14 +736,6 @@ const finishText = (flow: FlowView<Typeset>): FlowView<Typeset> => ({
     }
   }),
 });
-
-const nodesOf = (flow: Flow<Typeset>): ReadonlyArray<Flow<Typeset>> =>
-  flow._tag === 'View' ? [flow, ...flow.children.flatMap(nodesOf)] : [flow];
-
-const seedOf = (flow: Flow<Typeset>): readonly [Resolved, Seed] => [
-  flow.style,
-  { corners: flow.corners, text: flow._tag === 'Text' ? flow.text : undefined },
-];
 
 const finishView = (flow: FlowView<Typeset>): LaidView => ({
   _tag: 'View',
@@ -747,7 +771,87 @@ const finish = (flow: Flow<Typeset>): Laid => {
   }
 };
 
-export const layoutPage = (yoga: Yoga, hyphenate: Hyphenate, page: Page): LaidPage => {
+export const restyleView = (flow: FlowView<Typeset>): StyledView => ({
+  _tag: 'View',
+  style: flow.style,
+  render: flow.render,
+  placement: flow.placement,
+  corners: flow.corners,
+  dynamic: flow.dynamic,
+  children: flow.children.map(restyle),
+});
+
+export const restyle = (flow: Flow<Typeset>): Styled => {
+  const frame = {
+    style: flow.style,
+    render: flow.render,
+    placement: flow.placement,
+    corners: flow.corners,
+  };
+  switch (flow._tag) {
+    case 'View':
+      return {
+        _tag: 'View',
+        ...frame,
+        dynamic: flow.dynamic,
+        children: flow.children.map(restyle),
+      };
+    case 'Image':
+      return { _tag: 'Image', ...frame, image: flow.image };
+    case 'Text':
+      return {
+        _tag: 'Text',
+        ...frame,
+        dynamic: flow.dynamic,
+        lineBreaks: flow.lineBreaks,
+        paragraph: flow.text.paragraph,
+        typeset: { lines: flow.text.lines, alignOffset: flow.text.alignOffset },
+        split: flow.split,
+      };
+  }
+};
+
+export interface Sheet {
+  readonly yoga: Yoga;
+  readonly scope: Scope;
+  readonly dpi: number;
+  readonly wrap: boolean;
+  readonly height: number | undefined;
+  readonly pageArea: number;
+  readonly paddingTop: number;
+  readonly paddingBottom: number;
+}
+
+export const relayout = (
+  sheet: Sheet,
+  root: StyledView,
+  height: number | undefined,
+): FlowView<Typeset> => {
+  const config = sheet.yoga.Config.create();
+  config.setPointScaleFactor(0);
+  const created: Array<YogaNode> = [];
+  const create = () => {
+    const node = sheet.yoga.Node.createWithConfig(config);
+    created.push(node);
+    return node;
+  };
+  try {
+    const built = buildView({ create, pageArea: sheet.pageArea }, create(), root, height);
+    built.yogaNode.calculateLayout(undefined, undefined);
+    return finishText(resolveFloats(flowOfView(built)));
+  } finally {
+    for (const node of created) {
+      node.free();
+    }
+    config.free();
+  }
+};
+
+export const preparePage = (
+  yoga: Yoga,
+  hyphenate: Hyphenate,
+  page: Page,
+): { readonly sheet: Sheet; readonly root: StyledView } => {
   const dpi = dpiOf(page.props);
   const size = pageSize(page.props, dpi);
   const container: Container = {
@@ -764,44 +868,41 @@ export const layoutPage = (yoga: Yoga, hyphenate: Hyphenate, page: Page): LaidPa
     paddingBottom: fixedPercent(resolved.paddingBottom, container.height),
     paddingLeft: fixedPercent(resolved.paddingLeft, size.width),
   };
+  const scope: Scope = { container, hyphenate };
   const children = page.children.map((child) => {
-    const node = styled(container, hyphenate, child, style);
+    const node = styled(scope, child, style);
     if (size.height === undefined) {
       return node;
     }
     const area = size.height - numeric(style.paddingTop) - numeric(style.paddingBottom);
     return { ...node, style: { ...node.style, height: fixedPercent(node.style.height, area) } };
   });
-
-  const root: StyledView = { _tag: 'View', style, render: page.render, children };
-  const pageArea =
-    size.height === undefined
-      ? Infinity
-      : size.height - numeric(style.paddingTop) - numeric(style.paddingBottom);
-  const flow = (seeds: ReadonlyMap<Resolved, Seed>) => {
-    const config = yoga.Config.create();
-    config.setPointScaleFactor(0);
-    const created: Array<YogaNode> = [];
-    const create = () => {
-      const node = yoga.Node.createWithConfig(config);
-      created.push(node);
-      return node;
-    };
-    try {
-      const pass = { create, seeds, pageArea };
-      const built = buildView(pass, root, size.height);
-      built.yogaNode.calculateLayout(undefined, undefined);
-      return finishText(resolveFloats(flowOfView(pass, built)));
-    } finally {
-      for (const node of created) {
-        node.free();
-      }
-      config.free();
-    }
+  const paddingTop = numeric(style.paddingTop);
+  const paddingBottom = numeric(style.paddingBottom);
+  return {
+    sheet: {
+      yoga,
+      scope,
+      dpi,
+      wrap: page.props.wrap !== false,
+      height: size.height,
+      pageArea: size.height === undefined ? Infinity : size.height - paddingTop - paddingBottom,
+      paddingTop,
+      paddingBottom,
+    },
+    root: {
+      _tag: 'View',
+      style,
+      render: page.render,
+      placement: { _tag: 'Flowing', break: false, wrap: true, minPresenceAhead: 0 },
+      corners: undefined,
+      dynamic: undefined,
+      children,
+    },
   };
-  const first = flow(new Map());
-  const nodes = nodesOf(first);
-  const wrapped = nodes.some((node) => node._tag === 'Text' && node.exclusions.length > 0);
-  const final = wrapped ? flow(new Map(nodes.map(seedOf))) : first;
-  return { ...finishView(final), dpi };
 };
+
+export const finishPage = (sheet: Sheet, flow: FlowView<Typeset>): LaidPage => ({
+  ...finishView(flow),
+  dpi: sheet.dpi,
+});

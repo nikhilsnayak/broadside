@@ -191,42 +191,54 @@ const load = (request: ImageRequest) => {
 
 const pageWidthOf = (page: Page<ImageSrc>) => pageSize(page.props, dpiOf(page.props)).width;
 
-export const loadImages = (tree: Tree<ImageSrc>): Effect.Effect<Tree, PdfAssetError> =>
-  Effect.gen(function* () {
-    const loads = yield* Cache.make({ lookup: load, capacity: Number.MAX_SAFE_INTEGER });
-    const imageOf = (source: ImageSource) =>
-      source instanceof Uint8Array
-        ? decode(source, AssetSource.Bytes())
-        : Cache.get(loads, requestOf(source));
-    const nodeOf = (node: Node<ImageSrc>, pageWidth: number): Effect.Effect<Node, PdfAssetError> =>
-      Effect.gen(function* () {
-        switch (node._tag) {
-          case 'Text':
-            return node;
-          case 'Image': {
-            const image = yield* imageOf(sourceOf(node.image, pageWidth));
-            return { ...node, image };
-          }
-          case 'View': {
-            const children = yield* Effect.forEach(
-              node.children,
-              (child) => nodeOf(child, pageWidth),
-              { concurrency: 'unbounded' },
-            );
-            return { ...node, children };
-          }
+export interface ImageLoader {
+  readonly tree: (tree: Tree<ImageSrc>) => Effect.Effect<Tree, PdfAssetError>;
+  readonly nodes: (
+    nodes: ReadonlyArray<Node<ImageSrc>>,
+    pageWidth: number,
+  ) => Effect.Effect<ReadonlyArray<Node>, PdfAssetError>;
+}
+
+export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* () {
+  const loads = yield* Cache.make({ lookup: load, capacity: Number.MAX_SAFE_INTEGER });
+  const imageOf = (source: ImageSource) =>
+    source instanceof Uint8Array
+      ? decode(source, AssetSource.Bytes())
+      : Cache.get(loads, requestOf(source));
+  const nodeOf = (node: Node<ImageSrc>, pageWidth: number): Effect.Effect<Node, PdfAssetError> =>
+    Effect.gen(function* () {
+      switch (node._tag) {
+        case 'Text':
+          return node;
+        case 'Image': {
+          const image = yield* imageOf(sourceOf(node.image, pageWidth));
+          return { ...node, image };
         }
-      });
-    const pages = yield* Effect.forEach(
-      tree.pages,
-      (page) =>
-        Effect.map(
-          Effect.forEach(page.children, (child) => nodeOf(child, pageWidthOf(page)), {
-            concurrency: 'unbounded',
-          }),
-          (children) => ({ ...page, children }),
+        case 'View': {
+          if (node.content._tag === 'Render') {
+            return { ...node, content: node.content };
+          }
+          const children = yield* nodes(node.content.children, pageWidth);
+          return { ...node, content: { _tag: 'Children', children } };
+        }
+      }
+    });
+  const nodes = (children: ReadonlyArray<Node<ImageSrc>>, pageWidth: number) =>
+    Effect.forEach(children, (child) => nodeOf(child, pageWidth), { concurrency: 'unbounded' });
+  return {
+    nodes,
+    tree: (tree) =>
+      Effect.map(
+        Effect.forEach(
+          tree.pages,
+          (page) =>
+            Effect.map(nodes(page.children, pageWidthOf(page)), (children) => ({
+              ...page,
+              children,
+            })),
+          { concurrency: 'unbounded' },
         ),
-      { concurrency: 'unbounded' },
-    );
-    return { ...tree, pages };
-  });
+        (pages) => ({ ...tree, pages }),
+      ),
+  };
+});
