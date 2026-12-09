@@ -29,3 +29,6 @@ declares its own `text` element. The reference is react-pdf's primitives and the
   receives the word and the built-in hyphenation, and returns parts as strings or
   `{ string, hyphen }`, as in react-pdf. A callback that throws is a defect, like a style that
   doesn't parse: the render dies with its error.
+- `h.page`, `h.view` and `h.text` take react-pdf's `debug` prop, which shades the box model and
+  labels the box with its size. A nested `text` has no box of its own, so it ignores `debug`, as
+  in react-pdf.

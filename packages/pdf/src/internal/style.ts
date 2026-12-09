@@ -76,6 +76,8 @@ const borderStyleKeys = [
 const keywordKeys = [
   'display',
   'position',
+  'float',
+  'clear',
   'overflow',
   'flexDirection',
   'flexWrap',
@@ -108,6 +110,29 @@ export type Transform =
       readonly value: readonly [number, number, number, number, number, number];
     };
 
+export type Scalar = number | string;
+
+export type ShapeOutside =
+  | { readonly type: 'circle'; readonly cx: Scalar; readonly cy: Scalar; readonly r: Scalar }
+  | {
+      readonly type: 'ellipse';
+      readonly cx: Scalar;
+      readonly cy: Scalar;
+      readonly rx: Scalar;
+      readonly ry: Scalar;
+    }
+  | {
+      readonly type: 'polygon';
+      readonly points: ReadonlyArray<{ readonly x: Scalar; readonly y: Scalar }>;
+    }
+  | {
+      readonly type: 'inset';
+      readonly top: Scalar;
+      readonly right: Scalar;
+      readonly bottom: Scalar;
+      readonly left: Scalar;
+    };
+
 export type Resolved = { readonly [K in LengthKey]?: number | string | undefined } & {
   readonly [K in NumberKey]?: number | undefined;
 } & {
@@ -118,6 +143,7 @@ export type Resolved = { readonly [K in LengthKey]?: number | string | undefined
   readonly [K in BorderStyleKey]?: BorderStyle | undefined;
 } & {
   readonly transform?: ReadonlyArray<Transform> | undefined;
+  readonly shapeOutside?: ShapeOutside | undefined;
   readonly transformOriginX?: number | string | undefined;
   readonly transformOriginY?: number | string | undefined;
   readonly fontWeight?: number | undefined;
@@ -133,10 +159,9 @@ const valuePattern = /^(-?\d*\.?\d+)(in|mm|cm|pt|vh|vw|px|rem)?$/;
 export const toPoints = (
   container: Container,
   value: string | number | undefined,
-): number | string | undefined => {
-  if (typeof value !== 'string') {
-    return value;
-  }
+): number | string | undefined => (typeof value === 'string' ? pointsOf(container, value) : value);
+
+const pointsOf = (container: Container, value: string): number | string => {
   const match = valuePattern.exec(value);
   if (match === null) {
     return value;
@@ -468,6 +493,86 @@ const lengths: ReadonlySet<string> = new Set(lengthKeys);
 const colors: ReadonlySet<string> = new Set(colorKeys);
 const numbers: ReadonlySet<string> = new Set(numberKeys);
 
+const tokens = (value: string) => value.trim().split(/\s+/).filter(Boolean);
+
+const horizontalShape: Readonly<Record<string, string>> = {
+  left: '0%',
+  center: '50%',
+  right: '100%',
+};
+const verticalShape: Readonly<Record<string, string>> = {
+  top: '0%',
+  center: '50%',
+  bottom: '100%',
+};
+
+const position = (container: Container, at: string | undefined) => {
+  let [x = 'center', y = 'center'] = at === undefined ? [] : tokens(at);
+  if (x === 'top' || x === 'bottom' || y === 'left' || y === 'right') {
+    [x, y] = [y, x];
+  }
+  return {
+    cx: horizontalShape[x] ?? pointsOf(container, x),
+    cy: verticalShape[y] ?? pointsOf(container, y),
+  };
+};
+
+const radius = (container: Container, token: string): Scalar =>
+  token === '' || token === 'closest-side'
+    ? 'closest-side'
+    : token === 'farthest-side'
+      ? 'farthest-side'
+      : pointsOf(container, token);
+
+const shapeOutside = (container: Container, value: string): ShapeOutside | undefined => {
+  const match = /^([a-z-]+)\((.*)\)$/i.exec(value.trim());
+  const name = match?.[1];
+  const args = match?.[2] ?? '';
+  switch (name) {
+    case 'circle': {
+      const [size = '', at] = args.split(/\bat\b/);
+      return { type: 'circle', ...position(container, at), r: radius(container, size.trim()) };
+    }
+    case 'ellipse': {
+      const [radii = '', at] = args.split(/\bat\b/);
+      const [rx = '', ry = ''] = tokens(radii);
+      return {
+        type: 'ellipse',
+        ...position(container, at),
+        rx: radius(container, rx),
+        ry: radius(container, ry),
+      };
+    }
+    case 'polygon': {
+      const parts = args.split(',').map((part) => part.trim());
+      if (parts[0] === 'nonzero' || parts[0] === 'evenodd') {
+        parts.shift();
+      }
+      const points = parts.filter(Boolean).map((pair) => {
+        const [x = '0', y = '0'] = tokens(pair);
+        return { x: pointsOf(container, x), y: pointsOf(container, y) };
+      });
+      return points.length < 3 ? undefined : { type: 'polygon', points };
+    }
+    case 'inset': {
+      const [top, right = top, bottom = top, left = right] = tokens(
+        args.split(/\bround\b/)[0] ?? '',
+      );
+      return top === undefined || right === undefined || bottom === undefined || left === undefined
+        ? undefined
+        : {
+            type: 'inset',
+            top: pointsOf(container, top),
+            right: pointsOf(container, right),
+            bottom: pointsOf(container, bottom),
+            left: pointsOf(container, left),
+          };
+    }
+    default:
+      return undefined;
+  }
+};
+
 const expand = (
   container: Container,
   style: Style,
@@ -519,6 +624,10 @@ const expand = (
       return transform(`${value}`);
     case 'transformOrigin':
       return transformOrigin(container, value);
+    case 'shapeOutside': {
+      const shape = shapeOutside(container, `${value}`);
+      return shape === undefined ? {} : { shapeOutside: shape };
+    }
     case 'transformOriginX':
     case 'transformOriginY':
       return { [key]: origin(container, value) };
@@ -542,6 +651,9 @@ export const resolve = (container: Container, style: Style | undefined): Resolve
     if (value !== undefined && value !== null) {
       Object.assign(out, expand(container, style ?? {}, key, value as string | number));
     }
+  }
+  if (out.float === 'left' || out.float === 'right') {
+    out.position = 'absolute';
   }
   return out;
 };

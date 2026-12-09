@@ -82,6 +82,13 @@ export type Length = number | string;
  * `rad`), `translate`, `translateX`, `translateY`, `skew`, `skewX`, `skewY`
  * and `matrix`, applied about `transformOrigin`, the center by default.
  *
+ * `float: "left"` or `"right"` takes a box out of the flow, to its parent's
+ * left or right edge. A `text` after a float among its siblings flows around
+ * every float among them, including later ones, as in react-pdf. `shapeOutside` sets the shape they flow around instead of its
+ * box: `circle()`, `ellipse()`, `polygon()` or `inset()`, as in CSS; any
+ * other value is ignored. `clear` moves a box below the floats before it on
+ * that side.
+ *
  * Text is Helvetica at 18 points unless set. `fontFamily` takes a standard
  * font, or a list tried in order for each character, and `fontWeight` and
  * `fontStyle` pick its face. A unitless or percentage `lineHeight`, and a
@@ -106,6 +113,9 @@ export interface Style {
   readonly left?: Length | undefined;
   readonly overflow?: 'hidden' | undefined;
   readonly zIndex?: number | string | undefined;
+  readonly float?: 'left' | 'right' | 'none' | undefined;
+  readonly clear?: 'left' | 'right' | 'both' | 'none' | undefined;
+  readonly shapeOutside?: string | undefined;
   readonly aspectRatio?: number | string | undefined;
 
   readonly width?: Length | undefined;
@@ -438,7 +448,8 @@ export interface DocumentProps {
  *
  * `size` defaults to `"A4"`, and `orientation` to `"portrait"`;
  * `"landscape"` swaps the width and height. `dpi`, 72 by default, sets the
- * page's user unit and how `px` converts.
+ * page's user unit and how `px` converts. `debug` shades the page's box
+ * model, as on `view`.
  *
  * @stability experimental
  * @category props
@@ -448,16 +459,24 @@ export interface PageProps {
   readonly size?: PageSize | undefined;
   readonly orientation?: 'portrait' | 'landscape' | undefined;
   readonly dpi?: number | undefined;
+  readonly debug?: boolean | undefined;
 }
 
 /**
- * Props of `view`. It has none yet besides its style.
+ * Props of `view`.
+ *
+ * **Details**
+ *
+ * `debug` shades the box's content, padding and margin, labels it with its
+ * size including margins, and marks its transform origin, as react-pdf does.
  *
  * @stability experimental
  * @category props
  * @since 0.1.0
  */
-export type ViewProps = Record<never, never>;
+export interface ViewProps {
+  readonly debug?: boolean | undefined;
+}
 
 /**
  * The builder of every PDF element. `style` merges styles, and `prop` and
@@ -541,6 +560,8 @@ export class Element<
  * `hyphenationPenalty` is the cost of breaking a line at a hyphen: higher
  * values hyphenate less. It is 600 by default, and 100 for justified text.
  *
+ * `debug` shades the text's box model, as on `view`.
+ *
  * @stability experimental
  * @category props
  * @since 0.1.0
@@ -553,6 +574,7 @@ export interface TextProps {
       ) => ReadonlyArray<string | HyphenatedPart>)
     | undefined;
   readonly hyphenationPenalty?: number | undefined;
+  readonly debug?: boolean | undefined;
 }
 
 /**

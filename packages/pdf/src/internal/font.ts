@@ -46,6 +46,7 @@ export interface Position {
 export interface Font {
   readonly name: string;
   readonly ascent: number;
+  readonly ascender: number;
   readonly descent: number;
   readonly lineGap: number;
   readonly unitsPerEm: number;
@@ -150,6 +151,7 @@ const standard = (metrics: Metrics): Font => {
   return {
     name: metrics.name,
     ascent: 900,
+    ascender: metrics.ascender,
     descent: descents[family(metrics.name)],
     lineGap: 0,
     unitsPerEm: 1000,

@@ -21,10 +21,14 @@ import {
 import type { Node as YogaNode, Yoga } from 'yoga-layout/load';
 
 import type { TextProps } from '../Pdf.ts';
+import { resolveFloats } from './float.ts';
+import type { Flow, FlowText, FlowView } from './float.ts';
 import type { Hyphenate } from './hyphenation/hyphenate.ts';
 import { pageSize } from './page.ts';
 import { percent, resolve } from './style.ts';
 import type { Container, Resolved } from './style.ts';
+import { translate } from './text/exclusion.ts';
+import type { Exclusion } from './text/exclusion.ts';
 import { fragments } from './text/fragments.ts';
 import type { Inline } from './text/fragments.ts';
 import { layoutText } from './text/layout.ts';
@@ -58,6 +62,13 @@ export interface Point {
   readonly top: number;
 }
 
+export interface Corners {
+  readonly topLeft: number | string | undefined;
+  readonly topRight: number | string | undefined;
+  readonly bottomRight: number | string | undefined;
+  readonly bottomLeft: number | string | undefined;
+}
+
 export interface Radii {
   readonly topLeft: number;
   readonly topRight: number;
@@ -67,6 +78,7 @@ export interface Radii {
 
 interface Frame {
   readonly style: Resolved;
+  readonly debug: boolean;
   readonly box: Box;
   readonly origin: Point;
   readonly radii: Radii;
@@ -108,12 +120,14 @@ interface Paragraph {
 interface StyledView {
   readonly _tag: 'View';
   readonly style: Resolved;
+  readonly debug: boolean;
   readonly children: ReadonlyArray<Styled>;
 }
 
 interface StyledText {
   readonly _tag: 'Text';
   readonly style: Resolved;
+  readonly debug: boolean;
   readonly paragraph: Paragraph;
 }
 
@@ -181,12 +195,14 @@ const styled = (
     return {
       _tag: 'Text',
       style,
+      debug: Boolean(node.props.debug),
       paragraph: { inline: inline(container, node, style), props: node.props, hyphenate },
     };
   }
   return {
     _tag: 'View',
     style,
+    debug: node.debug,
     children: node.children.map((child) => styled(container, hyphenate, child, style)),
   };
 };
@@ -364,7 +380,13 @@ const linesWidth = (lines: ReadonlyArray<TextLine>) =>
 const linesHeight = (lines: ReadonlyArray<TextLine>) =>
   lines.reduce((total, line) => total + line.box.height, 0);
 
-const typeset = (style: Resolved, text: Paragraph, width: number, height: number) =>
+const typeset = (
+  style: Resolved,
+  text: Paragraph,
+  width: number,
+  height: number,
+  exclusions: ReadonlyArray<Exclusion> = [],
+) =>
   layoutText(
     fromFragments(fragments(text.inline)),
     {
@@ -372,6 +394,7 @@ const typeset = (style: Resolved, text: Paragraph, width: number, height: number
       height: height || Infinity,
       maxLines: style.maxLines,
       truncate: style.textOverflow === 'ellipsis',
+      exclusions,
     },
     {
       hyphenate: text.hyphenate,
@@ -405,6 +428,7 @@ interface BuiltView {
   readonly _tag: 'View';
   readonly yogaNode: YogaNode;
   readonly style: Resolved;
+  readonly debug: boolean;
   readonly children: ReadonlyArray<Built>;
 }
 
@@ -412,36 +436,55 @@ interface BuiltText {
   readonly _tag: 'Text';
   readonly yogaNode: YogaNode;
   readonly style: Resolved;
+  readonly debug: boolean;
   readonly paragraph: Paragraph;
   readonly measured: Measured;
 }
 
 type Built = BuiltView | BuiltText;
 
-const build = (create: () => YogaNode, node: Styled): Built => {
+interface Seed {
+  readonly corners: Corners;
+  readonly text?: Typeset | undefined;
+}
+
+interface Pass {
+  readonly create: () => YogaNode;
+  readonly seeds: ReadonlyMap<Resolved, Seed>;
+}
+
+const build = (pass: Pass, node: Styled): Built => {
   if (node._tag === 'View') {
-    return buildView(create, node, node.style.height);
+    return buildView(pass, node, node.style.height);
   }
-  const yogaNode = create();
+  const yogaNode = pass.create();
   configure(yogaNode, node.style, node.style.height);
-  const measured: Measured = { lines: undefined, alignOffset: 0 };
+  const seed = pass.seeds.get(node.style)?.text;
+  const measured: Measured = { lines: seed?.lines, alignOffset: seed?.alignOffset ?? 0 };
   yogaNode.setMeasureFunc(measure(node.style, node.paragraph, measured));
-  return { _tag: 'Text', yogaNode, style: node.style, paragraph: node.paragraph, measured };
+  return {
+    _tag: 'Text',
+    yogaNode,
+    style: node.style,
+    debug: node.debug,
+    paragraph: node.paragraph,
+    measured,
+  };
 };
 
 const buildView = (
-  create: () => YogaNode,
+  pass: Pass,
   node: StyledView,
   height: number | string | undefined,
 ): BuiltView => {
-  const yogaNode = create();
+  const yogaNode = pass.create();
   configure(yogaNode, node.style, height);
   const children = node.children.map((child) => {
-    const built = build(create, child);
+    const built = build(pass, child);
     yogaNode.insertChild(built.yogaNode, yogaNode.getChildCount());
     return built;
   });
-  return { _tag: 'View', yogaNode, style: node.style, children };
+  return { _tag: 'View', yogaNode, style: node.style, debug: node.debug, children };
 };
 
 const zIndexOrder = (a: Laid, b: Laid) => {
@@ -475,11 +518,10 @@ const originOf = (style: Resolved, { left, top, width, height }: Box): Point => 
   };
 };
 
-const radiiOf = (style: Resolved, { width, height }: Box): Radii => {
+const cornersOf = (style: Resolved, { width, height }: Box): Corners => {
   const corner = (value: number | string | undefined) => {
     const share = percent(value);
-    const points = share === undefined ? value : (share / 100) * Math.min(width, height);
-    return Math.min(typeof points === 'number' ? points : 0, 0.5 * width, 0.5 * height);
+    return share === undefined ? value : (share / 100) * Math.min(width, height);
   };
   return {
     topLeft: corner(style.borderTopLeftRadius),
@@ -489,8 +531,19 @@ const radiiOf = (style: Resolved, { width, height }: Box): Radii => {
   };
 };
 
-const frameOf = ({ yogaNode: node, style }: Built): Frame => {
-  const box: Box = {
+const radiiOf = (corners: Corners, { width, height }: Box): Radii => {
+  const radius = (value: number | string | undefined) =>
+    Math.min(typeof value === 'number' ? value : 0, 0.5 * width, 0.5 * height);
+  return {
+    topLeft: radius(corners.topLeft),
+    topRight: radius(corners.topRight),
+    bottomRight: radius(corners.bottomRight),
+    bottomLeft: radius(corners.bottomLeft),
+  };
+};
+
+const boxOf = ({ yogaNode: node, style }: Built): Box => {
+  return {
     paddingTop: node.getComputedPadding(Edge.Top) || numeric(style.paddingTop),
     paddingRight: node.getComputedPadding(Edge.Right) || numeric(style.paddingRight),
     paddingBottom: node.getComputedPadding(Edge.Bottom) || numeric(style.paddingBottom),
@@ -510,17 +563,31 @@ const frameOf = ({ yogaNode: node, style }: Built): Frame => {
     width: node.getComputedWidth(),
     height: node.getComputedHeight(),
   };
-  return { style, box, origin: originOf(style, box), radii: radiiOf(style, box) };
 };
 
-const persistView = (built: BuiltView): LaidView => ({
+interface Typeset {
+  readonly paragraph: Paragraph;
+  readonly lines: ReadonlyArray<TextLine>;
+  readonly alignOffset: number;
+}
+
+const frameOf = (pass: Pass, built: Built) => {
+  const box = boxOf(built);
+  const corners = pass.seeds.get(built.style)?.corners ?? cornersOf(built.style, box);
+  return { style: built.style, debug: built.debug, box, corners };
+};
+
+const flowOfView = (pass: Pass, built: BuiltView): FlowView<Typeset> => ({
   _tag: 'View',
-  ...frameOf(built),
-  children: built.children.map(persist).toSorted(zIndexOrder),
+  ...frameOf(pass, built),
+  children: built.children.map((child) => flowOf(pass, child)),
 });
 
-const persistText = (built: BuiltText): LaidText => {
-  const frame = frameOf(built);
+const flowOf = (pass: Pass, built: Built): Flow<Typeset> => {
+  if (built._tag === 'View') {
+    return flowOfView(pass, built);
+  }
+  const frame = frameOf(pass, built);
   const { box } = frame;
   const lines =
     built.measured.lines ??
@@ -530,11 +597,63 @@ const persistText = (built: BuiltText): LaidText => {
       box.width - box.paddingRight - box.paddingLeft,
       box.height - box.paddingTop - box.paddingBottom,
     );
-  return { _tag: 'Text', ...frame, lines, alignOffset: built.measured.alignOffset };
+  const text = { paragraph: built.paragraph, lines, alignOffset: built.measured.alignOffset };
+  return { _tag: 'Text', ...frame, text, exclusions: [] };
 };
 
-const persist = (built: Built): Laid =>
-  built._tag === 'View' ? persistView(built) : persistText(built);
+const wrapText = (flow: FlowText<Typeset>): FlowText<Typeset> => {
+  const { style, box, text, exclusions } = flow;
+  if (exclusions.length === 0) {
+    return flow;
+  }
+  const lines = typeset(
+    style,
+    text.paragraph,
+    box.width - box.paddingRight - box.paddingLeft,
+    Infinity,
+    exclusions.map((exclusion) => translate(exclusion, 0, -(box.top + box.paddingTop))),
+  );
+  return { ...flow, text: { ...text, lines } };
+};
+
+const finishText = (flow: FlowView<Typeset>): FlowView<Typeset> => ({
+  ...flow,
+  children: flow.children.map((child) =>
+    child._tag === 'View' ? finishText(child) : wrapText(child),
+  ),
+});
+
+const nodesOf = (flow: Flow<Typeset>): ReadonlyArray<Flow<Typeset>> =>
+  flow._tag === 'View' ? [flow, ...flow.children.flatMap(nodesOf)] : [flow];
+
+const seedOf = (flow: Flow<Typeset>): readonly [Resolved, Seed] => [
+  flow.style,
+  { corners: flow.corners, text: flow._tag === 'Text' ? flow.text : undefined },
+];
+
+const finishView = (flow: FlowView<Typeset>): LaidView => ({
+  _tag: 'View',
+  style: flow.style,
+  debug: flow.debug,
+  box: flow.box,
+  radii: radiiOf(flow.corners, flow.box),
+  origin: originOf(flow.style, flow.box),
+  children: flow.children.map(finish).toSorted(zIndexOrder),
+});
+
+const finish = (flow: Flow<Typeset>): Laid =>
+  flow._tag === 'View'
+    ? finishView(flow)
+    : {
+        _tag: 'Text',
+        style: flow.style,
+        debug: flow.debug,
+        box: flow.box,
+        radii: radiiOf(flow.corners, flow.box),
+        origin: originOf(flow.style, flow.box),
+        lines: flow.text.lines,
+        alignOffset: flow.text.alignOffset,
+      };
 
 export const layoutPage = (yoga: Yoga, hyphenate: Hyphenate, page: Page): LaidPage => {
   const dpi = page.props.dpi || 72;
@@ -562,22 +681,31 @@ export const layoutPage = (yoga: Yoga, hyphenate: Hyphenate, page: Page): LaidPa
     return { ...node, style: { ...node.style, height: fixedPercent(node.style.height, area) } };
   });
 
-  const config = yoga.Config.create();
-  config.setPointScaleFactor(0);
-  const created: Array<YogaNode> = [];
-  const create = () => {
-    const node = yoga.Node.createWithConfig(config);
-    created.push(node);
-    return node;
-  };
-  try {
-    const root = buildView(create, { _tag: 'View', style, children }, size.height);
-    root.yogaNode.calculateLayout(undefined, undefined);
-    return { ...persistView(root), dpi };
-  } finally {
-    for (const node of created) {
-      node.free();
+  const root: StyledView = { _tag: 'View', style, debug: Boolean(page.props.debug), children };
+  const flow = (seeds: ReadonlyMap<Resolved, Seed>) => {
+    const config = yoga.Config.create();
+    config.setPointScaleFactor(0);
+    const created: Array<YogaNode> = [];
+    const create = () => {
+      const node = yoga.Node.createWithConfig(config);
+      created.push(node);
+      return node;
+    };
+    try {
+      const pass = { create, seeds };
+      const built = buildView(pass, root, size.height);
+      built.yogaNode.calculateLayout(undefined, undefined);
+      return finishText(resolveFloats(flowOfView(pass, built)));
+    } finally {
+      for (const node of created) {
+        node.free();
+      }
+      config.free();
     }
-    config.free();
-  }
+  };
+  const first = flow(new Map());
+  const nodes = nodesOf(first);
+  const wrapped = nodes.some((node) => node._tag === 'Text' && node.exclusions.length > 0);
+  const final = wrapped ? flow(new Map(nodes.map(seedOf))) : first;
+  return { ...finishView(final), dpi };
 };

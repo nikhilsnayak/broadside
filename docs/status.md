@@ -9,10 +9,9 @@ links to them. Remove an entry once it's resolved.
 private until the last one lands. Its rules are in [Product](product.md#pdf) and the
 [PDF topics](README.md#find-the-owner).
 
-1. Floats and `debug`: [Layout](pdf/layout.md). Floats shape the text around them, and `debug`
-   labels each box with its size in text.
-2. Images, links and `PdfAssets`: [Assets](pdf/assets.md).
-3. Page breaking: [Layout](pdf/layout.md).
+1. Images, links and `PdfAssets`: [Assets](pdf/assets.md). `debug` on a link also shades its
+   `hitSlop`, as react-pdf's does.
+2. Page breaking: [Layout](pdf/layout.md).
 
 ## Open questions
 

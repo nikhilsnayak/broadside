@@ -7,6 +7,7 @@ export type Node = ViewNode | TextNode;
 export interface ViewNode {
   readonly _tag: 'View';
   readonly style: Style | undefined;
+  readonly debug: boolean;
   readonly children: ReadonlyArray<Node>;
 }
 
@@ -82,6 +83,7 @@ const child = (node: Element, parent: string): Node => {
 const view = (node: Element): ViewNode => ({
   _tag: 'View',
   style: node.props['style'] as Style | undefined,
+  debug: Boolean(node.props['debug']),
   children: elements(node.children).map((each) => child(each, 'view')),
 });
 

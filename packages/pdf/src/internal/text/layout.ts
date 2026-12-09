@@ -5,6 +5,8 @@ import type { TextProps } from '../../Pdf.ts';
 import { black } from '../color.ts';
 import type { Font, Position } from '../font.ts';
 import type { Hyphenate } from '../hyphenation/hyphenate.ts';
+import { lineRects } from './exclusion.ts';
+import type { Exclusion } from './exclusion.ts';
 import { justify } from './justify.ts';
 import { linebreak } from './linebreak.ts';
 import * as Run from './run.ts';
@@ -21,6 +23,7 @@ export interface Container {
   readonly height: number;
   readonly maxLines?: number | undefined;
   readonly truncate: boolean;
+  readonly exclusions: ReadonlyArray<Exclusion>;
 }
 
 export interface Options {
@@ -252,11 +255,8 @@ const generateGlyphs = (target: Paragraph): Paragraph => ({
 const processParagraph = (options: Options) => (paragraph: Paragraph) =>
   generateGlyphs(wrapWords(options)(preprocessRuns(paragraph)));
 
-interface Area {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
+interface Area extends AttributedString.Rect {
+  readonly exclusions: ReadonlyArray<Exclusion>;
 }
 
 const layoutParagraph = (
@@ -265,14 +265,27 @@ const layoutParagraph = (
   options: Options,
 ): ReadonlyArray<Placed> => {
   const indent = paragraph.runs[0]?.attributes.indent || 0;
-  const lines = linebreak(paragraph, [area.width - indent, area.width], options.hyphenationPenalty);
-  let y = area.y;
+  const { exclusions, ...bounds } = area;
+  const rects = [...lineRects(bounds, exclusions, AttributedString.height(paragraph))];
+  const widths = rects.map((rect) => rect.width);
+  if (widths.length === 1) {
+    widths.unshift((widths[0] ?? 0) - indent);
+  } else {
+    widths[0] = (widths[0] ?? 0) - indent;
+  }
+  const lines = linebreak(paragraph, widths, options.hyphenationPenalty);
+  let rect = rects.shift() ?? bounds;
+  let y = rect.y;
   return lines.map((line, index) => {
     const lineIndent = index === 0 ? indent : 0;
     const first = line.runs[0];
     const lineHeight = first === undefined ? Number.NaN : (first.attributes.lineHeight ?? 0);
     const height = Math.max(AttributedString.height(line), lineHeight);
-    const box = { x: area.x + lineIndent, y, width: area.width - lineIndent, height };
+    if (y + height > rect.y + rect.height && rects.length > 0) {
+      rect = rects.shift() ?? rect;
+      y = rect.y;
+    }
+    const box = { x: rect.x + lineIndent, y, width: rect.width - lineIndent, height };
     y += height;
     return { string: line.string, runs: line.runs, box };
   });
@@ -312,7 +325,13 @@ const typeset = (
 ): ReadonlyArray<ReadonlyArray<Placed>> => {
   const result: Array<ReadonlyArray<Placed>> = [];
   let remaining = container.maxLines ?? Infinity;
-  let area: Area = { x: 0, y: 0, width: container.width, height: container.height };
+  let area: Area = {
+    x: 0,
+    y: 0,
+    width: container.width,
+    height: container.height,
+    exclusions: container.exclusions,
+  };
   for (const paragraph of paragraphs) {
     if (remaining <= 0) {
       break;

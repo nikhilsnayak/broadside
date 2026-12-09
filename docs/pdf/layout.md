@@ -1,8 +1,8 @@
 # PDF layout
 
-Owns how a document is laid out: styles, units, flexbox, fonts, text and page breaking. Page sizes,
-units, the flexbox layout of views, the styles boxes are drawn with, fonts and text are built;
-floats and page breaking are not yet: [Status](../status.md) tracks it.
+Owns how a document is laid out: styles, units, flexbox, floats, fonts, text and page breaking.
+Page sizes, units, the flexbox layout of views, the styles boxes are drawn with, floats, fonts and
+text are built; page breaking is not yet: [Status](../status.md) tracks it.
 
 The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hyphenate` packages
 (`vendor/react-pdf/packages/`) and pdfkit's fonts (`vendor/pdfkit/lib/font`).
@@ -10,7 +10,11 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
 - Layout ports react-pdf's layout steps in their order, leaving out SVG, page templates and the
   experimental pagination engine. Until page breaking lands, a page is laid out once, at its
   size's height or, without one, as tall as its content: the layout react-pdf's pagination ends
-  with for a page whose content fits.
+  with for a page whose content fits. That engine lays every page out twice; the port lays it out
+  a second time only when a text flows around a float, the one case where the second layout
+  differs: each text keeps the lines of the first, so yoga measures a wrapped text at its wrapped
+  height, and each box keeps the percentage radii of the first. Radii are limited to half the box
+  after floats, as react-pdf limits them when drawing.
 - Each step is a function from one immutable tree to the next. Yoga's nodes live only while a page
   is measured, and are freed after it.
 - Flexbox is computed by `yoga-layout`, the engine react-pdf uses, loaded through its asynchronous
@@ -26,6 +30,12 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   `letterSpacing`, `lineHeight`, `opacity`, `textAlign`, `textDecoration` and `textTransform`, and,
   within text, `backgroundColor`. Nested decorations combine, as in react-pdf. A border width is set
   on the yoga node, so it takes room; a percentage border width is a defect.
+- Floats port react-pdf's: a floated box is absolutely positioned, then moved to its parent's
+  left or right edge, ignoring the parent's padding, as in react-pdf. Each text after a float
+  among its siblings flows around every float among them, before or after it, since react-pdf
+  shares one list of them. `shapeOutside` resolves against the float's box, and `clear` moves a
+  box and the siblings after it down, growing the parent, a page included, by as much. An empty
+  text after a float, which react-pdf hangs on, is laid out empty.
 - Fonts are the 12 standard fonts react-pdf can use: Helvetica, Times and Courier, each regular,
   bold, italic and bold italic. Their metrics and kerning are pdfkit's pre-converted tables, ported
   as data. A character outside the WinAnsi encoding has no glyph, as in react-pdf.

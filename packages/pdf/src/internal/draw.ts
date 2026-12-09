@@ -1,13 +1,15 @@
 // Ported from react-pdf's render (packages/render/src: primitives/renderNode,
 // primitives/renderPage, primitives/renderBackground, primitives/renderBorders,
 // primitives/renderText, primitives/renderGlyphs, operations/clipNode, operations/transform,
-// operations/encodeGlyphs), MIT License, Copyright (c) 2017-present Diego Muracciole, and
-// pdfkit's vector, color and font operators (lib/mixins/vector.js, lib/mixins/color.js,
-// lib/mixins/fonts.js), MIT License, Copyright (c) 2014 Devon Govett.
+// operations/encodeGlyphs, primitives/renderDebug), MIT License, Copyright (c) 2017-present
+// Diego Muracciole, and pdfkit's vector, color, font and text operators
+// (lib/mixins/vector.js, lib/mixins/color.js, lib/mixins/fonts.js, lib/mixins/text.js), MIT
+// License, Copyright (c) 2014 Devon Govett.
 
-import { black } from './color.ts';
+import { black, parseColor } from './color.ts';
 import type { Color } from './color.ts';
-import type { Glyph, Position } from './font.ts';
+import { resolveFont } from './font.ts';
+import type { Font, Glyph, Position } from './font.ts';
 import type { Box, Laid, LaidPage, LaidText, Point, Radii } from './layout.ts';
 import { number } from './object.ts';
 import type { Transform } from './style.ts';
@@ -22,9 +24,11 @@ const points = (...values: ReadonlyArray<number>) => values.map(number).join(' '
 interface Shared {
   readonly opacities: Map<string, string>;
   readonly fonts: Map<string, number>;
+  current: Font;
 }
 
-const canvas = ({ opacities, fonts }: Shared, pageHeight: number) => {
+const canvas = (shared: Shared, pageHeight: number) => {
+  const { opacities, fonts } = shared;
   const content: Array<string> = [];
   const resources: Array<Resource> = [];
   const used = new Set<string>();
@@ -64,7 +68,10 @@ const canvas = ({ opacities, fonts }: Shared, pageHeight: number) => {
     resources,
     pageHeight,
     raw: (line: string) => content.push(line),
-    font: (name: string) => {
+    currentFont: () => shared.current,
+    font: (font: Font) => {
+      const { name } = font;
+      shared.current = font;
       let order = fonts.get(name);
       if (order === undefined) {
         order = fonts.size + 1;
@@ -101,6 +108,7 @@ const canvas = ({ opacities, fonts }: Shared, pageHeight: number) => {
     undash: () => content.push('[] 0 d'),
     fillColor: (value: Color) => color(value, false),
     strokeColor: (value: Color) => color(value, true),
+    opacity: (value: number) => opacity(value, value),
     fillOpacity: (value: number) => opacity(value, undefined),
     strokeOpacity: (value: number) => opacity(undefined, value),
   };
@@ -581,12 +589,13 @@ const glyphs = (
   font: { readonly id: string; readonly size: number },
   encoded: ReadonlyArray<string>,
   positions: ReadonlyArray<Position>,
+  at: { readonly x: number; readonly y: number } = { x: 0, y: ctx.pageHeight },
 ) => {
   const { id, size } = font;
   const scale = size / 1000;
   const commands: Array<string> = [];
-  let x = 0;
-  const y = ctx.pageHeight;
+  let { x } = at;
+  const { y } = at;
   let last = 0;
   let hadOffset = false;
   ctx.save();
@@ -644,7 +653,7 @@ const run = (ctx: Canvas, target: MeasuredRun) => {
   ctx.fillOpacity(target.attributes.opacity ?? color.opacity);
   ctx.save();
   ctx.restore();
-  const id = ctx.font(font.name);
+  const id = ctx.font(font);
   const scale = 1000 / size;
   glyphs(
     ctx,
@@ -744,6 +753,113 @@ const text = (ctx: Canvas, { box, lines, alignOffset }: LaidText) => {
   ctx.restore();
 };
 
+const debugColors = {
+  content: parseColor('#a1c6e7'),
+  padding: parseColor('#c4deb9'),
+  margin: parseColor('#f8cca1'),
+  red: parseColor('red'),
+};
+
+const circle = (ctx: Canvas, cx: number, cy: number, r: number) => {
+  const x = cx - r;
+  const y = cy - r;
+  const o = r * kappa;
+  const xe = x + r * 2;
+  const ye = y + r * 2;
+  ctx.moveTo(x, cy);
+  ctx.bezierCurveTo(x, cy - o, cx - o, y, cx, y);
+  ctx.bezierCurveTo(cx + o, y, xe, cy - o, xe, cy);
+  ctx.bezierCurveTo(xe, cy + o, cx + o, ye, cx, ye);
+  ctx.bezierCurveTo(cx - o, ye, x, cy + o, x, cy);
+  ctx.closePath();
+};
+
+const fillRects = (
+  ctx: Canvas,
+  rects: ReadonlyArray<readonly [number, number, number, number]>,
+) => {
+  for (const rect of rects) {
+    ctx.rect(...rect);
+    ctx.fill();
+  }
+};
+
+const label = (ctx: Canvas, value: string, x: number, top: number) => {
+  const font = ctx.currentFont();
+  const size = 6;
+  const { glyphs: shaped, positions } = font.layout(value);
+  const dy = (font.ascender / 1000) * size;
+  glyphs(ctx, { id: ctx.font(font), size }, shaped.map(encode), positions, {
+    x,
+    y: ctx.pageHeight - top - dy,
+  });
+};
+
+const debug = (ctx: Canvas, { box, origin }: Laid) => {
+  const { left, top, width, height } = box;
+  const { paddingTop, paddingRight, paddingBottom, paddingLeft } = box;
+  const { borderTopWidth, borderRightWidth, borderBottomWidth, borderLeftWidth } = box;
+  const { marginTop, marginRight, marginBottom, marginLeft } = box;
+  const innerWidth = width - paddingRight - paddingLeft - borderLeftWidth - borderRightWidth;
+  ctx.save();
+  ctx.fillColor(debugColors.content);
+  ctx.opacity(0.5);
+  fillRects(ctx, [
+    [
+      left + paddingLeft + borderLeftWidth,
+      top + paddingTop + borderTopWidth,
+      width - paddingLeft - paddingRight - borderRightWidth - borderLeftWidth,
+      height - paddingTop - paddingBottom - borderTopWidth - borderBottomWidth,
+    ],
+  ]);
+  ctx.fillColor(debugColors.padding);
+  ctx.opacity(0.5);
+  fillRects(ctx, [
+    [left + paddingLeft + borderLeftWidth, top + borderTopWidth, innerWidth, paddingTop],
+    [
+      left + borderLeftWidth,
+      top + borderTopWidth,
+      paddingLeft,
+      height - borderTopWidth - borderBottomWidth,
+    ],
+    [
+      left + width - paddingRight - borderRightWidth,
+      top + borderTopWidth,
+      paddingRight,
+      height - borderTopWidth - borderBottomWidth,
+    ],
+    [
+      left + paddingLeft + borderLeftWidth,
+      top + height - paddingBottom - borderBottomWidth,
+      innerWidth,
+      paddingBottom,
+    ],
+  ]);
+  ctx.fillColor(debugColors.margin);
+  ctx.opacity(0.5);
+  fillRects(ctx, [
+    [left, top - marginTop, width, marginTop],
+    [left - marginLeft, top - marginTop, marginLeft, height + marginTop + marginBottom],
+    [left + width, top - marginTop, marginRight, height + marginTop + marginBottom],
+    [left, top + height, width, marginBottom],
+  ]);
+  ctx.opacity(1);
+  ctx.fillColor(black);
+  label(
+    ctx,
+    `${Math.round(width + marginLeft + marginRight)} x ${Math.round(height + marginTop + marginBottom)}`,
+    left - marginLeft,
+    Math.max(top - marginTop - 4, 1),
+  );
+  circle(ctx, origin.left, origin.top, 3);
+  ctx.fillColor(debugColors.red);
+  ctx.fill();
+  circle(ctx, origin.left, origin.top, 5);
+  ctx.strokeColor(debugColors.red);
+  ctx.stroke();
+  ctx.restore();
+};
+
 const node = (ctx: Canvas, laid: Laid) => {
   const { style, box, origin, radii } = laid;
   ctx.save();
@@ -763,11 +879,18 @@ const node = (ctx: Canvas, laid: Laid) => {
   } else {
     text(ctx, laid);
   }
+  if (laid.debug) {
+    debug(ctx, laid);
+  }
   ctx.restore();
 };
 
 export const drawPages = (pages: ReadonlyArray<LaidPage>): ReadonlyArray<Page> => {
-  const shared: Shared = { opacities: new Map(), fonts: new Map([['Helvetica', 1]]) };
+  const shared: Shared = {
+    opacities: new Map(),
+    fonts: new Map([['Helvetica', 1]]),
+    current: resolveFont('Helvetica', undefined, undefined),
+  };
   return pages.map((page) => {
     const ctx = canvas(shared, page.box.height);
     node(ctx, page);
