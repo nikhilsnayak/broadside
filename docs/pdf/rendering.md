@@ -34,8 +34,8 @@ With `compress` off, the output matches react-pdf 4.9.2's byte for byte for the 
 given a fixed `creationDate` and an explicit `creator` and `producer`. The expected bytes come from
 react-pdf run in a scratch project whose `toBuffer` is patched to render with compression off,
 since its public API always compresses. The tests keep them as goldens, as email's tests keep
-react-email's HTML: short ones inline, and the drawing cases, thousands of lines each, as the PDF
-files react-pdf wrote, in `packages/pdf/test/fixtures`.
+react-email's HTML: the writer's short ones inline, and every rendered document, of layout,
+drawing or text, as the PDF file react-pdf wrote, in `packages/pdf/test/fixtures`.
 
 pdfkit compresses a PNG's transparency even with compression off, so those streams are compared
 after decompression.
