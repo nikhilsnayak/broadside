@@ -85,12 +85,28 @@ export interface Page {
   readonly destinations?: ReadonlyArray<Destination> | undefined;
 }
 
+export interface OutlineItem {
+  readonly title: string;
+  readonly expanded: boolean;
+  readonly page: number;
+  readonly destination:
+    | { readonly _tag: 'Fit' }
+    | {
+        readonly _tag: 'Point';
+        readonly left: number;
+        readonly top: number;
+        readonly zoom: number;
+      };
+  readonly children: ReadonlyArray<OutlineItem>;
+}
+
 export interface Document {
   readonly info: Info;
   readonly lang?: string | undefined;
   readonly pageLayout?: PageLayout | undefined;
   readonly pageMode?: PageMode | undefined;
   readonly pages: ReadonlyArray<Page>;
+  readonly outline?: ReadonlyArray<OutlineItem> | undefined;
 }
 
 export interface Options {
@@ -139,6 +155,72 @@ const fileId = (
       ]),
     ),
   );
+
+interface Allocated {
+  readonly ref: PdfRef;
+  readonly item: OutlineItem;
+  readonly children: ReadonlyArray<Allocated>;
+}
+
+const outlineObjects = (
+  ref: () => PdfRef,
+  outline: PdfRef,
+  kids: ReadonlyArray<PdfRef>,
+  items: ReadonlyArray<OutlineItem>,
+) => {
+  const allocate = (item: OutlineItem): Allocated => ({
+    ref: ref(),
+    item,
+    children: item.children.map(allocate),
+  });
+  const allocated = items.map(allocate);
+  const written: Array<IndirectObject> = [];
+  const links = (children: ReadonlyArray<Allocated>, expanded: boolean) =>
+    children.length === 0
+      ? {}
+      : {
+          Count: expanded ? children.length : undefined,
+          First: children[0]?.ref,
+          Last: children.at(-1)?.ref,
+        };
+  const end = (
+    each: Allocated,
+    parent: PdfRef,
+    prev: PdfRef | undefined,
+    next: PdfRef | undefined,
+  ) => {
+    const { item } = each;
+    const page = kids[item.page];
+    if (page === undefined) {
+      throw new Error(`An outline item goes to page ${item.page}, which doesn't exist`);
+    }
+    each.children.forEach((child, i) =>
+      end(child, each.ref, each.children[i - 1]?.ref, each.children[i + 1]?.ref),
+    );
+    written.push({
+      ref: each.ref,
+      value: {
+        Dest:
+          item.destination._tag === 'Fit'
+            ? [page, 'Fit']
+            : [
+                page ?? null,
+                'XYZ',
+                item.destination.left,
+                item.destination.top,
+                item.destination.zoom,
+              ],
+        Parent: parent,
+        Title: new PdfString(item.title),
+        Prev: prev,
+        Next: next,
+        ...links(each.children, item.expanded),
+      },
+    });
+  };
+  allocated.forEach((each, i) => end(each, outline, allocated[i - 1]?.ref, allocated[i + 1]?.ref));
+  return { written, root: links(allocated, false) };
+};
 
 const objects = (document: Document) => {
   let lastId = 0;
@@ -253,6 +335,8 @@ const objects = (document: Document) => {
     }
   }
 
+  const outlineItems = outlineObjects(ref, outline, kids, document.outline ?? []);
+
   const entries = infoKeys.flatMap((key): Array<readonly [string, string | Date]> => {
     const value = document.info[key];
     return value === undefined ? [] : [[key, value]];
@@ -268,7 +352,8 @@ const objects = (document: Document) => {
   written.push(
     { ref: info, value: infoDictionary },
     ...fonts.toSorted((a, b) => a.order - b.order).map(({ object }) => object),
-    { ref: outline, value: {} },
+    ...outlineItems.written,
+    { ref: outline, value: outlineItems.root },
     {
       ref: root,
       value: {
@@ -278,7 +363,11 @@ const objects = (document: Document) => {
         Lang: document.lang === undefined ? undefined : new PdfString(document.lang),
         PageLayout: document.pageLayout === undefined ? undefined : upperFirst(document.pageLayout),
         ViewerPreferences: viewerPreferences,
-        PageMode: document.pageMode === undefined ? undefined : upperFirst(document.pageMode),
+        ...(document.pageMode === undefined ? {} : { PageMode: upperFirst(document.pageMode) }),
+        ...(outlineItems.written.length === 0 ? {} : { Outlines: outline }),
+        ...(outlineItems.written.length === 0 || document.pageMode !== undefined
+          ? {}
+          : { PageMode: 'UseOutlines' }),
       },
     },
     { ref: pages, value: { Type: 'Pages', Count: kids.length, Kids: kids } },

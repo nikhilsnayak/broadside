@@ -44,6 +44,22 @@ declares its own `text` element. The reference is react-pdf's primitives and the
   A link is blue and underlined unless its style says otherwise. A link whose children include
   strings has them wrapped in a text, as react-pdf's link substitution does. Its
   clickable area is its box grown by `hitSlop`; inside a text, each run of its text is clickable.
+- `h.page`, `h.view`, `h.text`, `h.link` and `h.image` take react-pdf's `bookmark` prop, an entry
+  in the document outline that nests under the nearest element around it with one. It takes
+  react-pdf's object form only, without the string shorthand, and its type rules out `fit`
+  beside `top`, `left` or `zoom`, which react-pdf ignores; from untyped code, that is a defect.
+  The entry goes to the element's top left, measured from its parent as an `id` is; a nested
+  text or a link inside a text goes to its text's.
+- Bookmarks differ from react-pdf where it misplaces entries: the port keeps an explicit `0` for
+  `top` and `left`, which react-pdf reads as unset; it writes `left` as given, where pdfkit writes
+  the page's width minus it, so its comparison files come from react-pdf with that line fixed; a
+  nested text or a link inside a text goes to its text, where react-pdf goes to the page's top
+  left; it adds an element's entry once, where react-pdf repeats a fixed element's on every page
+  and a split text's on each page it reaches; and it nests the bookmarks in `render` output under
+  the one around the element, one entry per page, where react-pdf nests each under the last such
+  entry before it, titled "undefined" when given as a string. `false` and `null` mean no
+  bookmark, as in react-pdf. Like pdfkit, an expanded entry counts its own entries, not every
+  open one below it.
 - A link passes its styles on to its text as a view does, without `backgroundColor`, so linked text
   has no background unless a text inside the link sets one, as in react-pdf.
 - `h.link` takes `debug` too, which also shades its `hitSlop`, as in react-pdf.

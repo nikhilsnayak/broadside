@@ -9,9 +9,8 @@ links to them. Remove an entry once it's resolved.
 private until the last one lands. Its rules are in [Product](product.md#pdf) and the
 [PDF topics](README.md#find-the-owner).
 
-1. Bookmarks: react-pdf's `bookmark` prop, which builds the document outline.
-2. Images inside text, which react-pdf lays out as glyphs within a line.
-3. `ImageBackground` and SVG images.
+1. Images inside text, which react-pdf lays out as glyphs within a line.
+2. `ImageBackground` and SVG images.
 
 ## Open questions
 

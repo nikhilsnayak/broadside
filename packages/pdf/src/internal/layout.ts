@@ -39,6 +39,7 @@ import type {
   Hyphenation,
   LineBreaks,
   Node,
+  OutlineEntry,
   Page,
   Placement,
   RenderProps,
@@ -102,6 +103,7 @@ export interface LaidText extends Frame {
   readonly _tag: 'Text';
   readonly lines: ReadonlyArray<TextLine>;
   readonly alignOffset: number;
+  readonly bookmarks: ReadonlyArray<OutlineEntry>;
 }
 
 export interface LaidImage extends Frame {
@@ -129,6 +131,7 @@ export interface Paragraph {
   readonly inline: Inline;
   readonly hyphenation: Hyphenation;
   readonly hyphenate: Hyphenate;
+  readonly bookmarks: ReadonlyArray<OutlineEntry>;
 }
 
 export interface Typeset {
@@ -242,7 +245,15 @@ export const paragraphOf = (
   inline: inline(container, { link: undefined, children }, style, undefined),
   hyphenation,
   hyphenate,
+  bookmarks: bookmarksOf(children),
 });
+
+const bookmarksOf = (children: ReadonlyArray<string | Span>): ReadonlyArray<OutlineEntry> =>
+  children.flatMap((child) =>
+    typeof child === 'string'
+      ? []
+      : [...(child.bookmark === undefined ? [] : [child.bookmark]), ...bookmarksOf(child.children)],
+  );
 
 export const styled = (scope: Scope, node: Node, parent: Resolved): Styled => {
   const style = inherit(resolve(scope.container, node.style), parent, inheritable);
@@ -254,7 +265,7 @@ export const styled = (scope: Scope, node: Node, parent: Resolved): Styled => {
       return {
         _tag: 'Text',
         ...frame,
-        dynamic: node.content._tag === 'Render' ? node.content.render : undefined,
+        dynamic: node.content._tag === 'Render' ? node.content.dynamic : undefined,
         lineBreaks: node.lineBreaks,
         paragraph: paragraphOf(
           scope,
@@ -269,7 +280,7 @@ export const styled = (scope: Scope, node: Node, parent: Resolved): Styled => {
       return {
         _tag: 'View',
         ...frame,
-        dynamic: node.content._tag === 'Render' ? node.content.render : undefined,
+        dynamic: node.content._tag === 'Render' ? node.content.dynamic : undefined,
         children:
           node.content._tag === 'Children'
             ? node.content.children.map((child) => styled(scope, child, style))
@@ -767,6 +778,7 @@ const finish = (flow: Flow<Typeset>): Laid => {
         ...frameOfFlow(flow),
         lines: flow.text.lines,
         alignOffset: flow.text.alignOffset,
+        bookmarks: flow.text.paragraph.bookmarks,
       };
   }
 };

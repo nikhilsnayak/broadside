@@ -479,8 +479,49 @@ export interface PageProps {
   readonly dpi?: number | undefined;
   readonly wrap?: boolean | undefined;
   readonly id?: string | undefined;
+  readonly bookmark?: Bookmark | undefined;
   readonly debug?: boolean | undefined;
 }
+
+/**
+ * An entry in the document outline, the table of contents a PDF viewer
+ * shows beside the pages.
+ *
+ * **Details**
+ *
+ * The entry nests under the nearest element around it that has one, and
+ * `expanded` shows its own entries open. It goes to the element's top left,
+ * measured from its parent as an `id` is, or to `top` and `left` points from
+ * the page's top left, at `zoom`, where `0` keeps the viewer's zoom. `fit`
+ * shows the whole page instead.
+ *
+ * A nested text or a link inside a text goes to its text's top left.
+ *
+ * An element that continues on further pages, or repeats as a fixed one,
+ * adds its entry once, on its first page. A `render` prop's output is new
+ * on each page, so its bookmarks add an entry on every page it's on.
+ *
+ * @stability experimental
+ * @category props
+ * @since 0.1.0
+ */
+export type Bookmark =
+  | {
+      readonly title: string;
+      readonly expanded?: boolean | undefined;
+      readonly fit?: false | undefined;
+      readonly top?: number | undefined;
+      readonly left?: number | undefined;
+      readonly zoom?: number | undefined;
+    }
+  | {
+      readonly title: string;
+      readonly expanded?: boolean | undefined;
+      readonly fit: true;
+      readonly top?: undefined;
+      readonly left?: undefined;
+      readonly zoom?: undefined;
+    };
 
 /**
  * The page numbers a `render` prop is called with.
@@ -553,6 +594,7 @@ export interface PlacementProps {
  */
 export interface ViewProps extends PlacementProps {
   readonly id?: string | undefined;
+  readonly bookmark?: Bookmark | undefined;
   readonly debug?: boolean | undefined;
   readonly render?: ((page: PageNumbers) => NoTextInput<unknown>) | undefined;
 }
@@ -664,6 +706,7 @@ export interface TextProps extends PlacementProps {
     | undefined;
   readonly hyphenationPenalty?: number | undefined;
   readonly id?: string | undefined;
+  readonly bookmark?: Bookmark | undefined;
   readonly debug?: boolean | undefined;
 }
 
@@ -706,6 +749,7 @@ export interface LinkProps extends PlacementProps {
   readonly src?: string | undefined;
   readonly hitSlop?: HitSlop | undefined;
   readonly id?: string | undefined;
+  readonly bookmark?: Bookmark | undefined;
   readonly debug?: boolean | undefined;
 }
 
@@ -762,6 +806,7 @@ export interface ImageSet {
 export interface ImageProps extends Omit<PlacementProps, 'wrap'> {
   readonly src?: ImageSource | ImageSet | undefined;
   readonly id?: string | undefined;
+  readonly bookmark?: Bookmark | undefined;
   readonly debug?: boolean | undefined;
 }
 

@@ -35,6 +35,7 @@ import { hyphenator } from './internal/hyphenation/hyphenate.ts';
 import { makeImageLoader } from './internal/images.ts';
 import type { ImageLoader } from './internal/images.ts';
 import { loadEngine, preparePage } from './internal/layout.ts';
+import { outlineOf } from './internal/outline.ts';
 import { paginateDocument } from './internal/paginate.ts';
 import type { Resolver } from './internal/paginate.ts';
 import { children, content, inner, tree } from './internal/tree.ts';
@@ -93,14 +94,17 @@ const rendered = (view: (h: Pdf.H<never>) => View.Content<never>) =>
 
 const resolver = (images: ImageLoader): Resolver<RenderError | PdfAssetError> => ({
   view: Effect.fnUntraced(function* (dynamic, page, sheet) {
-    const output = yield* Effect.sync(() => dynamic(page));
+    const output = yield* Effect.sync(() => dynamic.render(page));
     const nodes = yield* rendered((h) => h.view.children(output as Pdf.NoTextInput<never>));
-    return yield* images.nodes(children(nodes, 'view'), sheet.scope.container.width);
+    return yield* images.nodes(
+      children(nodes, 'view', dynamic.parent),
+      sheet.scope.container.width,
+    );
   }),
   text: Effect.fnUntraced(function* (dynamic, page) {
-    const output = yield* Effect.sync(() => dynamic(page));
+    const output = yield* Effect.sync(() => dynamic.render(page));
     const nodes = yield* rendered((h) => h.text.children(output as View.Input<never>));
-    return content(nodes, 'text');
+    return content(nodes, 'text', dynamic.parent);
   }),
 });
 
@@ -131,8 +135,9 @@ const resolver = (images: ImageLoader): Resolver<RenderError | PdfAssetError> =>
  * as `width: "wide"`, a percentage border width, a `matrix()` transform with
  * fewer than six values, a font family other than the standard ones, a
  * `hyphenationCallback` or `render` that throws, an image without a source,
- * a fixed element with `break`, `wrap` or `minPresenceAhead`, or an element
- * with both `render` and children is a defect: the render dies.
+ * a fixed element with `break`, `wrap` or `minPresenceAhead`, an element
+ * with both `render` and children, or a bookmark without a title or with
+ * `fit` and a position is a defect: the render dies.
  *
  * @stability experimental
  * @category constructors
@@ -179,6 +184,7 @@ export const render = <Name extends string, Props, Model, Msg, Events, R, RP = n
         pageLayout: info.pageLayout,
         pageMode: info.pageMode,
         pages: drawPages(laid),
+        outline: outlineOf(laid),
       },
       { compress: options?.compress ?? true },
     );
