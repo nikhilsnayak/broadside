@@ -34,6 +34,7 @@ export interface Options {
 
 const withDefaults = (a: Run.Attributes): Run.Attributes => ({
   align: a.align || 'left',
+  attachment: a.attachment || null,
   alignLastLine: a.alignLastLine || (a.align === 'justify' ? 'left' : a.align || 'left'),
   backgroundColor: a.backgroundColor || null,
   characterSpacing: a.characterSpacing || 0,
@@ -253,8 +254,26 @@ const generateGlyphs = (target: Paragraph): Paragraph => ({
   }),
 });
 
+const resolveAttachments = (target: Paragraph): Paragraph => ({
+  ...target,
+  runs: target.runs.map((run) => {
+    const { attachment } = run.attributes;
+    if (!attachment) {
+      return run;
+    }
+    return {
+      ...run,
+      positions: run.positions.map((position, index) =>
+        attachment.width && run.glyphs[index]?.codePoints.includes(Run.objectReplacementCode)
+          ? { ...position, xAdvance: attachment.width }
+          : position,
+      ),
+    };
+  }),
+});
+
 const processParagraph = (options: Options) => (paragraph: Paragraph) =>
-  generateGlyphs(wrapWords(options)(preprocessRuns(paragraph)));
+  resolveAttachments(generateGlyphs(wrapWords(options)(preprocessRuns(paragraph))));
 
 interface Area extends AttributedString.Rect {
   readonly exclusions: ReadonlyArray<Exclusion>;

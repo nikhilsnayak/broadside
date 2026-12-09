@@ -13,7 +13,7 @@ import { embedJpeg, isJpeg, parseJpeg } from './image/jpeg.ts';
 import type { Orientation } from './image/jpeg.ts';
 import { embedPng, isPng, parsePng } from './image/png.ts';
 import { dpiOf, pageSize } from './page.ts';
-import type { ImageSrc, Node, Page, Tree } from './tree.ts';
+import type { Content, ImageSrc, Node, Page, Phrase, Tree } from './tree.ts';
 import type { ImageObjects } from './writer.ts';
 
 export interface LoadedImage {
@@ -197,6 +197,10 @@ export interface ImageLoader {
     nodes: ReadonlyArray<Node<ImageSrc>>,
     pageWidth: number,
   ) => Effect.Effect<ReadonlyArray<Node>, PdfAssetError>;
+  readonly phrases: (
+    phrases: ReadonlyArray<Phrase<ImageSrc>>,
+    pageWidth: number,
+  ) => Effect.Effect<ReadonlyArray<Phrase>, PdfAssetError>;
 }
 
 export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* () {
@@ -208,8 +212,13 @@ export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* 
   const nodeOf = (node: Node<ImageSrc>, pageWidth: number): Effect.Effect<Node, PdfAssetError> =>
     Effect.gen(function* () {
       switch (node._tag) {
-        case 'Text':
-          return node;
+        case 'Text': {
+          if (node.content._tag === 'Render') {
+            return { ...node, content: node.content };
+          }
+          const children = yield* phrases(node.content.children, pageWidth);
+          return { ...node, content: { _tag: 'Children', children } satisfies Content<Phrase> };
+        }
         case 'Image': {
           const image = yield* imageOf(sourceOf(node.image, pageWidth));
           return { ...node, image };
@@ -223,10 +232,33 @@ export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* 
         }
       }
     });
+  const phraseOf = (
+    phrase: Phrase<ImageSrc>,
+    pageWidth: number,
+  ): Effect.Effect<Phrase, PdfAssetError> => {
+    if (typeof phrase === 'string') {
+      return Effect.succeed(phrase);
+    }
+    switch (phrase._tag) {
+      case 'Span':
+        return Effect.map(phrases(phrase.children, pageWidth), (children) => ({
+          ...phrase,
+          children,
+        }));
+      case 'Image':
+        return Effect.map(imageOf(sourceOf(phrase.image, pageWidth)), (image) => ({
+          ...phrase,
+          image,
+        }));
+    }
+  };
+  const phrases = (children: ReadonlyArray<Phrase<ImageSrc>>, pageWidth: number) =>
+    Effect.forEach(children, (child) => phraseOf(child, pageWidth), { concurrency: 'unbounded' });
   const nodes = (children: ReadonlyArray<Node<ImageSrc>>, pageWidth: number) =>
     Effect.forEach(children, (child) => nodeOf(child, pageWidth), { concurrency: 'unbounded' });
   return {
     nodes,
+    phrases,
     tree: (tree) =>
       Effect.map(
         Effect.forEach(

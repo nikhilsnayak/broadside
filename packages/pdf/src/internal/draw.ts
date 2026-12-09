@@ -4,8 +4,9 @@
 // operations/encodeGlyphs, operations/setLink, operations/setDestination, utils/resolveHitSlop,
 // primitives/renderDebug), MIT License, Copyright (c) 2017-present
 // Diego Muracciole, and pdfkit's vector, color, font and text operators
-// and annotations (lib/mixins/vector.js, lib/mixins/color.js, lib/mixins/fonts.js,
-// lib/mixins/text.js, lib/mixins/annotations.js, lib/document.js), MIT
+// annotations and image placement (lib/mixins/vector.js, lib/mixins/color.js,
+// lib/mixins/fonts.js, lib/mixins/text.js, lib/mixins/annotations.js, lib/mixins/images.js,
+// lib/document.js), MIT
 // License, Copyright (c) 2014 Devon Govett.
 
 import type { HitSlop } from '../Pdf.ts';
@@ -18,7 +19,8 @@ import type { Orientation } from './image/jpeg.ts';
 import type { Box, Laid, LaidImage, LaidPage, LaidText, Point, Radii } from './layout.ts';
 import { number } from './object.ts';
 import type { Transform } from './style.ts';
-import type { MeasuredRun } from './text/run.ts';
+import { objectReplacementCode } from './text/run.ts';
+import type { Attachment, MeasuredRun } from './text/run.ts';
 import type { DecorationLine, Rect, TextLine } from './text/string.ts';
 import type { Destination, ImageName, ImageObjects, Page, PageObject } from './writer.ts';
 
@@ -713,6 +715,38 @@ const glyphs = (
 
 const encode = (glyph: Glyph) => `00${glyph.id.toString(16)}`.slice(-2);
 
+const attachment = (ctx: Canvas, { width, height, image: loaded }: Attachment) => {
+  ctx.translate(-width, -height);
+  const ratio = loaded.width / loaded.height;
+  const [w, h] = ratio > width / height ? [width, width / ratio] : [height * ratio, height];
+  place(ctx, ctx.embed(loaded.objects), loaded.orientation, {
+    x: width / 2 - w / 2,
+    y: height - h,
+    width: w,
+    height: h,
+  });
+};
+
+const attachments = (ctx: Canvas, target: MeasuredRun, font: Font): ReadonlyArray<Glyph> => {
+  const drawn = [...target.glyphs];
+  ctx.save();
+  const space = font.glyph(0x20);
+  const replacement = font.glyph(objectReplacementCode);
+  let advance = 0;
+  for (const [index, glyph] of target.glyphs.entries()) {
+    const position = target.positions[index];
+    advance += position?.xAdvance || 0;
+    if (glyph.id === replacement.id && target.attributes.attachment) {
+      ctx.translate(advance, position?.yOffset || 0);
+      attachment(ctx, target.attributes.attachment);
+      drawn[index] = space;
+      advance = 0;
+    }
+  }
+  ctx.restore();
+  return drawn;
+};
+
 const run = (ctx: Canvas, target: MeasuredRun) => {
   const font = target.attributes.font?.[0];
   if (font === undefined) {
@@ -726,20 +760,19 @@ const run = (ctx: Canvas, target: MeasuredRun) => {
   if (link) {
     ctx.link(0, -target.height - target.descent, target.xAdvance, target.height, link);
   }
-  ctx.save();
-  ctx.restore();
+  const drawn = attachments(ctx, target, font);
   const id = ctx.font(font);
   const scale = 1000 / size;
   glyphs(
     ctx,
     { id, size },
-    target.glyphs.map(encode),
+    drawn.map(encode),
     target.positions.map((position, index) => ({
       xAdvance: position.xAdvance * scale,
       yAdvance: position.yAdvance * scale,
       xOffset: position.xOffset,
       yOffset: position.yOffset,
-      advanceWidth: (target.glyphs[index]?.advanceWidth ?? 0) * (1000 / font.unitsPerEm),
+      advanceWidth: (drawn[index]?.advanceWidth ?? 0) * (1000 / font.unitsPerEm),
     })),
   );
   ctx.translate(target.xAdvance, 0);

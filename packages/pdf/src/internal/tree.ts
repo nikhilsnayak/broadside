@@ -72,7 +72,7 @@ export interface LineBreaks {
   readonly widows: number;
 }
 
-export type Node<I = LoadedImage> = ViewNode<I> | TextNode | ImageNode<I>;
+export type Node<I = LoadedImage> = ViewNode<I> | TextNode<I> | ImageNode<I>;
 
 export interface ViewNode<I = LoadedImage> {
   readonly _tag: 'View';
@@ -90,21 +90,31 @@ export interface ImageNode<I = LoadedImage> {
   readonly image: I;
 }
 
-export interface TextNode {
+export interface TextNode<I = LoadedImage> {
   readonly _tag: 'Text';
   readonly style: Style | undefined;
   readonly hyphenation: Hyphenation;
   readonly render: RenderProps;
   readonly placement: Placement;
   readonly lineBreaks: LineBreaks;
-  readonly content: Content<string | Span>;
+  readonly content: Content<Phrase<I>>;
 }
 
-export interface Span {
+export type Phrase<I = LoadedImage> = string | Span<I> | InlineImage<I>;
+
+export interface Span<I = LoadedImage> {
+  readonly _tag: 'Span';
   readonly style: Style | undefined;
   readonly link: Link | undefined;
   readonly bookmark: OutlineEntry | undefined;
-  readonly children: ReadonlyArray<string | Span>;
+  readonly children: ReadonlyArray<Phrase<I>>;
+}
+
+export interface InlineImage<I = LoadedImage> {
+  readonly _tag: 'Image';
+  readonly style: Style | undefined;
+  readonly bookmark: OutlineEntry | undefined;
+  readonly image: I;
 }
 
 export interface Page<I = LoadedImage> {
@@ -226,7 +236,7 @@ export const content = (
   nodes: ReadonlyArray<Renderer.ServerNode>,
   parent: string,
   enclosing: OutlineEntry | undefined,
-): ReadonlyArray<string | Span> =>
+): ReadonlyArray<Phrase<ImageSrc>> =>
   flat(nodes).map((node) => {
     if (node._tag === 'Text') {
       return node.text;
@@ -236,17 +246,43 @@ export const content = (
         return span(node, enclosing);
       case 'link':
         return inlineLink(node, enclosing);
+      case 'image':
+        return inlineImage(node, enclosing);
       default:
-        throw new Error(`A ${parent} holds strings, text and link elements, not ${node.tag}`);
+        throw new Error(
+          `A ${parent} holds strings, text, link and image elements, not ${node.tag}`,
+        );
     }
   });
 
-const span = (node: Element, enclosing: OutlineEntry | undefined): Span => {
+const sourceOf = (node: Element): ImageSrc => {
+  if (node.children.length > 0) {
+    throw new Error('An image holds no children');
+  }
+  const { src } = node.props as ImageProps;
+  if (src === undefined) {
+    throw new Error('An image needs a src');
+  }
+  return src;
+};
+
+const inlineImage = (
+  node: Element,
+  enclosing: OutlineEntry | undefined,
+): InlineImage<ImageSrc> => ({
+  _tag: 'Image',
+  style: styleOf(node),
+  bookmark: bookmarkOf(node, enclosing),
+  image: sourceOf(node),
+});
+
+const span = (node: Element, enclosing: OutlineEntry | undefined): Span<ImageSrc> => {
   if ((node.props as TextProps).render !== undefined) {
     throw new Error("A nested text can't have render");
   }
   const bookmark = bookmarkOf(node, enclosing);
   return {
+    _tag: 'Span',
     style: styleOf(node),
     link: undefined,
     bookmark,
@@ -254,7 +290,7 @@ const span = (node: Element, enclosing: OutlineEntry | undefined): Span => {
   };
 };
 
-const text = (node: Element, enclosing: OutlineEntry | undefined): TextNode => {
+const text = (node: Element, enclosing: OutlineEntry | undefined): TextNode<ImageSrc> => {
   const { hyphenationCallback, hyphenationPenalty, orphans, widows } = node.props as TextProps;
   const bookmark = bookmarkOf(node, enclosing);
   const inner = bookmark ?? enclosing;
@@ -269,10 +305,11 @@ const text = (node: Element, enclosing: OutlineEntry | undefined): TextNode => {
   };
 };
 
-const inlineLink = (node: Element, enclosing: OutlineEntry | undefined): Span => {
+const inlineLink = (node: Element, enclosing: OutlineEntry | undefined): Span<ImageSrc> => {
   const { src } = node.props as LinkProps;
   const bookmark = bookmarkOf(node, enclosing);
   return {
+    _tag: 'Span',
     style: { ...linkStyle, ...styleOf(node) },
     link: { target: src || undefined, hitSlop: undefined },
     bookmark,
@@ -339,22 +376,13 @@ export const children = (
   enclosing: OutlineEntry | undefined,
 ) => elements(flat(nodes), parent).map((each) => child(each, parent, enclosing));
 
-const image = (node: Element, enclosing: OutlineEntry | undefined): ImageNode<ImageSrc> => {
-  if (node.children.length > 0) {
-    throw new Error('An image holds no children');
-  }
-  const { src } = node.props as ImageProps;
-  if (src === undefined) {
-    throw new Error('An image needs a src');
-  }
-  return {
-    _tag: 'Image',
-    style: styleOf(node),
-    render: renderOf(node, bookmarkOf(node, enclosing)),
-    placement: placementOf(node, false),
-    image: src,
-  };
-};
+const image = (node: Element, enclosing: OutlineEntry | undefined): ImageNode<ImageSrc> => ({
+  _tag: 'Image',
+  style: styleOf(node),
+  render: renderOf(node, bookmarkOf(node, enclosing)),
+  placement: placementOf(node, false),
+  image: sourceOf(node),
+});
 
 const view = (node: Element, enclosing: OutlineEntry | undefined): ViewNode<ImageSrc> => {
   const bookmark = bookmarkOf(node, enclosing);

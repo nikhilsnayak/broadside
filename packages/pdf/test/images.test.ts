@@ -421,7 +421,7 @@ describe('the default PdfAssets', () => {
 });
 
 describe('image elements', () => {
-  it.effect('die without a source, with children, or inside a text', () =>
+  it.effect('die without a source or with children, in a text too', () =>
     Effect.gen(function* () {
       yield* dies(
         render((h) => h.document.children(h.page.children(h.image))),
@@ -436,12 +436,8 @@ describe('image elements', () => {
         'An image holds no children',
       );
       yield* dies(
-        render((h) =>
-          h.document.children(
-            h.page.children(h.text.children(h.image.props({ src: url('rgb8.png') }))),
-          ),
-        ),
-        'A text holds strings, text and link elements, not image',
+        render((h) => h.document.children(h.page.children(h.text.children(h.image)))),
+        'An image needs a src',
       );
     }),
   );

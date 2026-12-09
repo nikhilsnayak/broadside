@@ -495,7 +495,8 @@ export interface PageProps {
  * the page's top left, at `zoom`, where `0` keeps the viewer's zoom. `fit`
  * shows the whole page instead.
  *
- * A nested text or a link inside a text goes to its text's top left.
+ * A nested text, a link inside a text or an image inside a text goes to
+ * its text's top left.
  *
  * An element that continues on further pages, or repeats as a fixed one,
  * adds its entry once, on its first page. A `render` prop's output is new
@@ -799,6 +800,11 @@ export interface ImageSet {
  * react-pdf; its height stays within the page. `id` and `debug` are as on
  * `view`. An image is never split across pages.
  *
+ * Inside a text, an image is one character of its line, sitting on the
+ * baseline. Only its style's `width` and `height` apply, each the font size
+ * when unset, `0` or a percentage, and the image fits inside them. Its
+ * `bookmark` goes to the text; its other props are ignored.
+ *
  * @stability experimental
  * @category props
  * @since 0.1.0
@@ -915,7 +921,7 @@ export type NoTextInput<Msg, R = never> =
  *
  * A template's root is one `document`, whose children are `page`s. Pages,
  * views and links hold views, `text`s, links and images, and `text` holds strings,
- * `text`s and links. Only `text` and `link` hold strings.
+ * `text`s, links and images. Only `text` and `link` hold strings.
  *
  * @stability experimental
  * @category vocabulary

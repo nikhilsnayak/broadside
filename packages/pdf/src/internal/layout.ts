@@ -43,6 +43,7 @@ import type {
   Page,
   Placement,
   RenderProps,
+  Phrase,
   Span,
 } from './tree.ts';
 
@@ -216,18 +217,29 @@ const inline = (
   const link = parentLink || node.link?.target;
   const own = node.link === undefined ? style : inherit({}, style, inheritable);
   return {
+    _tag: 'Inline',
     style: own,
     link,
-    children: node.children.map((child) =>
-      typeof child === 'string'
-        ? child
-        : inline(
-            container,
-            child,
-            inherit(resolve(container, child.style), own, inheritableInText),
-            link,
-          ),
-    ),
+    children: node.children.map((child): Inline['children'][number] => {
+      if (typeof child === 'string') {
+        return child;
+      }
+      if (child._tag === 'Image') {
+        const { width, height } = resolve(container, child.style);
+        return {
+          _tag: 'Attachment',
+          width: typeof width === 'number' ? width : undefined,
+          height: typeof height === 'number' ? height : undefined,
+          image: child.image,
+        };
+      }
+      return inline(
+        container,
+        child,
+        inherit(resolve(container, child.style), own, inheritableInText),
+        link,
+      );
+    }),
   };
 };
 
@@ -239,7 +251,7 @@ export interface Scope {
 export const paragraphOf = (
   { container, hyphenate }: Scope,
   hyphenation: Hyphenation,
-  children: ReadonlyArray<string | Span>,
+  children: ReadonlyArray<Phrase>,
   style: Resolved,
 ): Paragraph => ({
   inline: inline(container, { link: undefined, children }, style, undefined),
@@ -248,11 +260,14 @@ export const paragraphOf = (
   bookmarks: bookmarksOf(children),
 });
 
-const bookmarksOf = (children: ReadonlyArray<string | Span>): ReadonlyArray<OutlineEntry> =>
+const bookmarksOf = (children: ReadonlyArray<Phrase>): ReadonlyArray<OutlineEntry> =>
   children.flatMap((child) =>
     typeof child === 'string'
       ? []
-      : [...(child.bookmark === undefined ? [] : [child.bookmark]), ...bookmarksOf(child.children)],
+      : [
+          ...(child.bookmark === undefined ? [] : [child.bookmark]),
+          ...(child._tag === 'Span' ? bookmarksOf(child.children) : []),
+        ],
   );
 
 export const styled = (scope: Scope, node: Node, parent: Resolved): Styled => {

@@ -8,7 +8,7 @@ import type { PageNumbers } from '../Pdf.ts';
 import type { Flow, FlowText, FlowView } from './float.ts';
 import { finishPage, paragraphOf, relayout, restyle, restyleView, styled } from './layout.ts';
 import type { LaidPage, Sheet, Styled, StyledText, StyledView, Typeset } from './layout.ts';
-import type { Dynamic, Node, Span } from './tree.ts';
+import type { Dynamic, Node, Phrase } from './tree.ts';
 
 export interface Resolver<E> {
   readonly view: (
@@ -19,7 +19,8 @@ export interface Resolver<E> {
   readonly text: (
     dynamic: Dynamic,
     page: PageNumbers,
-  ) => Effect.Effect<ReadonlyArray<string | Span>, E>;
+    sheet: Sheet,
+  ) => Effect.Effect<ReadonlyArray<Phrase>, E>;
 }
 
 interface Laid {
@@ -315,7 +316,7 @@ const resolveText = <E>(
   node: StyledText,
   dynamic: Dynamic,
 ): Effect.Effect<Styled, E> =>
-  Effect.map(resolver.text(dynamic, page), (children) => ({
+  Effect.map(resolver.text(dynamic, page, sheet), (children) => ({
     ...node,
     paragraph: paragraphOf(sheet.scope, node.paragraph.hyphenation, children, node.style),
     typeset: undefined,

@@ -5,14 +5,24 @@
 
 import { black } from '../color.ts';
 import { resolveFont } from '../font.ts';
+import type { LoadedImage } from '../images.ts';
 import type { Resolved } from '../style.ts';
+import { objectReplacement } from './run.ts';
 import type { Attributes } from './run.ts';
 import type { Fragment } from './string.ts';
 
 export interface Inline {
+  readonly _tag: 'Inline';
   readonly style: Resolved;
   readonly link: string | undefined;
-  readonly children: ReadonlyArray<string | Inline>;
+  readonly children: ReadonlyArray<string | Inline | InlineAttachment>;
+}
+
+export interface InlineAttachment {
+  readonly _tag: 'Attachment';
+  readonly width: number | undefined;
+  readonly height: number | undefined;
+  readonly image: LoadedImage;
 }
 
 const transformText = (text: string, transformation: string | undefined) => {
@@ -80,11 +90,12 @@ const fragmentsOf = (inline: Inline, level: number): ReadonlyArray<Fragment> => 
   const color = style.color ?? black;
   const weight = style.fontWeight;
   const fontStyle = style.fontStyle;
+  const fontSize = points(style.fontSize) ?? 18;
   const attributes: Attributes = {
     font: families(style.fontFamily).map((family) => resolveFont(family, weight, fontStyle)),
     color,
     opacity: style.opacity,
-    fontSize: points(style.fontSize) ?? 18,
+    fontSize,
     lineHeight: points(style.lineHeight),
     verticalAlign: style.verticalAlign,
     backgroundColor: level === 0 ? null : style.backgroundColor,
@@ -99,11 +110,27 @@ const fragmentsOf = (inline: Inline, level: number): ReadonlyArray<Fragment> => 
     link: inline.link,
     align: style.textAlign || 'left',
   };
-  const fragments = inline.children.flatMap((child) =>
-    typeof child === 'string'
-      ? [{ string: transformText(child, style.textTransform), attributes }]
-      : fragmentsOf(child, level + 1),
-  );
+  const fragments = inline.children.flatMap((child): ReadonlyArray<Fragment> => {
+    if (typeof child === 'string') {
+      return [{ string: transformText(child, style.textTransform), attributes }];
+    }
+    if (child._tag === 'Attachment') {
+      return [
+        {
+          string: objectReplacement,
+          attributes: {
+            ...attributes,
+            attachment: {
+              width: child.width || fontSize,
+              height: child.height || fontSize,
+              image: child.image,
+            },
+          },
+        },
+      ];
+    }
+    return fragmentsOf(child, level + 1);
+  });
   return splitEmojis(ignoreChars(fragments));
 };
 

@@ -20,7 +20,8 @@ replaces (`vendor/effect/packages/effect/src/ui/html`).
   there.
 - A render loads each request once and embeds it once: a URL and its method, headers and body.
   react-pdf shares by URL alone, so a second request for a URL with other options gets the first
-  one's image; here each request is sent. Bytes are decoded and embedded for each image, as in
+  one's image; here each request is sent. An image inside a text shares it too, where react-pdf
+  embeds it again each time it's drawn. Bytes are decoded and embedded for each image, as in
   react-pdf. There's no cache across renders: a custom layer can add one.
 - `PdfAssetError` names its source as an `AssetSource`: a URL or path, bytes, or a `data:` URL,
   which its message shortens to its media type.

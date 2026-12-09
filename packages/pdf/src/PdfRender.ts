@@ -101,10 +101,13 @@ const resolver = (images: ImageLoader): Resolver<RenderError | PdfAssetError> =>
       sheet.scope.container.width,
     );
   }),
-  text: Effect.fnUntraced(function* (dynamic, page) {
+  text: Effect.fnUntraced(function* (dynamic, page, sheet) {
     const output = yield* Effect.sync(() => dynamic.render(page));
     const nodes = yield* rendered((h) => h.text.children(output as View.Input<never>));
-    return content(nodes, 'text', dynamic.parent);
+    return yield* images.phrases(
+      content(nodes, 'text', dynamic.parent),
+      sheet.scope.container.width,
+    );
   }),
 });
 
@@ -115,7 +118,7 @@ const resolver = (images: ImageLoader): Resolver<RenderError | PdfAssetError> =>
  *
  * The template's root is one `document` whose children are `page`s. Pages,
  * views and links hold `view`s, `text`s, `link`s and `image`s, and a `text`
- * holds strings, `text`s and `link`s. Pages are laid out with flexbox, and
+ * holds strings, `text`s, `link`s and `image`s. Pages are laid out with flexbox, and
  * content that doesn't fit continues on new pages.
  * A `render` prop's output is rendered as the template is, and a failure
  * there fails the render with `RenderError` too.

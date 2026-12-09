@@ -175,7 +175,7 @@ describe("react-pdf 4.9.2's links", () => {
         render((h) =>
           h.document.children(h.page.children(h.text.children(h.link.children(h.view)))),
         ),
-        'A link inside a text holds strings, text and link elements, not view',
+        'A link inside a text holds strings, text, link and image elements, not view',
       );
     }),
   );

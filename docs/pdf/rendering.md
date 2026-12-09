@@ -53,6 +53,11 @@ drawing or text, as the PDF file react-pdf wrote, in `packages/pdf/test/fixtures
 pdfkit compresses a PNG's transparency even with compression off, so those streams are compared
 after decompression.
 
+Where the port fixes a react-pdf bug that changes bytes, the scratch project patches react-pdf or
+pdfkit the same way behind an environment variable, and the goldens come from the patched run:
+`RP_FIX_LEFT` writes a bookmark's `left` as given, and `RP_SHARE_INLINE` embeds an image inside a
+text once, shared with block images.
+
 ## Differences from react-pdf
 
 - Compressed streams differ in their bytes, because the compressor differs; they decompress to the

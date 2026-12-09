@@ -91,7 +91,7 @@ describe('rendering', () => {
       );
       yield* dies(
         render((h) => h.document.children(h.page.children(h.text.children(h.view)))),
-        'A text holds strings, text and link elements, not view',
+        'A text holds strings, text, link and image elements, not view',
       );
     }),
   );

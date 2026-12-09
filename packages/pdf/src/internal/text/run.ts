@@ -3,9 +3,21 @@
 
 import type { Color } from '../color.ts';
 import type { Font, Glyph, Position } from '../font.ts';
+import type { LoadedImage } from '../images.ts';
+
+export const objectReplacementCode = 0xfffc;
+
+export const objectReplacement = String.fromCodePoint(objectReplacementCode);
+
+export interface Attachment {
+  readonly width: number;
+  readonly height: number;
+  readonly image: LoadedImage;
+}
 
 export interface Attributes {
   readonly align?: string | undefined;
+  readonly attachment?: Attachment | null | undefined;
   readonly alignLastLine?: string | undefined;
   readonly backgroundColor?: Color | null | undefined;
   readonly characterSpacing?: number | undefined;
@@ -77,7 +89,11 @@ export const scale = (target: Run) => {
   return unitsPerEm ? (target.attributes.fontSize || 12) / unitsPerEm : 0;
 };
 
-export const ascent = (target: Run) => Math.max(0, (fontOf(target)?.ascent || 0) * scale(target));
+export const ascent = (target: Run) =>
+  Math.max(
+    target.attributes.attachment?.height || 0,
+    (fontOf(target)?.ascent || 0) * scale(target),
+  );
 
 export const descent = (target: Run) => scale(target) * (fontOf(target)?.descent || 0);
 

@@ -20,10 +20,10 @@ declares its own `text` element. The reference is react-pdf's primitives and the
   `ui-native` types its props; any other name doesn't compile. `.style()` merges into the `style`
   prop, a later call overriding and `undefined` removing a property.
 - A template's root is one `h.document`, whose children are pages. Pages, views and links hold
-  views, texts and links, and a text holds strings, texts and links, as in react-pdf. A link may
-  hold strings beside texts but not beside views, since react-pdf wraps them in a text; react-pdf
-  drops such strings, and the port dies instead. The renderer dies on any other shape,
-  since it's a programming error rather than a failure to report.
+  views, texts, links and images, and a text holds strings, texts, links and images, as in
+  react-pdf. A link may hold strings beside texts but not beside views, since react-pdf wraps
+  them in a text; react-pdf drops such strings, and the port dies instead. The renderer dies on
+  any other shape, since it's a programming error rather than a failure to report.
 - `h.document` is the root. Its props are the document's metadata, with react-pdf's names: `title`,
   `author`, `subject`, `keywords`, `creator`, `producer`, `language`, `creationDate`,
   `modificationDate`, `pageMode` and `pageLayout`. There is no head module: react-pdf keeps metadata
@@ -66,8 +66,13 @@ declares its own `text` element. The reference is react-pdf's primitives and the
 - `h.image` takes `src`: bytes, a `data:` URL, a URL or path, a request with react-pdf's `method`,
   `headers`, `body` and `credentials`, or an image set. The image set holds react-pdf's `srcSet`
   as a non-empty list of `{ src, width }` and its `sizes`, so `sizes` can't be given without a
-  set. An image takes `id` and `debug` as a view does. An image inside a text isn't supported
-  yet, and dies.
+  set. An image takes `id` and `debug` as a view does.
+- An image inside a text sits in its line as one character as wide as the image, its bottom on
+  the baseline, as in react-pdf. It reads only `width` and `height` from its style, each the font
+  size when unset, `0` or a percentage, and fits the image inside that box, keeping its
+  proportions. Like a nested text, it ignores its other props, except `bookmark`, which goes to
+  its text. It loads and embeds as a block image does: [Assets](assets.md). An image in a
+  text's `render` output is drawn, where react-pdf draws nothing.
 - `h.view`, `h.text`, `h.link` and `h.image` take react-pdf's `fixed`, `break`, `wrap` and
   `minPresenceAhead` props, except `wrap` on an image, which never splits. `h.text` takes
   `orphans` and `widows`, and `h.page` takes `wrap`. `h.view` and `h.text` take `render`, called
