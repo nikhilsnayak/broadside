@@ -13,12 +13,14 @@ import { black, parseColor } from './color.ts';
 import type { Color } from './color.ts';
 import { resolveFont } from './font.ts';
 import type { Font, Glyph, Position } from './font.ts';
-import type { Box, Laid, LaidPage, LaidText, Point, Radii } from './layout.ts';
+import { objectFit } from './image/fit.ts';
+import type { Orientation } from './image/jpeg.ts';
+import type { Box, Laid, LaidImage, LaidPage, LaidText, Point, Radii } from './layout.ts';
 import { number } from './object.ts';
 import type { Transform } from './style.ts';
 import type { MeasuredRun } from './text/run.ts';
 import type { DecorationLine, Rect, TextLine } from './text/string.ts';
-import type { Destination, Page, PageObject } from './writer.ts';
+import type { Destination, ImageName, ImageObjects, Page, PageObject } from './writer.ts';
 
 const kappa = 4 * ((Math.sqrt(2) - 1) / 3);
 
@@ -27,6 +29,8 @@ const points = (...values: ReadonlyArray<number>) => values.map(number).join(' '
 interface Shared {
   readonly opacities: Map<string, string>;
   readonly fonts: Map<string, number>;
+  readonly images: Map<ImageObjects, ImageName>;
+  embedded: number;
   current: Font;
 }
 
@@ -111,6 +115,20 @@ const canvas = (shared: Shared, pageHeight: number) => {
         rect: rectOf(x, y, width, height),
         action: name === undefined ? { S: 'URI', URI: target } : { S: 'GoTo', D: name },
       });
+    },
+    embed: (image: ImageObjects): ImageName => {
+      const known = shared.images.get(image);
+      if (known !== undefined) {
+        return known;
+      }
+      const name = `I${++shared.embedded}` as ImageName;
+      shared.images.set(image, name);
+      objects.push({ category: 'EmbedImage', name, objects: image });
+      return name;
+    },
+    useImage: (name: ImageName) => {
+      objects.push({ category: 'UseImage', name });
+      content.push(`/${name} Do`);
     },
     destination: (name: string, left: number, top: number) =>
       destinations.push({ name, left, top: pageHeight - top }),
@@ -974,6 +992,66 @@ const debug = (ctx: Canvas, laid: Laid) => {
   ctx.restore();
 };
 
+const placements: Readonly<
+  Record<Orientation, (x: number, y: number, w: number, h: number) => readonly [Matrix, number]>
+> = {
+  1: (x, y, w, h) => [[w, 0, 0, -h, x, y + h], 0],
+  2: (x, y, w, h) => [[-w, 0, 0, -h, x + w, y + h], 0],
+  3: (x, y, w, h) => [[w, 0, 0, -h, x - w, y], 180],
+  4: (x, y, w, h) => [[w, 0, 0, h, x, y], 0],
+  5: (x, y, w, h) => [[h, 0, 0, w, x, y - w], 90],
+  6: (x, y, w, h) => [[h, 0, 0, -w, x, y], 90],
+  7: (x, y, w, h) => [[-h, 0, 0, -w, x + h, y], 90],
+  8: (x, y, w, h) => [[h, 0, 0, -w, x - h, y + w], -90],
+};
+
+const place = (
+  ctx: Canvas,
+  name: ImageName,
+  orientation: Orientation,
+  { x, y, width, height }: { x: number; y: number; width: number; height: number },
+) => {
+  const [matrix, angle] = placements[orientation](x, y, width, height);
+  ctx.save();
+  if (angle !== 0) {
+    const radians = (angle * Math.PI) / 180;
+    const cos = Math.cos(radians);
+    const sin = Math.sin(radians);
+    ctx.transform(cos, sin, -sin, cos, x - (x * cos - y * sin), y - (x * sin + y * cos));
+  }
+  ctx.transform(...matrix);
+  ctx.useImage(name);
+  ctx.restore();
+};
+
+const image = (ctx: Canvas, { style, box, radii, image: loaded }: LaidImage) => {
+  const { paddingTop, paddingRight, paddingBottom, paddingLeft } = box;
+  const width = box.width - paddingLeft - paddingRight;
+  const height = box.height - paddingTop - paddingBottom;
+  ctx.save();
+  clip(ctx, box, radii);
+  const fit = objectFit(
+    style.objectFit,
+    width,
+    height,
+    loaded.width,
+    loaded.height,
+    style.objectPositionX,
+    style.objectPositionY,
+  );
+  if (fit.width !== 0 && fit.height !== 0) {
+    const name = ctx.embed(loaded.objects);
+    ctx.fillOpacity(style.opacity ?? 1);
+    place(ctx, name, loaded.orientation, {
+      x: box.left + paddingLeft + fit.xOffset,
+      y: box.top + paddingTop + fit.yOffset,
+      width: fit.width,
+      height: fit.height,
+    });
+  }
+  ctx.restore();
+};
+
 const node = (ctx: Canvas, laid: Laid) => {
   const { style, box, origin, radii } = laid;
   ctx.save();
@@ -984,15 +1062,18 @@ const node = (ctx: Canvas, laid: Laid) => {
   background(ctx, laid);
   borders(ctx, laid);
   link(ctx, laid);
-  if (laid._tag === 'View') {
+  if (laid._tag === 'Text') {
+    text(ctx, laid);
+  } else {
+    if (laid._tag === 'Image') {
+      image(ctx, laid);
+    }
     ctx.save();
     ctx.translate(box.left, box.top);
-    for (const child of laid.children) {
+    for (const child of laid._tag === 'View' ? laid.children : []) {
       node(ctx, child);
     }
     ctx.restore();
-  } else {
-    text(ctx, laid);
   }
   if (laid.render.id !== undefined) {
     ctx.destination(laid.render.id, box.left, box.top);
@@ -1007,6 +1088,8 @@ export const drawPages = (pages: ReadonlyArray<LaidPage>): ReadonlyArray<Page> =
   const shared: Shared = {
     opacities: new Map(),
     fonts: new Map([['Helvetica', 1]]),
+    images: new Map(),
+    embedded: 0,
     current: resolveFont('Helvetica', undefined, undefined),
   };
   return pages.map((page) => {

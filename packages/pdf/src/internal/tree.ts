@@ -4,12 +4,23 @@
 
 import type { Renderer } from 'effect/ui';
 
-import type { DocumentProps, HitSlop, LinkProps, PageProps, Style, TextProps } from '../Pdf.ts';
+import type {
+  DocumentProps,
+  HitSlop,
+  ImageProps,
+  LinkProps,
+  PageProps,
+  Style,
+  TextProps,
+} from '../Pdf.ts';
+import type { LoadedImage } from './images.ts';
 
 export interface Link {
   readonly target: string | undefined;
   readonly hitSlop: HitSlop | undefined;
 }
+
+export type ImageSrc = NonNullable<ImageProps['src']>;
 
 export interface RenderProps {
   readonly debug: boolean;
@@ -19,13 +30,20 @@ export interface RenderProps {
 
 export type Hyphenation = Pick<TextProps, 'hyphenationCallback' | 'hyphenationPenalty'>;
 
-export type Node = ViewNode | TextNode;
+export type Node<I = LoadedImage> = ViewNode<I> | TextNode | ImageNode<I>;
 
-export interface ViewNode {
+export interface ViewNode<I = LoadedImage> {
   readonly _tag: 'View';
   readonly style: Style | undefined;
   readonly render: RenderProps;
-  readonly children: ReadonlyArray<Node>;
+  readonly children: ReadonlyArray<Node<I>>;
+}
+
+export interface ImageNode<I = LoadedImage> {
+  readonly _tag: 'Image';
+  readonly style: Style | undefined;
+  readonly render: RenderProps;
+  readonly image: I;
 }
 
 export interface TextNode {
@@ -36,16 +54,16 @@ export interface TextNode {
   readonly children: ReadonlyArray<string | TextNode>;
 }
 
-export interface Page {
+export interface Page<I = LoadedImage> {
   readonly props: Omit<PageProps, 'id' | 'debug'>;
   readonly style: Style | undefined;
   readonly render: RenderProps;
-  readonly children: ReadonlyArray<Node>;
+  readonly children: ReadonlyArray<Node<I>>;
 }
 
-export interface Tree {
+export interface Tree<I = LoadedImage> {
   readonly props: DocumentProps;
-  readonly pages: ReadonlyArray<Page>;
+  readonly pages: ReadonlyArray<Page<I>>;
 }
 
 type Leaf = Exclude<Renderer.ServerNode, { readonly _tag: 'Range' }>;
@@ -113,20 +131,20 @@ const text = (node: Element): TextNode => {
 };
 
 const inlineLink = (node: Element): TextNode => {
-  const { src, href } = node.props as LinkProps;
+  const { src } = node.props as LinkProps;
   return {
     _tag: 'Text',
     style: { ...linkStyle, ...styleOf(node) },
     hyphenation: {},
-    render: renderOf(node, { target: src || href, hitSlop: undefined }),
+    render: renderOf(node, { target: src || undefined, hitSlop: undefined }),
     children: content(flat(node.children), 'link inside a text'),
   };
 };
 
 const isText = (node: Leaf) => node._tag === 'Element' && node.tag === 'text';
 
-const link = (node: Element): ViewNode => {
-  const { src, href, hitSlop } = node.props as LinkProps;
+const link = (node: Element): ViewNode<ImageSrc> => {
+  const { src, hitSlop } = node.props as LinkProps;
   const nodes = flat(node.children);
   const wraps =
     nodes.every((each) => each._tag === 'Text') ||
@@ -134,7 +152,7 @@ const link = (node: Element): ViewNode => {
   return {
     _tag: 'View',
     style: { ...linkStyle, ...styleOf(node) },
-    render: renderOf(node, { target: typeof src === 'string' ? src : href, hitSlop }),
+    render: renderOf(node, { target: src || undefined, hitSlop }),
     children: wraps
       ? [
           {
@@ -149,7 +167,7 @@ const link = (node: Element): ViewNode => {
   };
 };
 
-const child = (node: Element, parent: string): Node => {
+const child = (node: Element, parent: string): Node<ImageSrc> => {
   switch (node.tag) {
     case 'text':
       return text(node);
@@ -157,29 +175,42 @@ const child = (node: Element, parent: string): Node => {
       return view(node);
     case 'link':
       return link(node);
+    case 'image':
+      return image(node);
     default:
-      throw new Error(`A ${parent} holds view, text and link elements, not ${node.tag}`);
+      throw new Error(`A ${parent} holds view, text, link and image elements, not ${node.tag}`);
   }
 };
 
 const children = (node: Element, parent: string) =>
   elements(flat(node.children), parent).map((each) => child(each, parent));
 
-const view = (node: Element): ViewNode => ({
+const image = (node: Element): ImageNode<ImageSrc> => {
+  if (node.children.length > 0) {
+    throw new Error('An image holds no children');
+  }
+  const { src } = node.props as ImageProps;
+  if (src === undefined) {
+    throw new Error('An image needs a src');
+  }
+  return { _tag: 'Image', style: styleOf(node), render: renderOf(node), image: src };
+};
+
+const view = (node: Element): ViewNode<ImageSrc> => ({
   _tag: 'View',
   style: styleOf(node),
   render: renderOf(node),
   children: children(node, 'view'),
 });
 
-const page = (node: Element): Page => ({
+const page = (node: Element): Page<ImageSrc> => ({
   props: node.props as PageProps,
   style: styleOf(node),
   render: renderOf(node),
   children: children(node, 'page'),
 });
 
-export const tree = (nodes: ReadonlyArray<Renderer.ServerNode>): Tree => {
+export const tree = (nodes: ReadonlyArray<Renderer.ServerNode>): Tree<ImageSrc> => {
   const [document, ...rest] = elements(flat(nodes), 'template');
   if (document === undefined || rest.length > 0 || document.tag !== 'document') {
     throw new Error('A PDF template renders one document element');

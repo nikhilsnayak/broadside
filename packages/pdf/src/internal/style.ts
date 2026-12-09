@@ -92,6 +92,7 @@ const keywordKeys = [
   'textOverflow',
   'textTransform',
   'verticalAlign',
+  'objectFit',
 ] as const;
 
 type LengthKey = (typeof lengthKeys)[number];
@@ -146,6 +147,8 @@ export type Resolved = { readonly [K in LengthKey]?: number | string | undefined
   readonly shapeOutside?: ShapeOutside | undefined;
   readonly transformOriginX?: number | string | undefined;
   readonly transformOriginY?: number | string | undefined;
+  readonly objectPositionX?: number | string | undefined;
+  readonly objectPositionY?: number | string | undefined;
   readonly fontWeight?: number | undefined;
   readonly textDecoration?: string | undefined;
   readonly lineHeight?: number | string | undefined;
@@ -430,6 +433,23 @@ const origin = (container: Container, value: string | number | undefined) => {
   return offsetKeyword(points) || castFloat(points);
 };
 
+const objectOffset = (container: Container, value: string | number | undefined) =>
+  offsetKeyword(toPoints(container, value));
+
+const objectPosition = (container: Container, value: string | number): Mutable => {
+  const parts = `${value}`.split(' ');
+  const [x, y] =
+    parts.length > 1
+      ? [parts[0], parts[1]]
+      : parts[0] === 'top' || parts[0] === 'bottom'
+        ? ['center', parts[0]]
+        : [parts[0], 'center'];
+  return {
+    objectPositionX: objectOffset(container, x),
+    objectPositionY: objectOffset(container, y),
+  };
+};
+
 const transformOrigin = (container: Container, value: string | number): Mutable => {
   const parts = `${value}`.split(' ');
   const pair = parts.length === 1 ? [parts[0], 'center'] : [parts[0], parts[1]];
@@ -631,6 +651,11 @@ const expand = (
     case 'transformOriginX':
     case 'transformOriginY':
       return { [key]: origin(container, value) };
+    case 'objectPosition':
+      return objectPosition(container, value);
+    case 'objectPositionX':
+    case 'objectPositionY':
+      return { [key]: objectOffset(container, value) };
     default:
       if (lengths.has(key)) {
         return { [key]: toPoints(container, value) };

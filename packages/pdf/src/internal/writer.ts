@@ -9,6 +9,7 @@ import { Digest } from 'effect/crypto';
 import type { PageLayout, PageMode } from '../Pdf.ts';
 import { convert, latin1, NameTree, number, PdfRef, PdfString } from './object.ts';
 import type { Dictionary, Value } from './object.ts';
+import { deflate } from './zlib.ts';
 
 export interface Info {
   readonly Producer: string;
@@ -33,7 +34,29 @@ export interface Annotation {
     | { readonly S: 'GoTo'; readonly D: string };
 }
 
-export type PageObject = Resource | Annotation;
+export interface ImageObjects {
+  readonly objects: (ref: () => PdfRef) => {
+    readonly ref: PdfRef;
+    readonly objects: ReadonlyArray<IndirectObject>;
+  };
+}
+
+declare const imageName: unique symbol;
+
+export type ImageName = string & { readonly [imageName]: true };
+
+export interface EmbedImage {
+  readonly category: 'EmbedImage';
+  readonly name: ImageName;
+  readonly objects: ImageObjects;
+}
+
+export interface UseImage {
+  readonly category: 'UseImage';
+  readonly name: ImageName;
+}
+
+export type PageObject = Resource | Annotation | EmbedImage | UseImage;
 
 export interface Destination {
   readonly name: string;
@@ -74,7 +97,7 @@ export interface Options {
   readonly compress: boolean;
 }
 
-type IndirectObject =
+export type IndirectObject =
   | { readonly ref: PdfRef; readonly value: Value; readonly stream?: undefined }
   | { readonly ref: PdfRef; readonly value: Dictionary; readonly stream: Uint8Array<ArrayBuffer> };
 
@@ -102,12 +125,6 @@ const concat = (chunks: ReadonlyArray<Uint8Array>) => {
   }
   return out;
 };
-
-const deflate = (bytes: Uint8Array<ArrayBuffer>) =>
-  Effect.promise(async () => {
-    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
-    return new Uint8Array(await new Response(stream).arrayBuffer());
-  });
 
 const fileId = (
   md5: (data: Uint8Array) => Uint8Array,
@@ -176,6 +193,20 @@ const objects = (document: Document) => {
           },
         );
         annotations.push(annotation);
+        continue;
+      }
+      if (object.category === 'EmbedImage') {
+        const embedded = object.objects.objects(ref);
+        shared.set(`XObject/${object.name}`, embedded.ref);
+        written.push(...embedded.objects);
+        continue;
+      }
+      if (object.category === 'UseImage') {
+        const target = shared.get(`XObject/${object.name}`);
+        if (target === undefined) {
+          throw new Error(`The image ${object.name} is used before it is embedded`);
+        }
+        (categories['XObject'] ??= {})[object.name] = target;
         continue;
       }
       const { category } = object;

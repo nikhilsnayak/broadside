@@ -15,7 +15,7 @@ describe("react-pdf 4.9.2's links", () => {
             .props({ src: 'https://example.com/a' })
             .children(h.view.style({ width: 100, height: 30, backgroundColor: 'tomato' })),
           h.link
-            .props({ href: 'https://example.com/b', hitSlop: 6 })
+            .props({ src: 'https://example.com/b', hitSlop: 6 })
             .style({ marginTop: 10 })
             .children('Plain string link'),
           h.link
@@ -48,7 +48,7 @@ describe("react-pdf 4.9.2's links", () => {
             h.link.props({ src: 'https://example.com/docs' }).children('the documentation'),
             ' or ',
             h.link
-              .props({ href: 'https://example.com/x' })
+              .props({ src: 'https://example.com/x' })
               .style({ color: 'red' })
               .children('this ', h.text.style({ fontStyle: 'italic' }).children('nested'), ' link'),
             ' for more.',
@@ -146,15 +146,8 @@ describe("react-pdf 4.9.2's links", () => {
                   .props({ src: 'https://example.com/inner' })
                   .children(h.view.style({ width: 50, height: 10, backgroundColor: 'teal' })),
               ),
-            h.link
-              .props({ src: '', href: 'https://example.com/empty-block' })
-              .children('Empty src block'),
-            h.text.children(
-              'Inline ',
-              h.link
-                .props({ src: '', href: 'https://example.com/empty-inline' })
-                .children('empty src'),
-            ),
+            h.link.props({ src: '' }).children('Empty src block'),
+            h.text.children('Inline ', h.link.props({ src: '' }).children('empty src')),
             h.text
               .props({ id: 'outer-text' })
               .children(

@@ -23,12 +23,12 @@ export const template = (view: Template) =>
     view,
   });
 
-export const render = (view: Template) =>
-  PdfRender.render(template(view), {}, { compress: false }).pipe(Effect.map(latin1));
+export const render = (view: Template, options: PdfRender.Options = { compress: false }) =>
+  PdfRender.render(template(view), {}, options).pipe(Effect.map(latin1));
 
-export const matchesFixture = (name: string, view: Template) =>
+export const matchesFixture = (name: string, view: Template, options?: PdfRender.Options) =>
   Effect.gen(function* () {
-    const pdf = yield* render(view);
+    const pdf = yield* render(view, options);
     const expected = yield* Effect.promise(() =>
       readFile(new URL(`../fixtures/${name}.pdf`, import.meta.url)),
     );

@@ -1,8 +1,8 @@
 # Third-party notices
 
 `@broadside/pdf` is a port of react-pdf to `effect/ui`: its elements, props, styles, layout, text
-and rendering are ported from react-pdf, and its PDF writer and standard fonts from pdfkit. Its
-color parsing follows the packages react-pdf parses colors with: color-string, color-name,
+and rendering are ported from react-pdf, its PDF writer, standard fonts and image embedding from
+pdfkit, and its PNG decoding from png-js. Its color parsing follows the packages react-pdf parses colors with: color-string, color-name,
 hsl-to-hex and hsl-to-rgb-for-reals. Its hyphenation uses the hyph-utf8 American English patterns
 as the hyphen package distributes them, its emoji pattern is emoji-regex-xs's, and its font metrics
 are Adobe's. Their licenses follow.
@@ -49,6 +49,34 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.```
 ````
+
+## png-js
+
+https://github.com/foliojs/png.js
+
+```text
+MIT License
+
+Copyright (c) 2017 Devon Govett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 ## color-string
 

@@ -23,6 +23,11 @@ The references are react-pdf's `render` package and the parts of pdfkit it drive
   the page that uses it; drawing keeps the same numbering, and the writer writes each state before
   the first page that names it. Fonts are numbered in the order they are first used, Helvetica
   always `F1`, and written once, after the metadata, as pdfkit writes them when the document ends.
+- Images are drawn as react-pdf's `renderImage` and pdfkit's `image()` draw them: clipped to the
+  box's rounded corners, sized by `objectFit`, and turned by a JPEG's EXIF orientation. pdfkit
+  writes an image's objects when it is first embedded, before the opacity state set for it, and
+  names it in the page's resources after that state; the canvas records both, so the writer keeps
+  both orders.
 - Links and named destinations are ported from react-pdf's `setLink` and `setDestination`. A link's
   rectangle goes through the current transformation matrix, as pdfkit's `_convertRect` does, so a
   link under a transform covers its box's bounding box. pdfkit writes each link's action and

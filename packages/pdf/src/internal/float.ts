@@ -1,6 +1,7 @@
 // Ported from react-pdf's layout (packages/layout/src/steps/resolveFloats), MIT License,
 // Copyright (c) 2017-present Diego Muracciole.
 
+import type { LoadedImage } from './images.ts';
 import type { Box, Corners } from './layout.ts';
 import type { Resolved, Scalar, ShapeOutside } from './style.ts';
 import { translate } from './text/exclusion.ts';
@@ -25,7 +26,12 @@ export interface FlowText<T> extends Frame {
   readonly exclusions: ReadonlyArray<Exclusion>;
 }
 
-export type Flow<T> = FlowView<T> | FlowText<T>;
+export interface FlowImage extends Frame {
+  readonly _tag: 'Image';
+  readonly image: LoadedImage;
+}
+
+export type Flow<T> = FlowView<T> | FlowText<T> | FlowImage;
 
 type Side = 'left' | 'right';
 
@@ -165,10 +171,14 @@ export const resolveFloats = <T>(node: FlowView<T>): FlowView<T> => {
       offset += extra;
       current = moved(current, extra);
     }
-    if (current._tag === 'View') {
-      return resolveFloats(current);
+    switch (current._tag) {
+      case 'View':
+        return resolveFloats(current);
+      case 'Image':
+        return current;
+      case 'Text':
+        return edges.length > 0 ? { ...current, exclusions } : current;
     }
-    return edges.length > 0 ? { ...current, exclusions } : current;
   });
   const box = offset > 0 ? { ...node.box, height: node.box.height + offset } : node.box;
   return { ...node, box, children };

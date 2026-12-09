@@ -34,6 +34,8 @@
 import { Context } from 'effect';
 import { Component, View } from 'effect/ui';
 
+import type { ImageRequest, ImageSource } from './PdfAssets.ts';
+
 /**
  * The PDF host marker. A document is rendered, never mounted, so the marker
  * has no operations.
@@ -88,6 +90,11 @@ export type Length = number | string;
  * box: `circle()`, `ellipse()`, `polygon()` or `inset()`, as in CSS; any
  * other value is ignored. `clear` moves a box below the floats before it on
  * that side.
+ *
+ * `objectFit` sizes an `image` in its content box as in CSS, `"fill"` by
+ * default, and `objectPosition` places it: lengths, percentages or keywords,
+ * the center by default. A length offsets the image from the box's left or
+ * top edge.
  *
  * Text is Helvetica at 18 points unless set. `fontFamily` takes a standard
  * font, or a list tried in order for each character, and `fontWeight` and
@@ -212,6 +219,11 @@ export interface Style {
   readonly transformOrigin?: string | undefined;
   readonly transformOriginX?: Length | undefined;
   readonly transformOriginY?: Length | undefined;
+
+  readonly objectFit?: 'fill' | 'contain' | 'cover' | 'none' | 'scale-down' | undefined;
+  readonly objectPosition?: string | number | undefined;
+  readonly objectPositionX?: Length | undefined;
+  readonly objectPositionY?: Length | undefined;
 
   readonly color?: string | undefined;
   readonly fontFamily?: FontFamily | ReadonlyArray<FontFamily> | undefined;
@@ -610,9 +622,8 @@ export type HitSlop =
  *
  * **Details**
  *
- * `src`, or `href` when `src` isn't set, is a URL, or `"#id"` to go to the
- * element with that `id`. A link is blue and underlined unless styled. Its
- * clickable area is its box, grown by `hitSlop`; inside a `text`, it is each
+ * `src` is a URL, or `"#id"` to go to the element with that `id`. A link is
+ * blue and underlined unless styled. Its clickable area is its box, grown by `hitSlop`; inside a `text`, it is each
  * run of its text. `id` and `debug` are as on `view`, and `debug` also shades
  * the `hitSlop`. Inside a `text` a link has no box, so it ignores `id`,
  * `debug` and `hitSlop`.
@@ -626,8 +637,63 @@ export type HitSlop =
  */
 export interface LinkProps {
   readonly src?: string | undefined;
-  readonly href?: string | undefined;
   readonly hitSlop?: HitSlop | undefined;
+  readonly id?: string | undefined;
+  readonly debug?: boolean | undefined;
+}
+
+/**
+ * One candidate of an `ImageSet`: an image and its width in pixels.
+ *
+ * @stability experimental
+ * @category props
+ * @since 0.1.0
+ */
+export interface ImageCandidate {
+  readonly src: string | ImageRequest;
+  readonly width: number;
+}
+
+/**
+ * Images of different widths to pick from, as HTML's `srcset` and `sizes`.
+ *
+ * **Details**
+ *
+ * The image picked is the narrowest at least as wide as `sizes`, or the
+ * widest when none is. `sizes` is in points, or takes media conditions on
+ * the page's width, such as `"(max-width: 400px) 100px, 200px"`; without
+ * it, the page's width is used.
+ *
+ * @stability experimental
+ * @category props
+ * @since 0.1.0
+ */
+export interface ImageSet {
+  readonly srcSet: readonly [ImageCandidate, ...ReadonlyArray<ImageCandidate>];
+  readonly sizes?: string | number | undefined;
+}
+
+/**
+ * Props of `image`.
+ *
+ * **Details**
+ *
+ * `src` is the image: its bytes, a `data:` URL, a URL or path, a request
+ * with a method, headers and a body, or an `ImageSet` to pick from.
+ * `PdfAssets` loads URLs and paths. Images are PNG or JPEG, and a JPEG's
+ * EXIF orientation is applied.
+ *
+ * Without a width or height, an image fills the space its parent gives it,
+ * keeping its ratio, and with one of them set it keeps its ratio, as in
+ * react-pdf; its height stays within the page. `id` and `debug` are as on
+ * `view`.
+ *
+ * @stability experimental
+ * @category props
+ * @since 0.1.0
+ */
+export interface ImageProps {
+  readonly src?: ImageSource | ImageSet | undefined;
   readonly id?: string | undefined;
   readonly debug?: boolean | undefined;
 }
@@ -736,7 +802,7 @@ export type NoTextInput<Msg, R = never> =
  * **Details**
  *
  * A template's root is one `document`, whose children are `page`s. Pages,
- * views and links hold views, `text`s and links, and `text` holds strings,
+ * views and links hold views, `text`s, links and images, and `text` holds strings,
  * `text`s and links. Only `text` and `link` hold strings.
  *
  * @stability experimental
@@ -749,6 +815,7 @@ export interface Tags<Msg> {
   readonly view: View.Shorthand<Element<Msg, never, 'view', ViewProps>>;
   readonly text: View.Shorthand<TextElement<Msg>>;
   readonly link: View.Shorthand<LinkElement<Msg>>;
+  readonly image: View.Shorthand<Element<Msg, never, 'image', ImageProps>>;
 }
 
 /**
@@ -805,6 +872,7 @@ export const tags: Readonly<Record<keyof Tags<unknown>, Element<any, any, any, a
   view: View.shorthand(new Element('view')),
   text: View.shorthand(new TextElement('text')),
   link: View.shorthand(new LinkElement('link')),
+  image: View.shorthand(new Element('image')),
 };
 
 /**

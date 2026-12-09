@@ -93,6 +93,8 @@ const measured = (width: Length, height: Length | undefined, dpi: number): Size 
   height: toPoints(height, dpi),
 });
 
+export const dpiOf = (props: PageProps): number => props.dpi || 72;
+
 export const pageSize = ({ size = 'A4', orientation }: PageProps, dpi: number): Size => {
   const { width, height } =
     typeof size === 'string'

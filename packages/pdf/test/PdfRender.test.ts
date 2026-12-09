@@ -66,7 +66,7 @@ describe('rendering', () => {
       const error = yield* Effect.flip(
         render((h) => h.document.children(h.page.children(Broken(h, { key: 'a' })))),
       );
-      assert.strictEqual(error._tag, 'RenderError');
+      assert(error._tag === 'RenderError');
       assert.deepStrictEqual(
         error.failures.map((failure) => failure.path),
         ['/Template/Broken[a]'],
@@ -87,7 +87,7 @@ describe('rendering', () => {
       );
       yield* dies(
         render((h) => h.document.children(h.page.children(h.page))),
-        'A page holds view, text and link elements, not page',
+        'A page holds view, text, link and image elements, not page',
       );
       yield* dies(
         render((h) => h.document.children(h.page.children(h.text.children(h.view)))),

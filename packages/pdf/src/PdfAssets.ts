@@ -1,0 +1,209 @@
+/**
+ * Loads the images a PDF template draws: the `Assets` service, its default
+ * and a layer that reads files.
+ *
+ * @stability experimental
+ * @since 0.1.0
+ */
+import { Context, Data, Effect, FileSystem, Layer, Path } from 'effect';
+import { HttpBody, HttpClient, HttpClientRequest } from 'effect/http';
+
+import { owned, reasonOf } from './internal/bytes.ts';
+
+/**
+ * An image fetched by URL or path, with react-pdf's request options.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
+export interface ImageRequest {
+  readonly uri: string;
+  readonly method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | undefined;
+  readonly headers?: Readonly<Record<string, string>> | undefined;
+  readonly body?: string | Uint8Array | undefined;
+  readonly credentials?: 'omit' | 'same-origin' | 'include' | undefined;
+}
+
+/**
+ * An image's source: its bytes, a `data:` URL, or a URL or path to load,
+ * alone or as a request.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
+export type ImageSource = string | Uint8Array | ImageRequest;
+
+/**
+ * Where an image that failed came from: a URL or path, bytes, or a `data:`
+ * URL, kept as its media type and encoding.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
+export type AssetSource = Data.TaggedEnum<{
+  Location: { readonly uri: string };
+  Bytes: {};
+  DataUrl: { readonly prefix: string };
+}>;
+
+/**
+ * Builds and matches an `AssetSource`.
+ *
+ * @stability experimental
+ * @category constructors
+ * @since 0.1.0
+ */
+export const AssetSource: Data.TaggedEnum.Constructor<AssetSource> = Data.taggedEnum<AssetSource>();
+
+const describe = AssetSource.$match({
+  Location: ({ uri }) => uri,
+  Bytes: () => 'given as bytes',
+  DataUrl: ({ prefix }) => `${prefix}…`,
+});
+
+/**
+ * An image that couldn't be loaded or decoded.
+ *
+ * @stability experimental
+ * @category errors
+ * @since 0.1.0
+ */
+export class PdfAssetError extends Data.TaggedError('PdfAssetError')<{
+  readonly source: AssetSource;
+  readonly reason: string;
+  readonly cause?: unknown;
+}> {
+  override get message(): string {
+    return `Can't load the image ${describe(this.source)}: ${this.reason}`;
+  }
+}
+
+/**
+ * Loads an image's bytes. Bytes and `data:` URLs don't go through it.
+ *
+ * @stability experimental
+ * @category services
+ * @since 0.1.0
+ */
+export interface Assets {
+  readonly load: (request: ImageRequest) => Effect.Effect<Uint8Array, PdfAssetError>;
+}
+
+const failed = (uri: string, cause: unknown) =>
+  new PdfAssetError({ source: AssetSource.Location({ uri }), reason: reasonOf(cause), cause });
+
+const fetched: Assets = {
+  load: ({ uri, method, headers, body, credentials }) =>
+    /^https?:/i.test(uri)
+      ? Effect.tryPromise({
+          try: async (signal) => {
+            const response = await fetch(uri, {
+              method: method ?? 'GET',
+              ...(headers === undefined ? {} : { headers }),
+              ...(body === undefined
+                ? {}
+                : { body: typeof body === 'string' ? body : owned(body) }),
+              ...(credentials === undefined ? {} : { credentials }),
+              signal,
+            });
+            if (!response.ok) {
+              throw new Error(`the server answered ${response.status}`);
+            }
+            return new Uint8Array(await response.arrayBuffer());
+          },
+          catch: (cause) => failed(uri, cause),
+        })
+      : Effect.fail(
+          new PdfAssetError({
+            source: AssetSource.Location({ uri }),
+            reason:
+              'the default PdfAssets loads http and https URLs; provide PdfAssets.layerPlatform to read files',
+          }),
+        ),
+};
+
+/**
+ * The service that loads images. Its default fetches `http:` and `https:`
+ * URLs with the global `fetch`, and fails on anything else.
+ *
+ * **Details**
+ *
+ * Replace it with a layer, as `layerPlatform` does, to read files or to
+ * load images some other way.
+ *
+ * @stability experimental
+ * @category references
+ * @since 0.1.0
+ */
+export const Assets: Context.Reference<Assets> = Context.Reference<Assets>(
+  '@broadside/pdf/PdfAssets/Assets',
+  { defaultValue: () => fetched },
+);
+
+const scheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:/;
+
+/**
+ * Loads `http:` and `https:` URLs through `HttpClient`, and `file:` URLs and
+ * paths through `FileSystem`, a relative path from the working directory.
+ *
+ * **Details**
+ *
+ * Provide the services for your platform, for instance `NodeServices.layer`
+ * and `FetchHttpClient.layer`. A request's `credentials` are ignored, as
+ * `HttpClient` has no such option.
+ *
+ * @stability experimental
+ * @category layers
+ * @since 0.1.0
+ */
+export const layerPlatform: Layer.Layer<
+  never,
+  never,
+  HttpClient.HttpClient | FileSystem.FileSystem | Path.Path
+> = Layer.effect(
+  Assets,
+  Effect.gen(function* () {
+    const http = yield* HttpClient.HttpClient;
+    const client = HttpClient.filterStatusOk(http);
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const local = (uri: string): Effect.Effect<string | undefined, unknown> => {
+      const url = URL.canParse(uri) ? new URL(uri) : undefined;
+      if (url !== undefined) {
+        return url.protocol === 'file:' && !url.username && !url.password && !url.host
+          ? path.fromFileUrl(url)
+          : Effect.undefined;
+      }
+      return Effect.succeed(uri === '' || scheme.test(uri) ? undefined : path.resolve(uri));
+    };
+    const remote = ({ uri, method, headers, body }: ImageRequest) =>
+      client
+        .execute(
+          HttpClientRequest.make(method ?? 'GET')(uri, {
+            ...(headers === undefined ? {} : { headers }),
+            ...(body === undefined
+              ? {}
+              : {
+                  body: typeof body === 'string' ? HttpBody.text(body) : HttpBody.uint8Array(body),
+                }),
+          }),
+        )
+        .pipe(
+          Effect.flatMap((response) => response.arrayBuffer),
+          Effect.map((buffer) => new Uint8Array(buffer)),
+        );
+    const assets: Assets = {
+      load: (request) =>
+        local(request.uri).pipe(
+          Effect.flatMap((file): Effect.Effect<Uint8Array, unknown> =>
+            file === undefined ? remote(request) : fs.readFile(file),
+          ),
+          Effect.mapError((cause) => failed(request.uri, cause)),
+        ),
+    };
+    return assets;
+  }),
+);

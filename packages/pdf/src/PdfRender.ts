@@ -32,10 +32,12 @@ import { type Component, Renderer } from 'effect/ui';
 
 import { drawPages } from './internal/draw.ts';
 import { hyphenator } from './internal/hyphenation/hyphenate.ts';
+import { loadImages } from './internal/images.ts';
 import { layoutPage, loadEngine } from './internal/layout.ts';
 import { tree } from './internal/tree.ts';
 import { write } from './internal/writer.ts';
 import * as Pdf from './Pdf.ts';
+import type { PdfAssetError } from './PdfAssets.ts';
 
 /**
  * A render where an instance failed: its view, its `init` or a Layer it
@@ -74,22 +76,27 @@ export interface Options {
  *
  * **Details**
  *
- * The template's root is one `document` whose children are `page`s. Pages
- * and views hold `view`s and `text`s, and a `text` holds strings and
- * `text`s. Pages are laid out with flexbox, and each
- * keeps its size: content that doesn't fit isn't moved to another page.
+ * The template's root is one `document` whose children are `page`s. Pages,
+ * views and links hold `view`s, `text`s, `link`s and `image`s, and a `text`
+ * holds strings, `text`s and `link`s. Pages are laid out with flexbox, and
+ * each keeps its size: content that doesn't fit isn't moved to another page.
  *
  * The render is asynchronous and waits for the whole template: provided
  * Layers, queries and `Component.lazy` children. If any instance fails, the
  * render fails with `RenderError`. A template that needs services lists them
  * in `R`.
  *
+ * Images load through `PdfAssets.Assets`, once per URL in a render. An image
+ * that can't be loaded or isn't a PNG or JPEG fails the render with
+ * `PdfAssetError`, where react-pdf draws nothing.
+ *
  * **Gotchas**
  *
  * A template that doesn't have that shape, a length that doesn't parse, such
  * as `width: "wide"`, a percentage border width, a `matrix()` transform with
- * fewer than six values, a font family other than the standard ones, or a
- * `hyphenationCallback` that throws is a defect: the render dies.
+ * fewer than six values, a font family other than the standard ones, a
+ * `hyphenationCallback` that throws, or an image without a source is a
+ * defect: the render dies.
  *
  * @stability experimental
  * @category constructors
@@ -99,7 +106,7 @@ export const render = <Name extends string, Props, Model, Msg, Events, R, RP = n
   component: Component.Members<Name, Props, Model, Msg, Events, R, Pdf.Elements, any>,
   props: Component.PropsInput<Props, never, RP>,
   options?: Options,
-): Effect.Effect<Uint8Array, RenderError, R | RP> =>
+): Effect.Effect<Uint8Array, RenderError | PdfAssetError, R | RP> =>
   Effect.gen(function* () {
     const rendered = yield* Renderer.prerender(component, props, {
       budget: 'Infinity',
@@ -110,7 +117,7 @@ export const render = <Name extends string, Props, Model, Msg, Events, R, RP = n
         (rendered) => new RenderError({ failures: rendered.failures }),
       ),
     );
-    const document = tree(rendered.nodes);
+    const document = yield* loadImages(tree(rendered.nodes));
     const engine = yield* loadEngine;
     const hyphenate = hyphenator();
     const now = yield* Clock.currentTimeMillis;
