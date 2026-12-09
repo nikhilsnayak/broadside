@@ -14,6 +14,7 @@ export interface Attributes {
   readonly fontSize?: number | undefined;
   readonly indent?: number | undefined;
   readonly lineHeight?: number | null | undefined;
+  readonly link?: string | undefined;
   readonly opacity?: number | undefined;
   readonly scale?: number | undefined;
   readonly script?: string | null | undefined;

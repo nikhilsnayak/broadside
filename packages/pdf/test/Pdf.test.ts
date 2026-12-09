@@ -19,7 +19,7 @@ describe('children', () => {
   it('rejects text when the view is built', () => {
     assert.throws(
       () => Pdf.tags.view.children('hello' as never),
-      "<view> can't hold text in the pdf vocabulary; text goes inside text",
+      /^<view> can't hold text in the pdf vocabulary; text goes inside text, link$/,
     );
   });
 });

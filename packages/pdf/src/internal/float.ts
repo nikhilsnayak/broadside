@@ -5,10 +5,11 @@ import type { Box, Corners } from './layout.ts';
 import type { Resolved, Scalar, ShapeOutside } from './style.ts';
 import { translate } from './text/exclusion.ts';
 import type { Exclusion } from './text/exclusion.ts';
+import type { RenderProps } from './tree.ts';
 
 interface Frame {
   readonly style: Resolved;
-  readonly debug: boolean;
+  readonly render: RenderProps;
   readonly box: Box;
   readonly corners: Corners;
 }

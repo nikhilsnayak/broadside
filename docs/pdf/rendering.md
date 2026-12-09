@@ -23,6 +23,12 @@ The references are react-pdf's `render` package and the parts of pdfkit it drive
   the page that uses it; drawing keeps the same numbering, and the writer writes each state before
   the first page that names it. Fonts are numbered in the order they are first used, Helvetica
   always `F1`, and written once, after the metadata, as pdfkit writes them when the document ends.
+- Links and named destinations are ported from react-pdf's `setLink` and `setDestination`. A link's
+  rectangle goes through the current transformation matrix, as pdfkit's `_convertRect` does, so a
+  link under a transform covers its box's bounding box. pdfkit writes each link's action and
+  annotation when it is drawn, between the page's opacity states; the writer keeps that order.
+  Destinations are written in the document's `Dests` name tree, the last of a repeated name
+  winning.
 - The writer ports the parts of pdfkit that react-pdf drives: objects, pages, the cross-reference
   table, metadata, standard fonts, images, links and vector drawing. It uses web APIs only:
   `CompressionStream("deflate")` compresses, so writing is asynchronous.

@@ -227,7 +227,7 @@ describe('drawing defects', () => {
       render((h) =>
         h.document.children(h.page.children(h.view.style({ transform: 'matrix(1, 0, 0)' }))),
       ),
-      'unsupported number',
+      'unsupported number: NaN',
     ),
   );
 });

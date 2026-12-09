@@ -20,7 +20,6 @@ import {
 } from 'yoga-layout/load';
 import type { Node as YogaNode, Yoga } from 'yoga-layout/load';
 
-import type { TextProps } from '../Pdf.ts';
 import { resolveFloats } from './float.ts';
 import type { Flow, FlowText, FlowView } from './float.ts';
 import type { Hyphenate } from './hyphenation/hyphenate.ts';
@@ -34,7 +33,7 @@ import type { Inline } from './text/fragments.ts';
 import { layoutText } from './text/layout.ts';
 import { fromFragments } from './text/string.ts';
 import type { TextLine } from './text/string.ts';
-import type { Node, Page, TextNode } from './tree.ts';
+import type { Hyphenation, Node, Page, RenderProps, TextNode } from './tree.ts';
 
 export interface Box {
   readonly top: number;
@@ -78,7 +77,7 @@ export interface Radii {
 
 interface Frame {
   readonly style: Resolved;
-  readonly debug: boolean;
+  readonly render: RenderProps;
   readonly box: Box;
   readonly origin: Point;
   readonly radii: Radii;
@@ -113,21 +112,21 @@ export const loadEngine: Effect.Effect<Yoga> = Effect.promise(
 
 interface Paragraph {
   readonly inline: Inline;
-  readonly props: TextProps;
+  readonly hyphenation: Hyphenation;
   readonly hyphenate: Hyphenate;
 }
 
 interface StyledView {
   readonly _tag: 'View';
   readonly style: Resolved;
-  readonly debug: boolean;
+  readonly render: RenderProps;
   readonly children: ReadonlyArray<Styled>;
 }
 
 interface StyledText {
   readonly _tag: 'Text';
   readonly style: Resolved;
-  readonly debug: boolean;
+  readonly render: RenderProps;
   readonly paragraph: Paragraph;
 }
 
@@ -171,18 +170,29 @@ const inherit = (
     : { ...inherited, ...style };
 };
 
-const inline = (container: Container, node: TextNode, style: Resolved): Inline => ({
-  style,
-  children: node.children.map((child) =>
-    typeof child === 'string'
-      ? child
-      : inline(
-          container,
-          child,
-          inherit(resolve(container, child.style), style, inheritableInText),
-        ),
-  ),
-});
+const inline = (
+  container: Container,
+  node: TextNode,
+  style: Resolved,
+  parentLink: string | undefined,
+): Inline => {
+  const link = parentLink || node.render.link?.target;
+  const own = node.render.link === undefined ? style : inherit({}, style, inheritable);
+  return {
+    style: own,
+    link,
+    children: node.children.map((child) =>
+      typeof child === 'string'
+        ? child
+        : inline(
+            container,
+            child,
+            inherit(resolve(container, child.style), own, inheritableInText),
+            link,
+          ),
+    ),
+  };
+};
 
 const styled = (
   container: Container,
@@ -195,14 +205,18 @@ const styled = (
     return {
       _tag: 'Text',
       style,
-      debug: Boolean(node.props.debug),
-      paragraph: { inline: inline(container, node, style), props: node.props, hyphenate },
+      render: node.render,
+      paragraph: {
+        inline: inline(container, node, style, undefined),
+        hyphenation: node.hyphenation,
+        hyphenate,
+      },
     };
   }
   return {
     _tag: 'View',
     style,
-    debug: node.debug,
+    render: node.render,
     children: node.children.map((child) => styled(container, hyphenate, child, style)),
   };
 };
@@ -398,8 +412,8 @@ const typeset = (
     },
     {
       hyphenate: text.hyphenate,
-      hyphenationCallback: text.props.hyphenationCallback,
-      hyphenationPenalty: text.props.hyphenationPenalty,
+      hyphenationCallback: text.hyphenation.hyphenationCallback,
+      hyphenationPenalty: text.hyphenation.hyphenationPenalty,
     },
   );
 
@@ -428,7 +442,7 @@ interface BuiltView {
   readonly _tag: 'View';
   readonly yogaNode: YogaNode;
   readonly style: Resolved;
-  readonly debug: boolean;
+  readonly render: RenderProps;
   readonly children: ReadonlyArray<Built>;
 }
 
@@ -436,7 +450,7 @@ interface BuiltText {
   readonly _tag: 'Text';
   readonly yogaNode: YogaNode;
   readonly style: Resolved;
-  readonly debug: boolean;
+  readonly render: RenderProps;
   readonly paragraph: Paragraph;
   readonly measured: Measured;
 }
@@ -466,7 +480,7 @@ const build = (pass: Pass, node: Styled): Built => {
     _tag: 'Text',
     yogaNode,
     style: node.style,
-    debug: node.debug,
+    render: node.render,
     paragraph: node.paragraph,
     measured,
   };
@@ -484,7 +498,7 @@ const buildView = (
     yogaNode.insertChild(built.yogaNode, yogaNode.getChildCount());
     return built;
   });
-  return { _tag: 'View', yogaNode, style: node.style, debug: node.debug, children };
+  return { _tag: 'View', yogaNode, style: node.style, render: node.render, children };
 };
 
 const zIndexOrder = (a: Laid, b: Laid) => {
@@ -574,7 +588,7 @@ interface Typeset {
 const frameOf = (pass: Pass, built: Built) => {
   const box = boxOf(built);
   const corners = pass.seeds.get(built.style)?.corners ?? cornersOf(built.style, box);
-  return { style: built.style, debug: built.debug, box, corners };
+  return { style: built.style, render: built.render, box, corners };
 };
 
 const flowOfView = (pass: Pass, built: BuiltView): FlowView<Typeset> => ({
@@ -634,7 +648,7 @@ const seedOf = (flow: Flow<Typeset>): readonly [Resolved, Seed] => [
 const finishView = (flow: FlowView<Typeset>): LaidView => ({
   _tag: 'View',
   style: flow.style,
-  debug: flow.debug,
+  render: flow.render,
   box: flow.box,
   radii: radiiOf(flow.corners, flow.box),
   origin: originOf(flow.style, flow.box),
@@ -647,7 +661,7 @@ const finish = (flow: Flow<Typeset>): Laid =>
     : {
         _tag: 'Text',
         style: flow.style,
-        debug: flow.debug,
+        render: flow.render,
         box: flow.box,
         radii: radiiOf(flow.corners, flow.box),
         origin: originOf(flow.style, flow.box),
@@ -681,7 +695,7 @@ export const layoutPage = (yoga: Yoga, hyphenate: Hyphenate, page: Page): LaidPa
     return { ...node, style: { ...node.style, height: fixedPercent(node.style.height, area) } };
   });
 
-  const root: StyledView = { _tag: 'View', style, debug: Boolean(page.props.debug), children };
+  const root: StyledView = { _tag: 'View', style, render: page.render, children };
   const flow = (seeds: ReadonlyMap<Resolved, Seed>) => {
     const config = yoga.Config.create();
     config.setPointScaleFactor(0);

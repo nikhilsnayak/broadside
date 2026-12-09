@@ -11,6 +11,7 @@ import type { Fragment } from './string.ts';
 
 export interface Inline {
   readonly style: Resolved;
+  readonly link: string | undefined;
   readonly children: ReadonlyArray<string | Inline>;
 }
 
@@ -95,6 +96,7 @@ const fragmentsOf = (inline: Inline, level: number): ReadonlyArray<Fragment> => 
     strike: decorated(style.textDecoration, 'line-through'),
     strikeColor: style.textDecorationColor || color,
     underlineColor: style.textDecorationColor || color,
+    link: inline.link,
     align: style.textAlign || 'left',
   };
   const fragments = inline.children.flatMap((child) =>

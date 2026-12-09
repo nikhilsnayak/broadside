@@ -314,7 +314,7 @@ describe('text', () => {
           h.page.children(h.text.style({ fontFamily: 'Comic' as Pdf.FontFamily }).children('x')),
         ),
       ),
-      'Unknown font family: Comic. The standard families are Helvetica,',
+      'Unknown font family: Comic. The standard families are Helvetica, Courier, Times-Roman, Helvetica-Bold, Helvetica-Oblique, Helvetica-BoldOblique, Courier-Bold, Courier-Oblique, Courier-BoldOblique, Times-Bold, Times-Italic, Times-BoldItalic',
     ),
   );
 

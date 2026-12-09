@@ -40,6 +40,6 @@ export const dies = <A, E, R>(effect: Effect.Effect<A, E, R>, message?: string) 
     const exit = yield* Effect.exit(effect);
     assert.isTrue(Exit.hasDies(exit));
     if (message !== undefined && Exit.isFailure(exit)) {
-      assert.include(String(Cause.squash(exit.cause)), message);
+      assert.strictEqual(String(Cause.squash(exit.cause)), `Error: ${message}`);
     }
   });

@@ -25,6 +25,22 @@ export type Resource =
   | { readonly category: 'ExtGState'; readonly name: string; readonly value: Dictionary }
   | { readonly category: 'Font'; readonly baseFont: string; readonly order: number };
 
+export interface Annotation {
+  readonly category: 'Annotation';
+  readonly rect: readonly [number, number, number, number];
+  readonly action:
+    | { readonly S: 'URI'; readonly URI: string }
+    | { readonly S: 'GoTo'; readonly D: string };
+}
+
+export type PageObject = Resource | Annotation;
+
+export interface Destination {
+  readonly name: string;
+  readonly left: number;
+  readonly top: number;
+}
+
 const named = (resource: Resource) =>
   resource.category === 'Font'
     ? {
@@ -42,7 +58,8 @@ export interface Page {
   readonly size: readonly [width: number, height: number];
   readonly userUnit?: number | undefined;
   readonly content: ReadonlyArray<string>;
-  readonly resources?: ReadonlyArray<Resource> | undefined;
+  readonly objects?: ReadonlyArray<PageObject> | undefined;
+  readonly destinations?: ReadonlyArray<Destination> | undefined;
 }
 
 export interface Document {
@@ -117,29 +134,59 @@ const objects = (document: Document) => {
 
   const written: Array<IndirectObject> = [];
   const kids: Array<PdfRef> = [];
+  const destinations = new Map<string, Value>();
   const shared = new Map<string, PdfRef>();
   const fonts: Array<{ readonly object: IndirectObject; readonly order: number }> = [];
   for (const {
     size: [width, height],
     userUnit = 1,
     content,
-    resources: used = [],
+    objects: used = [],
+    destinations: pageDestinations = [],
   } of document.pages) {
     const contents = ref();
     const resources = ref();
     const page = ref();
     const flip = `${[1, 0, 0, -1, 0, height].map(number).join(' ')} cm`;
     const categories: Record<string, Record<string, PdfRef>> = {};
-    for (const resource of used) {
-      const { category } = resource;
-      const { name, value } = named(resource);
+    const annotations: Array<PdfRef> = [];
+    for (const object of used) {
+      if (object.category === 'Annotation') {
+        const { action } = object;
+        const actionRef = ref();
+        const annotation = ref();
+        written.push(
+          {
+            ref: actionRef,
+            value:
+              action.S === 'URI'
+                ? { S: action.S, URI: new PdfString(action.URI) }
+                : { S: action.S, D: new PdfString(action.D) },
+          },
+          {
+            ref: annotation,
+            value: {
+              Subtype: 'Link',
+              A: actionRef,
+              Type: 'Annot',
+              Rect: object.rect,
+              Border: [0, 0, 0],
+              F: 4,
+            },
+          },
+        );
+        annotations.push(annotation);
+        continue;
+      }
+      const { category } = object;
+      const { name, value } = named(object);
       const key = `${category}/${name}`;
       let target = shared.get(key);
       if (target === undefined) {
         target = ref();
         shared.set(key, target);
-        if (resource.category === 'Font') {
-          fonts.push({ object: { ref: target, value }, order: resource.order });
+        if (object.category === 'Font') {
+          fonts.push({ object: { ref: target, value }, order: object.order });
         } else {
           written.push({ ref: target, value });
         }
@@ -156,6 +203,7 @@ const objects = (document: Document) => {
           Contents: contents,
           Resources: resources,
           UserUnit: userUnit,
+          Annots: annotations.length === 0 ? undefined : annotations,
         },
       },
       {
@@ -169,6 +217,9 @@ const objects = (document: Document) => {
       { ref: contents, value: {}, stream: latin1(lines([flip, ...content])) },
     );
     kids.push(page);
+    for (const { name, left, top } of pageDestinations) {
+      destinations.set(name, [page, 'XYZ', left, top, null]);
+    }
   }
 
   const entries = infoKeys.flatMap((key): Array<readonly [string, string | Date]> => {
@@ -200,7 +251,12 @@ const objects = (document: Document) => {
       },
     },
     { ref: pages, value: { Type: 'Pages', Count: kids.length, Kids: kids } },
-    { ref: names, value: { Dests: new NameTree([]) } },
+    {
+      ref: names,
+      value: {
+        Dests: new NameTree([...destinations]),
+      },
+    },
     { ref: viewerPreferences, value: { DisplayDocTitle: true } },
   );
 

@@ -42,6 +42,7 @@ const withDefaults = (a: Run.Attributes): Run.Attributes => ({
   fontSize: a.fontSize || 12,
   indent: a.indent || 0,
   lineHeight: a.lineHeight || null,
+  link: a.link || undefined,
   opacity: a.opacity,
   script: a.script || null,
   strike: a.strike || false,

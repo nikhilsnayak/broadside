@@ -1,11 +1,14 @@
 // Ported from react-pdf's render (packages/render/src: primitives/renderNode,
 // primitives/renderPage, primitives/renderBackground, primitives/renderBorders,
 // primitives/renderText, primitives/renderGlyphs, operations/clipNode, operations/transform,
-// operations/encodeGlyphs, primitives/renderDebug), MIT License, Copyright (c) 2017-present
+// operations/encodeGlyphs, operations/setLink, operations/setDestination, utils/resolveHitSlop,
+// primitives/renderDebug), MIT License, Copyright (c) 2017-present
 // Diego Muracciole, and pdfkit's vector, color, font and text operators
-// (lib/mixins/vector.js, lib/mixins/color.js, lib/mixins/fonts.js, lib/mixins/text.js), MIT
+// and annotations (lib/mixins/vector.js, lib/mixins/color.js, lib/mixins/fonts.js,
+// lib/mixins/text.js, lib/mixins/annotations.js, lib/document.js), MIT
 // License, Copyright (c) 2014 Devon Govett.
 
+import type { HitSlop } from '../Pdf.ts';
 import { black, parseColor } from './color.ts';
 import type { Color } from './color.ts';
 import { resolveFont } from './font.ts';
@@ -15,7 +18,7 @@ import { number } from './object.ts';
 import type { Transform } from './style.ts';
 import type { MeasuredRun } from './text/run.ts';
 import type { DecorationLine, Rect, TextLine } from './text/string.ts';
-import type { Page, Resource } from './writer.ts';
+import type { Destination, Page, PageObject } from './writer.ts';
 
 const kappa = 4 * ((Math.sqrt(2) - 1) / 3);
 
@@ -27,11 +30,27 @@ interface Shared {
   current: Font;
 }
 
+type Matrix = readonly [number, number, number, number, number, number];
+
+const identity: Matrix = [1, 0, 0, 1, 0, 0];
+
+const multiply = ([m0, m1, m2, m3, m4, m5]: Matrix, [a, b, c, d, e, f]: Matrix): Matrix => [
+  m0 * a + m2 * b,
+  m1 * a + m3 * b,
+  m0 * c + m2 * d,
+  m1 * c + m3 * d,
+  m0 * e + m2 * f + m4,
+  m1 * e + m3 * f + m5,
+];
+
 const canvas = (shared: Shared, pageHeight: number) => {
   const { opacities, fonts } = shared;
   const content: Array<string> = [];
-  const resources: Array<Resource> = [];
+  const objects: Array<PageObject> = [];
+  const destinations: Array<Destination> = [];
   const used = new Set<string>();
+  let ctm: Matrix = [1, 0, 0, -1, 0, pageHeight];
+  const stack: Array<Matrix> = [];
 
   const opacity = (fill: number | undefined, stroke: number | undefined) => {
     const ca = fill === undefined ? undefined : Math.max(0, Math.min(1, fill));
@@ -44,7 +63,7 @@ const canvas = (shared: Shared, pageHeight: number) => {
     }
     if (!used.has(name)) {
       used.add(name);
-      resources.push({ category: 'ExtGState', name, value: { Type: 'ExtGState', ca, CA } });
+      objects.push({ category: 'ExtGState', name, value: { Type: 'ExtGState', ca, CA } });
     }
     content.push(`/${name} gs`);
   };
@@ -56,17 +75,45 @@ const canvas = (shared: Shared, pageHeight: number) => {
     );
   };
 
-  const transform = (...matrix: readonly [number, number, number, number, number, number]) => {
+  const transform = (...matrix: Matrix) => {
     const [a, b, c, d, e, f] = matrix;
     if (!(a === 1 && b === 0 && c === 0 && d === 1 && e === 0 && f === 0)) {
+      ctm = multiply(ctm, matrix);
       content.push(`${points(...matrix)} cm`);
     }
   };
 
+  const rectOf = (x: number, y: number, w: number, h: number) => {
+    const [m0, m1, m2, m3, m4, m5] = ctm;
+    const ox = m0 * x + m2 * y + m4;
+    const oy = m1 * x + m3 * y + m5;
+    const wx = m0 * w;
+    const wy = m1 * w;
+    const hx = m2 * h;
+    const hy = m3 * h;
+    return [
+      ox + (wx < 0 ? wx : 0) + (hx < 0 ? hx : 0),
+      oy + (wy < 0 ? wy : 0) + (hy < 0 ? hy : 0),
+      ox + (wx > 0 ? wx : 0) + (hx > 0 ? hx : 0),
+      oy + (wy > 0 ? wy : 0) + (hy > 0 ? hy : 0),
+    ] as const;
+  };
+
   return {
     content,
-    resources,
+    objects,
+    destinations,
     pageHeight,
+    link: (x: number, y: number, width: number, height: number, target: string) => {
+      const name = /^#.+/.test(target) ? target.slice(1) : undefined;
+      objects.push({
+        category: 'Annotation',
+        rect: rectOf(x, y, width, height),
+        action: name === undefined ? { S: 'URI', URI: target } : { S: 'GoTo', D: name },
+      });
+    },
+    destination: (name: string, left: number, top: number) =>
+      destinations.push({ name, left, top: pageHeight - top }),
     raw: (line: string) => content.push(line),
     currentFont: () => shared.current,
     font: (font: Font) => {
@@ -80,12 +127,18 @@ const canvas = (shared: Shared, pageHeight: number) => {
       const id = `F${order}`;
       if (!used.has(id)) {
         used.add(id);
-        resources.push({ category: 'Font', baseFont: name, order });
+        objects.push({ category: 'Font', baseFont: name, order });
       }
       return id;
     },
-    save: () => content.push('q'),
-    restore: () => content.push('Q'),
+    save: () => {
+      stack.push(ctm);
+      content.push('q');
+    },
+    restore: () => {
+      ctm = stack.pop() ?? identity;
+      content.push('Q');
+    },
     transform,
     translate: (x: number, y: number) => transform(1, 0, 0, 1, x, y),
     moveTo: (x: number, y: number) => content.push(`${points(x, y)} m`),
@@ -651,6 +704,10 @@ const run = (ctx: Canvas, target: MeasuredRun) => {
   const color = target.attributes.color ?? black;
   ctx.fillColor(color);
   ctx.fillOpacity(target.attributes.opacity ?? color.opacity);
+  const { link } = target.attributes;
+  if (link) {
+    ctx.link(0, -target.height - target.descent, target.xAdvance, target.height, link);
+  }
   ctx.save();
   ctx.restore();
   const id = ctx.font(font);
@@ -757,6 +814,7 @@ const debugColors = {
   content: parseColor('#a1c6e7'),
   padding: parseColor('#c4deb9'),
   margin: parseColor('#f8cca1'),
+  slop: parseColor('#d8b4fe'),
   red: parseColor('red'),
 };
 
@@ -795,7 +853,62 @@ const label = (ctx: Canvas, value: string, x: number, top: number) => {
   });
 };
 
-const debug = (ctx: Canvas, { box, origin }: Laid) => {
+const slopOf = (hitSlop: HitSlop | undefined) => {
+  if (!hitSlop) {
+    return { top: 0, bottom: 0, left: 0, right: 0 };
+  }
+  if (typeof hitSlop === 'number') {
+    return { top: hitSlop, bottom: hitSlop, left: hitSlop, right: hitSlop };
+  }
+  return {
+    top: hitSlop.top ?? 0,
+    bottom: hitSlop.bottom ?? 0,
+    left: hitSlop.left ?? 0,
+    right: hitSlop.right ?? 0,
+  };
+};
+
+const link = (ctx: Canvas, { box, render }: Laid) => {
+  const target = render.link?.target;
+  if (!target) {
+    return;
+  }
+  const slop = slopOf(render.link?.hitSlop);
+  ctx.link(
+    box.left - slop.left,
+    box.top - slop.top,
+    box.width + slop.left + slop.right,
+    box.height + slop.top + slop.bottom,
+    target,
+  );
+};
+
+const debugSlop = (ctx: Canvas, { box, render }: Laid) => {
+  const hitSlop = render.link?.hitSlop;
+  if (hitSlop === undefined) {
+    return;
+  }
+  const slop = slopOf(hitSlop);
+  if (!slop.top && !slop.bottom && !slop.left && !slop.right) {
+    return;
+  }
+  const { left, top, width, height } = box;
+  ctx.fillColor(debugColors.slop);
+  ctx.opacity(0.35);
+  fillRects(ctx, [
+    ...(slop.top
+      ? [[left - slop.left, top - slop.top, width + slop.left + slop.right, slop.top] as const]
+      : []),
+    ...(slop.bottom
+      ? [[left - slop.left, top + height, width + slop.left + slop.right, slop.bottom] as const]
+      : []),
+    ...(slop.left ? [[left - slop.left, top, slop.left, height] as const] : []),
+    ...(slop.right ? [[left + width, top, slop.right, height] as const] : []),
+  ]);
+};
+
+const debug = (ctx: Canvas, laid: Laid) => {
+  const { box, origin } = laid;
   const { left, top, width, height } = box;
   const { paddingTop, paddingRight, paddingBottom, paddingLeft } = box;
   const { borderTopWidth, borderRightWidth, borderBottomWidth, borderLeftWidth } = box;
@@ -843,6 +956,7 @@ const debug = (ctx: Canvas, { box, origin }: Laid) => {
     [left + width, top - marginTop, marginRight, height + marginTop + marginBottom],
     [left, top + height, width, marginBottom],
   ]);
+  debugSlop(ctx, laid);
   ctx.opacity(1);
   ctx.fillColor(black);
   label(
@@ -869,6 +983,7 @@ const node = (ctx: Canvas, laid: Laid) => {
   transforms(ctx, style.transform ?? [], origin);
   background(ctx, laid);
   borders(ctx, laid);
+  link(ctx, laid);
   if (laid._tag === 'View') {
     ctx.save();
     ctx.translate(box.left, box.top);
@@ -879,7 +994,10 @@ const node = (ctx: Canvas, laid: Laid) => {
   } else {
     text(ctx, laid);
   }
-  if (laid.debug) {
+  if (laid.render.id !== undefined) {
+    ctx.destination(laid.render.id, box.left, box.top);
+  }
+  if (laid.render.debug) {
     debug(ctx, laid);
   }
   ctx.restore();
@@ -898,7 +1016,8 @@ export const drawPages = (pages: ReadonlyArray<LaidPage>): ReadonlyArray<Page> =
       size: [page.box.width, page.box.height],
       userUnit: page.dpi / 72,
       content: ctx.content,
-      resources: ctx.resources,
+      objects: ctx.objects,
+      destinations: ctx.destinations,
     };
   });
 };

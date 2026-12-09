@@ -9,9 +9,9 @@ links to them. Remove an entry once it's resolved.
 private until the last one lands. Its rules are in [Product](product.md#pdf) and the
 [PDF topics](README.md#find-the-owner).
 
-1. Images, links and `PdfAssets`: [Assets](pdf/assets.md). `debug` on a link also shades its
-   `hitSlop`, as react-pdf's does.
+1. Images and `PdfAssets`: [Assets](pdf/assets.md).
 2. Page breaking: [Layout](pdf/layout.md).
+3. Bookmarks: react-pdf's `bookmark` prop, which builds the document outline.
 
 ## Open questions
 

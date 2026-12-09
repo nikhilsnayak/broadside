@@ -87,11 +87,11 @@ describe('rendering', () => {
       );
       yield* dies(
         render((h) => h.document.children(h.page.children(h.page))),
-        'A page holds view and text elements, not page',
+        'A page holds view, text and link elements, not page',
       );
       yield* dies(
         render((h) => h.document.children(h.page.children(h.text.children(h.view)))),
-        'A text holds text elements, not view',
+        'A text holds strings, text and link elements, not view',
       );
     }),
   );

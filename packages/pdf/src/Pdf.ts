@@ -98,7 +98,9 @@ export type Length = number | string;
  *
  * Children inherit `color`, the font, `letterSpacing`, `lineHeight`,
  * `opacity`, `textAlign`, `textDecoration` and `textTransform` unless they
- * set their own, and a nested `text` inherits `backgroundColor` too.
+ * set their own, and a nested `text` inherits `backgroundColor` too. A
+ * `link` passes on all but `backgroundColor`, so text in a link has no
+ * background unless a `text` inside the link sets one.
  *
  * @stability experimental
  * @category styles
@@ -449,7 +451,7 @@ export interface DocumentProps {
  * `size` defaults to `"A4"`, and `orientation` to `"portrait"`;
  * `"landscape"` swaps the width and height. `dpi`, 72 by default, sets the
  * page's user unit and how `px` converts. `debug` shades the page's box
- * model, as on `view`.
+ * model, and `id` names the page's top left as a destination, as on `view`.
  *
  * @stability experimental
  * @category props
@@ -459,6 +461,7 @@ export interface PageProps {
   readonly size?: PageSize | undefined;
   readonly orientation?: 'portrait' | 'landscape' | undefined;
   readonly dpi?: number | undefined;
+  readonly id?: string | undefined;
   readonly debug?: boolean | undefined;
 }
 
@@ -470,11 +473,17 @@ export interface PageProps {
  * `debug` shades the box's content, padding and margin, labels it with its
  * size including margins, and marks its transform origin, as react-pdf does.
  *
+ * `id` names the box as a destination a `link` can go to with `src: "#id"`.
+ * The destination is the box's top left relative to its parent, ignoring
+ * transforms, as in react-pdf. When two elements share an `id`, the one
+ * drawn last wins, and a parent is drawn after its children.
+ *
  * @stability experimental
  * @category props
  * @since 0.1.0
  */
 export interface ViewProps {
+  readonly id?: string | undefined;
   readonly debug?: boolean | undefined;
 }
 
@@ -560,7 +569,8 @@ export class Element<
  * `hyphenationPenalty` is the cost of breaking a line at a hyphen: higher
  * values hyphenate less. It is 600 by default, and 100 for justified text.
  *
- * `debug` shades the text's box model, as on `view`.
+ * `debug` shades the text's box model, and `id` names it as a destination,
+ * as on `view`. A nested `text` has no box, so it ignores both.
  *
  * @stability experimental
  * @category props
@@ -574,6 +584,51 @@ export interface TextProps {
       ) => ReadonlyArray<string | HyphenatedPart>)
     | undefined;
   readonly hyphenationPenalty?: number | undefined;
+  readonly id?: string | undefined;
+  readonly debug?: boolean | undefined;
+}
+
+/**
+ * How far a link's clickable area reaches past its box: one distance for
+ * every side, or one per side.
+ *
+ * @stability experimental
+ * @category props
+ * @since 0.1.0
+ */
+export type HitSlop =
+  | number
+  | {
+      readonly top?: number | undefined;
+      readonly bottom?: number | undefined;
+      readonly left?: number | undefined;
+      readonly right?: number | undefined;
+    };
+
+/**
+ * Props of `link`.
+ *
+ * **Details**
+ *
+ * `src`, or `href` when `src` isn't set, is a URL, or `"#id"` to go to the
+ * element with that `id`. A link is blue and underlined unless styled. Its
+ * clickable area is its box, grown by `hitSlop`; inside a `text`, it is each
+ * run of its text. `id` and `debug` are as on `view`, and `debug` also shades
+ * the `hitSlop`. Inside a `text` a link has no box, so it ignores `id`,
+ * `debug` and `hitSlop`.
+ *
+ * A link's strings are wrapped in a `text`, as in react-pdf, so a link that
+ * holds strings may hold `text`s beside them but not views.
+ *
+ * @stability experimental
+ * @category props
+ * @since 0.1.0
+ */
+export interface LinkProps {
+  readonly src?: string | undefined;
+  readonly href?: string | undefined;
+  readonly hitSlop?: HitSlop | undefined;
+  readonly id?: string | undefined;
   readonly debug?: boolean | undefined;
 }
 
@@ -591,8 +646,8 @@ export interface HyphenatedPart {
 }
 
 /**
- * The builder of `text`: an element whose children are strings and nested
- * `text` elements.
+ * The builder of `text`: an element whose children are strings, nested
+ * `text` elements and links.
  *
  * @stability experimental
  * @category models
@@ -606,7 +661,36 @@ export class TextElement<out Msg, out R = never> extends Element<Msg, R, 'text',
    */
   declare readonly '~With'?: TextElement<Msg, R | this['~Add']>;
   /**
-   * Adds children: strings and nested `text` elements.
+   * Adds children: strings, nested `text` elements and links.
+   *
+   * @since 0.1.0
+   */
+  override children<This, const C extends ReadonlyArray<View.Input<Msg, unknown>>>(
+    this: This,
+    ...inputs: C
+  ): View.WithRequirements<This, View.Requirements<C[number]>>;
+  override children(...inputs: ReadonlyArray<View.Input<Msg, unknown>>): unknown {
+    return View.withContent(this, inputs);
+  }
+}
+
+/**
+ * The builder of `link`: an element whose children are views, `text`s,
+ * links and strings, or, inside a `text`, strings, `text`s and links.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
+export class LinkElement<out Msg, out R = never> extends Element<Msg, R, 'link', LinkProps> {
+  /**
+   * Phantom: keeps the link methods through `View.WithRequirements`.
+   *
+   * @since 0.1.0
+   */
+  declare readonly '~With'?: LinkElement<Msg, R | this['~Add']>;
+  /**
+   * Adds children: views, `text`s, links and strings.
    *
    * @since 0.1.0
    */
@@ -651,8 +735,9 @@ export type NoTextInput<Msg, R = never> =
  *
  * **Details**
  *
- * A template's root is one `document`, whose children are `page`s. Pages
- * and views hold views and `text`, and only `text` holds strings.
+ * A template's root is one `document`, whose children are `page`s. Pages,
+ * views and links hold views, `text`s and links, and `text` holds strings,
+ * `text`s and links. Only `text` and `link` hold strings.
  *
  * @stability experimental
  * @category vocabulary
@@ -663,6 +748,7 @@ export interface Tags<Msg> {
   readonly page: View.Shorthand<Element<Msg, never, 'page', PageProps>>;
   readonly view: View.Shorthand<Element<Msg, never, 'view', ViewProps>>;
   readonly text: View.Shorthand<TextElement<Msg>>;
+  readonly link: View.Shorthand<LinkElement<Msg>>;
 }
 
 /**
@@ -718,6 +804,7 @@ export const tags: Readonly<Record<keyof Tags<unknown>, Element<any, any, any, a
   page: View.shorthand(new Element('page')),
   view: View.shorthand(new Element('view')),
   text: View.shorthand(new TextElement('text')),
+  link: View.shorthand(new LinkElement('link')),
 };
 
 /**
@@ -728,7 +815,7 @@ export const tags: Readonly<Record<keyof Tags<unknown>, Element<any, any, any, a
  * @category vocabulary
  * @since 0.1.0
  */
-export const vocabulary: View.Vocabulary<Elements> = { name, tags, textParents: ['text'] };
+export const vocabulary: View.Vocabulary<Elements> = { name, tags, textParents: ['text', 'link'] };
 
 /**
  * Defines a PDF template with the PDF vocabulary already supplied,
