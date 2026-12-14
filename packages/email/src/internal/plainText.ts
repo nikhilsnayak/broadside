@@ -21,30 +21,35 @@ const WHITESPACE_RUN = /([ \t\n\r\f​]+)/u;
 
 const WHITESPACE_ONLY = /^[ \t\n\r\f​]*$/u;
 
-type BlockPrefix = { readonly first: string; readonly rest: string };
+type BlockPrefix = { readonly first: string; readonly rest: string; readonly trim: boolean };
 
-type Block = { readonly open: number; readonly close: number; readonly prefix?: BlockPrefix };
+type Block = {
+  readonly open: number;
+  readonly close: number;
+  readonly prefix?: BlockPrefix;
+  readonly list?: true;
+};
 
 const TAG_BLOCKS: Readonly<Record<string, Block>> = {
-  article: { open: 2, close: 2 },
-  aside: { open: 2, close: 2 },
-  blockquote: { open: 2, close: 2, prefix: { first: '> ', rest: '> ' } },
-  div: { open: 2, close: 2 },
-  footer: { open: 2, close: 2 },
-  form: { open: 2, close: 2 },
+  article: { open: 1, close: 1 },
+  aside: { open: 1, close: 1 },
+  blockquote: { open: 2, close: 2, prefix: { first: '> ', rest: '> ', trim: true } },
+  div: { open: 1, close: 1 },
+  footer: { open: 1, close: 1 },
+  form: { open: 1, close: 1 },
   h1: { open: 3, close: 2 },
   h2: { open: 3, close: 2 },
   h3: { open: 3, close: 2 },
   h4: { open: 2, close: 2 },
   h5: { open: 2, close: 2 },
   h6: { open: 2, close: 2 },
-  header: { open: 2, close: 2 },
+  header: { open: 1, close: 1 },
   hr: { open: 2, close: 2 },
-  main: { open: 2, close: 2 },
-  nav: { open: 2, close: 2 },
+  main: { open: 1, close: 1 },
+  nav: { open: 1, close: 1 },
   p: { open: 2, close: 2 },
   pre: { open: 2, close: 2 },
-  section: { open: 2, close: 2 },
+  section: { open: 1, close: 1 },
   table: { open: 2, close: 2 },
   td: { open: 1, close: 1 },
   th: { open: 1, close: 1 },
@@ -104,7 +109,7 @@ export const plainText = (tree: ReadonlyArray<Renderer.ServerNode>): string => {
     const block = top();
     if (block.stash > 0) {
       block.text.push('\n'.repeat(block.stash));
-    } else if (block.space && block.text.length > 0) {
+    } else if (block.space && block.text.length > 0 && !block.text.at(-1)!.endsWith('\n')) {
       block.text.push(' ');
     }
     block.stash = 0;
@@ -150,14 +155,16 @@ export const plainText = (tree: ReadonlyArray<Renderer.ServerNode>): string => {
     let orderedList: OrderedList | undefined;
     if (node.tag === 'ul') {
       const breaks = parentTag === 'li' ? 1 : 2;
-      block = { open: breaks, close: breaks };
+      block = { open: breaks, close: breaks, list: true };
     } else if (node.tag === 'li' && parentTag === 'ul') {
       const grandparent = stack.at(-2)?.parent;
       const inNestedList = grandparent?.tag === 'li';
       block = {
         open: 1,
         close: 1,
-        prefix: inNestedList ? { first: '* ', rest: '  ' } : { first: ' * ', rest: '   ' },
+        prefix: inNestedList
+          ? { first: '* ', rest: '  ', trim: false }
+          : { first: ' * ', rest: '   ', trim: false },
       };
     } else if (node.tag === 'ol') {
       const nested = parentTag === 'li';
@@ -171,7 +178,7 @@ export const plainText = (tree: ReadonlyArray<Renderer.ServerNode>): string => {
         prefixLength = Math.max(prefixLength, `${nested ? '' : ' '}${index}. `.length);
       }
       const breaks = nested ? 1 : 2;
-      block = { open: breaks, close: breaks };
+      block = { open: breaks, close: breaks, list: true };
       orderedList = { next: start, prefixLength, nested };
     } else if (node.tag === 'li' && parentTag === 'ol' && frame.orderedList !== undefined) {
       const list = frame.orderedList;
@@ -179,7 +186,7 @@ export const plainText = (tree: ReadonlyArray<Renderer.ServerNode>): string => {
       block = {
         open: 1,
         close: 1,
-        prefix: { first: prefix, rest: ' '.repeat(list.prefixLength) },
+        prefix: { first: prefix, rest: ' '.repeat(list.prefixLength), trim: false },
       };
     }
 
@@ -218,7 +225,7 @@ export const plainText = (tree: ReadonlyArray<Renderer.ServerNode>): string => {
     let content = child.text.join('');
     const prefix = child.block.prefix;
     if (prefix !== undefined) {
-      const trimmed = content.replaceAll(/^\n+|\n+$/gu, '');
+      const trimmed = prefix.trim ? content.replaceAll(/^\n+|\n+$/gu, '') : content;
       content = prefix.first + trimmed.replaceAll('\n', `\n${prefix.rest}`);
     }
 
@@ -234,7 +241,8 @@ export const plainText = (tree: ReadonlyArray<Renderer.ServerNode>): string => {
       }
       parent.leading = breaks;
     }
-    parent.stash = Math.max(child.stash, child.block.close);
+    parent.stash =
+      child.block.list === true ? child.block.close : Math.max(child.stash, child.block.close);
   };
 
   const exitElement = (element: ITag | undefined, frame: WalkFrame): void => {

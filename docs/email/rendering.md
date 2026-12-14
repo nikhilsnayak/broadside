@@ -73,10 +73,14 @@ place of parsed HTML. It puts right where that port differs from html-to-text:
 - A link's URL is left out when it equals the link's words joined without spaces, before capitals.
   The URL is trimmed.
 - An empty list writes nothing.
+- `div`, `section`, `article`, `aside`, `header`, `footer`, `main`, `nav` and `form` have one line
+  break before and after, not two.
+- A list item keeps the line breaks at its start and end, and a list ends with its own line breaks,
+  whatever its last item ends with.
+- Whitespace at the start of a line after a `<br>` is left out.
 
 Like `unstableToPlainText`, it doesn't follow html-to-text for: `ol type`, a `start` that isn't a
-number, a link inside `<pre>`, list children that aren't `<li>`, and a whitespace-only block before
-loose text.
+number, a link inside `<pre>`, and list children that aren't `<li>`.
 
 There is no `pretty` output. react-email has deprecated its `pretty` option, its standalone `pretty`
 runs Prettier, which the library can't depend on, and reindenting HTML adds whitespace that shows

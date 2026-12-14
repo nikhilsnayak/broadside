@@ -410,6 +410,41 @@ describe('plainText', () => {
     }),
   );
 
+  it.effect('gives a div one line break before and after, as html-to-text does', () =>
+    Effect.gen(function* () {
+      const cell = (h: Email.H<never>) => h.table(h.tbody(h.tr(h.td('b'))));
+      const divs = yield* text((h) => h.body(h.div('a'), h.div('b')));
+      const divTable = yield* text((h) => h.body(h.div('a'), cell(h)));
+      const empty = yield* text((h) => h.body(h.p('a'), h.div(), cell(h)));
+      const outlook = yield* text((h) => h.body(h.p('a'), h.div(h.mso(h.p('o'))), cell(h)));
+      const twice = yield* text((h) => h.body(h.p('a'), h.div(), h.div(), h.p('b')));
+      const divList = yield* text((h) => h.body(h.div('a'), h.ul(h.li('b'))));
+      assert.deepStrictEqual(
+        [divs, divTable, empty, outlook, twice, divList],
+        ['a\nb', 'a\nb', 'a\n\n\nb', 'a\n\n\nb', 'a\n\n\n\n\nb', 'a\n * b'],
+      );
+    }),
+  );
+
+  it.effect("keeps a list item's line breaks, ends a list with its own and trims a quote's", () =>
+    Effect.gen(function* () {
+      const trailing = yield* text((h) => h.body(h.ul(h.li('f', h.p()), h.li('g'))));
+      const nested = yield* text((h) => h.body(h.ul(h.li(h.ol(h.li(h.p('a'))), ' d'))));
+      const quote = yield* text((h) => h.body(h.blockquote(h.br, 'a', h.br)));
+      assert.deepStrictEqual(
+        [trailing, nested, quote],
+        [' * f\n   \n   \n\n * g', ' * 1. a\n   d', '> a'],
+      );
+    }),
+  );
+
+  it.effect('drops whitespace at the start of a line after a break', () =>
+    Effect.gen(function* () {
+      const plain = yield* text((h) => h.body(h.p(h.span(h.br), ' d ')));
+      assert.strictEqual(plain, '\nd');
+    }),
+  );
+
   it.effect('prefixes list items, nested and numbered from start', () =>
     Effect.gen(function* () {
       const plain = yield* text((h) =>
