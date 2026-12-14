@@ -91,10 +91,10 @@ export type Length = number | string;
  * other value is ignored. `clear` moves a box below the floats before it on
  * that side.
  *
- * `objectFit` sizes an `image` in its content box as in CSS, `"fill"` by
- * default, and `objectPosition` places it: lengths, percentages or keywords,
- * the center by default. A length offsets the image from the box's left or
- * top edge.
+ * `objectFit` sizes an `image`, or an `imageBackground`'s image, in its
+ * content box as in CSS, `"fill"` by default, and `objectPosition` places
+ * it: lengths, percentages or keywords, the center by default. A length
+ * offsets the image from the box's left or top edge.
  *
  * Text is Helvetica at 18 points unless set. `fontFamily` takes a standard
  * font, or a list tried in order for each character, and `fontWeight` and
@@ -817,6 +817,26 @@ export interface ImageProps extends Omit<PlacementProps, 'wrap'> {
 }
 
 /**
+ * Props of `imageBackground`, a `view` with an image behind its children.
+ *
+ * **Details**
+ *
+ * `src` takes what an `image`'s does. The image fills the content box, the
+ * box inside its padding, under the children and over the background color
+ * and borders, clipped by the corners' radii; `objectFit` and
+ * `objectPosition` size and place it. It's laid out and split across pages
+ * as a `view`, and each page's piece draws the whole image in its own box,
+ * as in react-pdf. The other props are as on `view`.
+ *
+ * @stability experimental
+ * @category props
+ * @since 0.1.0
+ */
+export interface ImageBackgroundProps extends ViewProps {
+  readonly src?: ImageSource | ImageSet | undefined;
+}
+
+/**
  * A part of a hyphenated word, with the hyphen drawn when a line breaks
  * after it: `"-"`, or `null` for none.
  *
@@ -920,8 +940,9 @@ export type NoTextInput<Msg, R = never> =
  * **Details**
  *
  * A template's root is one `document`, whose children are `page`s. Pages,
- * views and links hold views, `text`s, links and images, and `text` holds strings,
- * `text`s, links and images. Only `text` and `link` hold strings.
+ * views, image backgrounds and links hold views, `text`s, links, images and
+ * image backgrounds, and `text` holds strings, `text`s, links and images.
+ * Only `text` and `link` hold strings.
  *
  * @stability experimental
  * @category vocabulary
@@ -934,6 +955,9 @@ export interface Tags<Msg> {
   readonly text: View.Shorthand<TextElement<Msg>>;
   readonly link: View.Shorthand<LinkElement<Msg>>;
   readonly image: View.Shorthand<Element<Msg, never, 'image', ImageProps>>;
+  readonly imageBackground: View.Shorthand<
+    Element<Msg, never, 'imageBackground', ImageBackgroundProps>
+  >;
 }
 
 /**
@@ -991,6 +1015,7 @@ export const tags: Readonly<Record<keyof Tags<unknown>, Element<any, any, any, a
   text: View.shorthand(new TextElement('text')),
   link: View.shorthand(new LinkElement('link')),
   image: View.shorthand(new Element('image')),
+  imageBackground: View.shorthand(new Element('imageBackground')),
 };
 
 /**

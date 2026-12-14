@@ -201,6 +201,21 @@ describe("react-pdf 4.9.2's images", () => {
     ).pipe(Effect.provide(assets)),
   );
 
+  it.effect('percentage margins in the height an image may take', () =>
+    matchesFixture('images-percent-margins', (h) =>
+      h.document.props(fixed).children(
+        h.page
+          .props({ size: [200, 120] })
+          .style({ padding: 10 })
+          .children(
+            h.image
+              .props({ src: url('rgb8.png') })
+              .style({ width: 160, marginTop: '10%', marginBottom: '5%' }),
+          ),
+      ),
+    ).pipe(Effect.provide(assets)),
+  );
+
   it.effect('compressed streams', () =>
     matchesFixture(
       'image-compressed',

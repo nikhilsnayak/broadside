@@ -49,8 +49,8 @@ It runs on servers and in browsers alike, under the platform rule in
 
 ### Scope
 
-- react-pdf's elements, `Document`, `Page`, `View`, `Text`, `Image` and `Link`, with their props:
-  [Vocabulary](pdf/vocabulary.md).
+- react-pdf's elements, `Document`, `Page`, `View`, `Text`, `Image`, `ImageBackground` and `Link`,
+  with their props: [Vocabulary](pdf/vocabulary.md).
 - Flexbox layout, borders, backgrounds, units, the 12 standard PDF fonts, English hyphenation and
   page breaking: [Layout](pdf/layout.md).
 - Rendering a template with its props to the PDF react-pdf produces: [Rendering](pdf/rendering.md).
@@ -62,7 +62,8 @@ It runs on servers and in browsers alike, under the platform rule in
   The library produces bytes; a page shows or downloads them as it likes.
 - Custom fonts. They need a font parser and subsetter, which the standard fonts don't; added when
   someone needs them.
-- The SVG elements, `Canvas`, `Note` and form fields.
+- The SVG elements and SVG images, which react-pdf draws with the same SVG engine, `Canvas`,
+  `Note` and form fields.
 - Emoji, right-to-left text and hyphenation in languages other than English.
 - Encryption, PDF/A and react-pdf's experimental pagination engine.
 - Streaming output. A document renders to bytes in memory.

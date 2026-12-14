@@ -80,6 +80,18 @@ export interface Corners {
   readonly bottomLeft: number | string | undefined;
 }
 
+export type Spacing = Pick<
+  Box,
+  | 'paddingTop'
+  | 'paddingRight'
+  | 'paddingBottom'
+  | 'paddingLeft'
+  | 'marginTop'
+  | 'marginRight'
+  | 'marginBottom'
+  | 'marginLeft'
+>;
+
 export interface Radii {
   readonly topLeft: number;
   readonly topRight: number;
@@ -97,6 +109,7 @@ interface Frame {
 
 export interface LaidView extends Frame {
   readonly _tag: 'View';
+  readonly background: LoadedImage | undefined;
   readonly children: ReadonlyArray<Laid>;
 }
 
@@ -146,11 +159,13 @@ interface StyledFrame {
   readonly render: RenderProps;
   readonly placement: Placement;
   readonly corners: Corners | undefined;
+  readonly previousBox: Spacing | undefined;
 }
 
 export interface StyledView extends StyledFrame {
   readonly _tag: 'View';
   readonly dynamic: Dynamic | undefined;
+  readonly background: LoadedImage | undefined;
   readonly children: ReadonlyArray<Styled>;
 }
 
@@ -272,7 +287,13 @@ const bookmarksOf = (children: ReadonlyArray<Phrase>): ReadonlyArray<OutlineEntr
 
 export const styled = (scope: Scope, node: Node, parent: Resolved): Styled => {
   const style = inherit(resolve(scope.container, node.style), parent, inheritable);
-  const frame = { style, render: node.render, placement: node.placement, corners: undefined };
+  const frame = {
+    style,
+    render: node.render,
+    placement: node.placement,
+    corners: undefined,
+    previousBox: undefined,
+  };
   switch (node._tag) {
     case 'Image':
       return { _tag: 'Image', ...frame, image: node.image };
@@ -296,6 +317,7 @@ export const styled = (scope: Scope, node: Node, parent: Resolved): Styled => {
         _tag: 'View',
         ...frame,
         dynamic: node.content._tag === 'Render' ? node.content.dynamic : undefined,
+        background: node.background,
         children:
           node.content._tag === 'Children'
             ? node.content.children.map((child) => styled(scope, child, style))
@@ -551,10 +573,14 @@ interface Pass {
 const safetyHeight = 10;
 
 const measureImage =
-  ({ width: imageWidth, height: imageHeight }: LoadedImage, style: Resolved, pageArea: number) =>
+  (built: BuiltImage, pageArea: number) =>
   (width: number, widthMode: MeasureMode, height: number, heightMode: MeasureMode) => {
-    const ratio = imageWidth / imageHeight;
-    const area = pageArea - numeric(style.marginTop) - numeric(style.marginBottom) - safetyHeight;
+    const ratio = built.node.image.width / built.node.image.height;
+    const area =
+      pageArea -
+      spacing(built, 'margin', 'Top') -
+      spacing(built, 'margin', 'Bottom') -
+      safetyHeight;
     if (widthMode === MeasureMode.Exactly && heightMode === MeasureMode.Undefined) {
       return { width, height: Math.min(area, width / ratio) };
     }
@@ -580,10 +606,12 @@ const build = (pass: Pass, node: Styled): Built => {
   switch (node._tag) {
     case 'View':
       return buildView(pass, yogaNode, node, node.style.height);
-    case 'Image':
+    case 'Image': {
       configure(yogaNode, node.style, node.style.height);
-      yogaNode.setMeasureFunc(measureImage(node.image, node.style, pass.pageArea));
-      return { _tag: 'Image', yogaNode, node };
+      const built: BuiltImage = { _tag: 'Image', yogaNode, node };
+      yogaNode.setMeasureFunc(measureImage(built, pass.pageArea));
+      return built;
+    }
     case 'Text': {
       configure(yogaNode, node.style, node.style.height);
       const measured: Measured = {
@@ -666,16 +694,32 @@ const radiiOf = (corners: Corners, { width, height }: Box): Radii => {
   };
 };
 
-const boxOf = ({ yogaNode: node, node: { style } }: Built): Box => {
+type Side = 'Top' | 'Right' | 'Bottom' | 'Left';
+
+const spacing = (
+  { yogaNode, node: { style, previousBox } }: Pick<Built, 'yogaNode' | 'node'>,
+  kind: 'padding' | 'margin',
+  side: Side,
+) => {
+  const key = `${kind}${side}` as const;
+  const computed =
+    kind === 'padding'
+      ? yogaNode.getComputedPadding(Edge[side])
+      : yogaNode.getComputedMargin(Edge[side]);
+  return computed || previousBox?.[key] || numeric(style[key]);
+};
+
+const boxOf = (built: Built): Box => {
+  const node = built.yogaNode;
   return {
-    paddingTop: node.getComputedPadding(Edge.Top) || numeric(style.paddingTop),
-    paddingRight: node.getComputedPadding(Edge.Right) || numeric(style.paddingRight),
-    paddingBottom: node.getComputedPadding(Edge.Bottom) || numeric(style.paddingBottom),
-    paddingLeft: node.getComputedPadding(Edge.Left) || numeric(style.paddingLeft),
-    marginTop: node.getComputedMargin(Edge.Top) || numeric(style.marginTop),
-    marginRight: node.getComputedMargin(Edge.Right) || numeric(style.marginRight),
-    marginBottom: node.getComputedMargin(Edge.Bottom) || numeric(style.marginBottom),
-    marginLeft: node.getComputedMargin(Edge.Left) || numeric(style.marginLeft),
+    paddingTop: spacing(built, 'padding', 'Top'),
+    paddingRight: spacing(built, 'padding', 'Right'),
+    paddingBottom: spacing(built, 'padding', 'Bottom'),
+    paddingLeft: spacing(built, 'padding', 'Left'),
+    marginTop: spacing(built, 'margin', 'Top'),
+    marginRight: spacing(built, 'margin', 'Right'),
+    marginBottom: spacing(built, 'margin', 'Bottom'),
+    marginLeft: spacing(built, 'margin', 'Left'),
     borderTopWidth: node.getComputedBorder(Edge.Top),
     borderRightWidth: node.getComputedBorder(Edge.Right),
     borderBottomWidth: node.getComputedBorder(Edge.Bottom),
@@ -701,6 +745,7 @@ const flowOfView = (built: BuiltView): FlowView<Typeset> => ({
   _tag: 'View',
   ...frameOf(built, boxOf(built)),
   dynamic: built.node.dynamic,
+  background: built.node.background,
   children: built.children.map(flowOf),
 });
 
@@ -770,6 +815,7 @@ const finishView = (flow: FlowView<Typeset>): LaidView => ({
   box: flow.box,
   radii: radiiOf(flow.corners, flow.box),
   origin: originOf(flow.style, flow.box),
+  background: flow.background,
   children: flow.children.map(finish).toSorted(zIndexOrder),
 });
 
@@ -804,7 +850,9 @@ export const restyleView = (flow: FlowView<Typeset>): StyledView => ({
   render: flow.render,
   placement: flow.placement,
   corners: flow.corners,
+  previousBox: flow.box,
   dynamic: flow.dynamic,
+  background: flow.background,
   children: flow.children.map(restyle),
 });
 
@@ -814,6 +862,7 @@ export const restyle = (flow: Flow<Typeset>): Styled => {
     render: flow.render,
     placement: flow.placement,
     corners: flow.corners,
+    previousBox: flow.box,
   };
   switch (flow._tag) {
     case 'View':
@@ -821,6 +870,7 @@ export const restyle = (flow: Flow<Typeset>): Styled => {
         _tag: 'View',
         ...frame,
         dynamic: flow.dynamic,
+        background: flow.background,
         children: flow.children.map(restyle),
       };
     case 'Image':
@@ -923,7 +973,9 @@ export const preparePage = (
       render: page.render,
       placement: { _tag: 'Flowing', break: false, wrap: true, minPresenceAhead: 0 },
       corners: undefined,
+      previousBox: undefined,
       dynamic: undefined,
+      background: undefined,
       children,
     },
   };

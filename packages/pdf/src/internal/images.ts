@@ -224,11 +224,21 @@ export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* 
           return { ...node, image };
         }
         case 'View': {
-          if (node.content._tag === 'Render') {
-            return { ...node, content: node.content };
-          }
-          const children = yield* nodes(node.content.children, pageWidth);
-          return { ...node, content: { _tag: 'Children', children } };
+          const [background, content] = yield* Effect.all(
+            [
+              node.background === undefined
+                ? Effect.undefined
+                : imageOf(sourceOf(node.background, pageWidth)),
+              node.content._tag === 'Render'
+                ? Effect.succeed(node.content)
+                : Effect.map(
+                    nodes(node.content.children, pageWidth),
+                    (children): Content<Node> => ({ _tag: 'Children', children }),
+                  ),
+            ],
+            { concurrency: 'unbounded' },
+          );
+          return { ...node, background, content };
         }
       }
     });

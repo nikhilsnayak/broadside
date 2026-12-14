@@ -19,6 +19,7 @@ interface Frame {
 export interface FlowView<T> extends Frame {
   readonly _tag: 'View';
   readonly dynamic: Dynamic | undefined;
+  readonly background: LoadedImage | undefined;
   readonly children: ReadonlyArray<Flow<T>>;
 }
 

@@ -35,6 +35,45 @@ describe("react-pdf 4.9.2's page breaking", () => {
     ),
   );
 
+  it.effect('keeps the padding of split pieces from before the split', () =>
+    matchesFixture('paging-padding', (h) =>
+      h.document.props(fixed).children(
+        page(h).children(
+          h.text
+            .style({ paddingTop: 12, paddingBottom: 8, marginBottom: 6, backgroundColor: 'yellow' })
+            .children(texts(2)),
+          h.view
+            .props({ debug: true })
+            .style({ padding: 10, margin: 4, borderWidth: 1 })
+            .children(...Array.from({ length: 12 }, (_, i) => h.text.children(`row ${i}`))),
+        ),
+      ),
+    ),
+  );
+
+  it.effect('keeps the margins of split pieces from before the split', () =>
+    matchesFixture('paging-margins', (h) =>
+      h.document.props(fixed).children(
+        page(h).children(
+          h.text
+            .style({
+              marginTop: 10,
+              marginBottom: 14,
+              paddingTop: 12,
+              paddingBottom: 8,
+              backgroundColor: 'yellow',
+            })
+            .children(`${one} ${one} ${one}`),
+          h.view
+            .props({ debug: true })
+            .style({ marginTop: 8, marginBottom: 9, marginLeft: 5, padding: 10, borderWidth: 1 })
+            .children(...Array.from({ length: 50 }, (_, i) => h.text.children(`row ${i}`))),
+          h.text.children('after'),
+        ),
+      ),
+    ),
+  );
+
   it.effect('splits views, dropping their edges where they break', () =>
     matchesFixture('paging-views', (h) =>
       h.document.props(fixed).children(
@@ -417,7 +456,7 @@ describe('page breaking', () => {
         render((h) =>
           h.document.children(page(h).children(h.view.props({ render: () => h.page }))),
         ),
-        'A view holds view, text, link and image elements, not page',
+        'A view holds view, text, link, image and imageBackground elements, not page',
       );
     }),
   );

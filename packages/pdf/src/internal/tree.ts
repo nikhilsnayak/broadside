@@ -8,6 +8,7 @@ import type {
   Bookmark,
   DocumentProps,
   HitSlop,
+  ImageBackgroundProps,
   ImageProps,
   LinkProps,
   PageNumbers,
@@ -79,6 +80,7 @@ export interface ViewNode<I = LoadedImage> {
   readonly style: Style | undefined;
   readonly render: RenderProps;
   readonly placement: Placement;
+  readonly background: I | undefined;
   readonly content: Content<Node<I>>;
 }
 
@@ -136,6 +138,8 @@ type Element = Extract<Leaf, { readonly _tag: 'Element' }>;
 const none: RenderProps = { debug: false, id: undefined, link: undefined, bookmark: undefined };
 
 const linkStyle: Style = { color: 'blue', textDecoration: 'underline' };
+
+const withArticle = (noun: string) => (/^[aeiou]/i.test(noun) ? `An ${noun}` : `A ${noun}`);
 
 const styleOf = (node: Element) => node.props['style'] as Style | undefined;
 
@@ -202,7 +206,7 @@ const contentOf = <A>(
     return { _tag: 'Children', children: of(node.children) };
   }
   if (node.children.length > 0) {
-    throw new Error(`A ${node.tag} with render holds no children`);
+    throw new Error(`${withArticle(node.tag)} with render holds no children`);
   }
   return { _tag: 'Render', dynamic: { render, parent: enclosing } };
 };
@@ -227,7 +231,7 @@ const elements = (nodes: ReadonlyArray<Leaf>, parent: string): ReadonlyArray<Ele
 
 const expect = (tag: string, node: Element, parent: string) => {
   if (node.tag !== tag) {
-    throw new Error(`A ${parent} holds ${tag} elements, not ${node.tag}`);
+    throw new Error(`${withArticle(parent)} holds ${tag} elements, not ${node.tag}`);
   }
   return node;
 };
@@ -250,7 +254,7 @@ export const content = (
         return inlineImage(node, enclosing);
       default:
         throw new Error(
-          `A ${parent} holds strings, text, link and image elements, not ${node.tag}`,
+          `${withArticle(parent)} holds strings, text, link and image elements, not ${node.tag}`,
         );
     }
   });
@@ -332,6 +336,7 @@ const link = (node: Element, enclosing: OutlineEntry | undefined): ViewNode<Imag
     style: { ...linkStyle, ...styleOf(node) },
     render: renderOf(node, bookmark, { target: src || undefined, hitSlop }),
     placement: placementOf(node),
+    background: undefined,
     content: {
       _tag: 'Children',
       children: wraps
@@ -360,13 +365,17 @@ export const child = (
     case 'text':
       return text(node, enclosing);
     case 'view':
-      return view(node, enclosing);
+      return view(node, enclosing, undefined);
+    case 'imageBackground':
+      return view(node, enclosing, backgroundOf(node));
     case 'link':
       return link(node, enclosing);
     case 'image':
       return image(node, enclosing);
     default:
-      throw new Error(`A ${parent} holds view, text, link and image elements, not ${node.tag}`);
+      throw new Error(
+        `${withArticle(parent)} holds view, text, link, image and imageBackground elements, not ${node.tag}`,
+      );
   }
 };
 
@@ -384,7 +393,19 @@ const image = (node: Element, enclosing: OutlineEntry | undefined): ImageNode<Im
   image: sourceOf(node),
 });
 
-const view = (node: Element, enclosing: OutlineEntry | undefined): ViewNode<ImageSrc> => {
+const backgroundOf = (node: Element): ImageSrc => {
+  const { src } = node.props as ImageBackgroundProps;
+  if (src === undefined) {
+    throw new Error('An imageBackground needs a src');
+  }
+  return src;
+};
+
+const view = (
+  node: Element,
+  enclosing: OutlineEntry | undefined,
+  background: ImageSrc | undefined,
+): ViewNode<ImageSrc> => {
   const bookmark = bookmarkOf(node, enclosing);
   const inner = bookmark ?? enclosing;
   return {
@@ -392,7 +413,8 @@ const view = (node: Element, enclosing: OutlineEntry | undefined): ViewNode<Imag
     style: styleOf(node),
     render: renderOf(node, bookmark),
     placement: placementOf(node),
-    content: contentOf(node, inner, (nodes) => children(nodes, 'view', inner)),
+    background,
+    content: contentOf(node, inner, (nodes) => children(nodes, node.tag, inner)),
   };
 };
 

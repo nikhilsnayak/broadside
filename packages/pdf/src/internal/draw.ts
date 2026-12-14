@@ -16,7 +16,8 @@ import { resolveFont } from './font.ts';
 import type { Font, Glyph, Position } from './font.ts';
 import { objectFit } from './image/fit.ts';
 import type { Orientation } from './image/jpeg.ts';
-import type { Box, Laid, LaidImage, LaidPage, LaidText, Point, Radii } from './layout.ts';
+import type { LoadedImage } from './images.ts';
+import type { Box, Laid, LaidImage, LaidPage, LaidText, LaidView, Point, Radii } from './layout.ts';
 import { number } from './object.ts';
 import type { Transform } from './style.ts';
 import { objectReplacementCode } from './text/run.ts';
@@ -1057,7 +1058,7 @@ const place = (
   ctx.restore();
 };
 
-const image = (ctx: Canvas, { style, box, radii, image: loaded }: LaidImage) => {
+const image = (ctx: Canvas, { style, box, radii }: LaidView | LaidImage, loaded: LoadedImage) => {
   const { paddingTop, paddingRight, paddingBottom, paddingLeft } = box;
   const width = box.width - paddingLeft - paddingRight;
   const height = box.height - paddingTop - paddingBottom;
@@ -1099,7 +1100,9 @@ const node = (ctx: Canvas, laid: Laid) => {
     text(ctx, laid);
   } else {
     if (laid._tag === 'Image') {
-      image(ctx, laid);
+      image(ctx, laid, laid.image);
+    } else if (laid.background !== undefined) {
+      image(ctx, laid, laid.background);
     }
     ctx.save();
     ctx.translate(box.left, box.top);

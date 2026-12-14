@@ -5,11 +5,9 @@ links to them. Remove an entry once it's resolved.
 
 ## Unfinished work
 
-`@broadside/pdf` is being built in slices, each reviewed and committed on its own. Its package stays
-private until the last one lands. Its rules are in [Product](product.md#pdf) and the
-[PDF topics](README.md#find-the-owner).
-
-1. `ImageBackground` and SVG images.
+1. `@broadside/pdf` is private: its `package.json` sets `private`, so releases skip it. Making it
+   public adds it to the root README beside `@broadside/email`. Its rules are in
+   [Product](product.md#pdf) and the [PDF topics](README.md#find-the-owner).
 
 ## Open questions
 

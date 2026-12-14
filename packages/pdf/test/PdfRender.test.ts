@@ -87,7 +87,7 @@ describe('rendering', () => {
       );
       yield* dies(
         render((h) => h.document.children(h.page.children(h.page))),
-        'A page holds view, text, link and image elements, not page',
+        'A page holds view, text, link, image and imageBackground elements, not page',
       );
       yield* dies(
         render((h) => h.document.children(h.page.children(h.text.children(h.view)))),

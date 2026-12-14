@@ -1,6 +1,7 @@
 # PDF assets
 
-Owns how images are loaded, and fonts once custom fonts exist.
+Owns how images are loaded, for `h.image` and `h.imageBackground`, and fonts once custom fonts
+exist.
 
 The precedent is effect/ui's `HtmlImages` and `HtmlFiles`: services with a default that a layer
 replaces (`vendor/effect/packages/effect/src/ui/html`).

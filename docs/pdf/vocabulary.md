@@ -1,7 +1,7 @@
 # PDF vocabulary
 
 Owns the elements `@broadside/pdf` puts on `h`, their props and where text may go. `h.document`,
-`h.page`, `h.view`, `h.text`, `h.link` and `h.image` are built.
+`h.page`, `h.view`, `h.text`, `h.link`, `h.image` and `h.imageBackground` are built.
 
 The precedent is `@effect/ui-native` (`vendor/effect/packages/ui/native/src/Native.ts`), which
 declares its own `text` element. The reference is react-pdf's primitives and their types
@@ -9,10 +9,11 @@ declares its own `text` element. The reference is react-pdf's primitives and the
 
 - The vocabulary module is `Pdf.ts`, shaped like `Email.ts`.
 - The elements are react-pdf's primitives under lower-case names: `h.document`, `h.page`, `h.view`,
-  `h.text`, `h.image` and `h.link`. Their props keep react-pdf's names and values, with one prop
-  per fact: an alias react-pdf accepts beside another prop, such as `href` beside `src` on a link
-  or `source` beside `src` on an image, is left out, and props that only mean something together
-  are one value, so a model can't state something invalid.
+  `h.text`, `h.image`, `h.imageBackground` and `h.link`. Their props keep react-pdf's names and
+  values, with one prop per fact: an alias react-pdf accepts beside another prop, such as `href`
+  beside `src` on a link or `source` beside `src` on an image or image background, is left out,
+  and props that only mean something together are one value, so a model can't state something
+  invalid.
 - `h.text` is react-pdf's `Text` element, replacing effect/ui's text-node helper, as `ui-native`'s
   `text` does. Strings go where react-pdf allows them; anywhere else is rejected when the view is
   built, as in `ui-native`.
@@ -20,10 +21,11 @@ declares its own `text` element. The reference is react-pdf's primitives and the
   `ui-native` types its props; any other name doesn't compile. `.style()` merges into the `style`
   prop, a later call overriding and `undefined` removing a property.
 - A template's root is one `h.document`, whose children are pages. Pages, views and links hold
-  views, texts, links and images, and a text holds strings, texts, links and images, as in
-  react-pdf. A link may hold strings beside texts but not beside views, since react-pdf wraps
-  them in a text; react-pdf drops such strings, and the port dies instead. The renderer dies on
-  any other shape, since it's a programming error rather than a failure to report.
+  views, texts, links, images and image backgrounds, and so do image backgrounds; a text holds
+  strings, texts, links and images, as in react-pdf. A link may hold strings beside texts but not
+  beside views, since react-pdf wraps them in a text; react-pdf drops such strings, and the port
+  dies instead. The renderer dies on any other shape, since it's a programming error rather than
+  a failure to report.
 - `h.document` is the root. Its props are the document's metadata, with react-pdf's names: `title`,
   `author`, `subject`, `keywords`, `creator`, `producer`, `language`, `creationDate`,
   `modificationDate`, `pageMode` and `pageLayout`. There is no head module: react-pdf keeps metadata
@@ -44,10 +46,11 @@ declares its own `text` element. The reference is react-pdf's primitives and the
   A link is blue and underlined unless its style says otherwise. A link whose children include
   strings has them wrapped in a text, as react-pdf's link substitution does. Its
   clickable area is its box grown by `hitSlop`; inside a text, each run of its text is clickable.
-- `h.page`, `h.view`, `h.text`, `h.link` and `h.image` take react-pdf's `bookmark` prop, an entry
-  in the document outline that nests under the nearest element around it with one. It takes
-  react-pdf's object form only, without the string shorthand, and its type rules out `fit`
-  beside `top`, `left` or `zoom`, which react-pdf ignores; from untyped code, that is a defect.
+- `h.page`, `h.view`, `h.imageBackground`, `h.text`, `h.link` and `h.image` take react-pdf's
+  `bookmark` prop, an entry in the document outline that nests under the nearest element around
+  it with one. It takes react-pdf's object form only, without the string shorthand, and its type
+  rules out `fit` beside `top`, `left` or `zoom`, which react-pdf ignores; from untyped code, that
+  is a defect.
   The entry goes to the element's top left, measured from its parent as an `id` is; a nested
   text or a link inside a text goes to its text's.
 - Bookmarks differ from react-pdf where it misplaces entries: the port keeps an explicit `0` for
@@ -73,7 +76,14 @@ declares its own `text` element. The reference is react-pdf's primitives and the
   proportions. Like a nested text, it ignores its other props, except `bookmark`, which goes to
   its text. It loads and embeds as a block image does: [Assets](assets.md). An image in a
   text's `render` output is drawn, where react-pdf draws nothing.
-- `h.view`, `h.text`, `h.link` and `h.image` take react-pdf's `fixed`, `break`, `wrap` and
-  `minPresenceAhead` props, except `wrap` on an image, which never splits. `h.text` takes
-  `orphans` and `widows`, and `h.page` takes `wrap`. `h.view` and `h.text` take `render`, called
-  with `PageNumbers`: [Layout](layout.md) owns how they paginate.
+- `h.imageBackground` is a view with an image behind its children, as react-pdf's
+  `ImageBackground`. It takes a view's props and `src` as an image does, without react-pdf's
+  `imageStyle`, which react-pdf never reads, and `cache`. Its image fills its box inside the
+  padding, over its background color and borders and under its children, clipped by its radii,
+  and sized and placed by `objectFit` and `objectPosition`. Each piece of a split one draws the
+  whole image in its own box, as in react-pdf. It loads as an image does: [Assets](assets.md).
+- `h.view`, `h.imageBackground`, `h.text`, `h.link` and `h.image` take react-pdf's `fixed`,
+  `break`, `wrap` and `minPresenceAhead` props, except `wrap` on an image, which never splits.
+  `h.text` takes `orphans` and `widows`, and `h.page` takes `wrap`. `h.view`,
+  `h.imageBackground` and `h.text` take `render`, called with `PageNumbers`: [Layout](layout.md)
+  owns how they paginate.
