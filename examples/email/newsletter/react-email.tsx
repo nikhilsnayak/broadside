@@ -15,8 +15,8 @@ import {
 } from 'react-email';
 
 import { pairs } from '../shared/data.ts';
-import type { NewsletterProps } from '../shared/data.ts';
 import { Footer } from '../shared/footer/react-email.tsx';
+import type { NewsletterProps } from '../shared/schemas.ts';
 import { newsletter, styles } from '../shared/styles.ts';
 
 export const Newsletter = (props: typeof NewsletterProps.Type) => (

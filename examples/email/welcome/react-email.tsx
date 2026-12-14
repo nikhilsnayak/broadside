@@ -12,8 +12,8 @@ import {
   Text,
 } from 'react-email';
 
-import type { WelcomeProps } from '../shared/data.ts';
 import { Footer } from '../shared/footer/react-email.tsx';
+import type { WelcomeProps } from '../shared/schemas.ts';
 import { styles } from '../shared/styles.ts';
 
 export const Welcome = ({ name }: typeof WelcomeProps.Type) => (

@@ -13,8 +13,9 @@ import {
 } from '@broadside/email/kit';
 import * as Schema from 'effect/Schema';
 
-import { NewsletterProps, pairs } from '../shared/data.ts';
+import { pairs } from '../shared/data.ts';
 import { Footer } from '../shared/footer/broadside.ts';
+import { NewsletterProps } from '../shared/schemas.ts';
 import { newsletter, styles } from '../shared/styles.ts';
 
 export const Newsletter = Email.component({

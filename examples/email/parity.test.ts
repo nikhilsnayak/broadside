@@ -5,10 +5,11 @@ import type { ReactElement } from 'react';
 import { render } from 'react-email';
 
 import { Digest } from './digest/react-email.tsx';
-import { examples, props } from './examples.ts';
+import { examples } from './examples.ts';
 import { Invitation } from './invitation-rtl/react-email.tsx';
 import { Newsletter } from './newsletter/react-email.tsx';
 import { PasswordReset } from './password-reset/react-email.tsx';
+import { props } from './props.ts';
 import { Receipt } from './receipt/react-email.tsx';
 import { SecurityAlert } from './security-alert/react-email.tsx';
 import { Welcome } from './welcome/react-email.tsx';

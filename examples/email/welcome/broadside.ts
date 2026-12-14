@@ -2,8 +2,8 @@ import { Email, EmailHead } from '@broadside/email';
 import { Body, Button, Container, Heading, Img, Link, Section, Text } from '@broadside/email/kit';
 import * as Schema from 'effect/Schema';
 
-import { WelcomeProps } from '../shared/data.ts';
 import { Footer } from '../shared/footer/broadside.ts';
+import { WelcomeProps } from '../shared/schemas.ts';
 import { styles } from '../shared/styles.ts';
 
 export const Welcome = Email.component({

@@ -1,6 +1,6 @@
 import { Hr, Link, Section, Text } from 'react-email';
 
-import type { FooterProps } from '../data.ts';
+import type { FooterProps } from '../schemas.ts';
 import { styles } from '../styles.ts';
 
 export const Footer = ({ reason }: typeof FooterProps.Type) => (

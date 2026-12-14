@@ -2,7 +2,7 @@ import { Email } from '@broadside/email';
 import { Hr, Link, Section, Text } from '@broadside/email/kit';
 import * as Schema from 'effect/Schema';
 
-import { FooterProps } from '../data.ts';
+import { FooterProps } from '../schemas.ts';
 import { styles } from '../styles.ts';
 
 export const Footer = Email.component({

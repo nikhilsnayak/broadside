@@ -3,8 +3,8 @@ import { Body, Button, Container, Heading, Section, Text } from '@broadside/emai
 import * as Schema from 'effect/Schema';
 import * as Head from 'effect/ui/Head';
 
-import { SecurityAlertProps } from '../shared/data.ts';
 import { Footer } from '../shared/footer/broadside.ts';
+import { SecurityAlertProps } from '../shared/schemas.ts';
 import { alert, darkMode, styles } from '../shared/styles.ts';
 
 export const SecurityAlert = Email.component({

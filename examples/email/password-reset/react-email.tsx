@@ -12,8 +12,8 @@ import {
   Text,
 } from 'react-email';
 
-import type { PasswordResetProps } from '../shared/data.ts';
 import { Footer } from '../shared/footer/react-email.tsx';
+import type { PasswordResetProps } from '../shared/schemas.ts';
 import { code, styles } from '../shared/styles.ts';
 
 export const PasswordReset = (props: typeof PasswordResetProps.Type) => (

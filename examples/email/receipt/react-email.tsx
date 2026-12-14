@@ -14,8 +14,8 @@ import {
 } from 'react-email';
 
 import { price, total } from '../shared/data.ts';
-import type { ReceiptProps } from '../shared/data.ts';
 import { Footer } from '../shared/footer/react-email.tsx';
+import type { ReceiptProps } from '../shared/schemas.ts';
 import { receipt, styles } from '../shared/styles.ts';
 
 export const Receipt = (props: typeof ReceiptProps.Type) => (

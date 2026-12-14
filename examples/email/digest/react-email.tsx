@@ -1,7 +1,7 @@
 import { Body, Container, Head, Html, Markdown, Preview } from 'react-email';
 
-import type { DigestProps } from '../shared/data.ts';
 import { Footer } from '../shared/footer/react-email.tsx';
+import type { DigestProps } from '../shared/schemas.ts';
 import { styles } from '../shared/styles.ts';
 
 export const Digest = (props: typeof DigestProps.Type) => (

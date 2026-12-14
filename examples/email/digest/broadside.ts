@@ -2,8 +2,8 @@ import { Email, EmailHead } from '@broadside/email';
 import { Body, Container, Markdown } from '@broadside/email/kit';
 import * as Schema from 'effect/Schema';
 
-import { DigestProps } from '../shared/data.ts';
 import { Footer } from '../shared/footer/broadside.ts';
+import { DigestProps } from '../shared/schemas.ts';
 import { styles } from '../shared/styles.ts';
 
 export const Digest = Email.component({

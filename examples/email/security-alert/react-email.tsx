@@ -1,7 +1,7 @@
 import { Body, Button, Container, Head, Heading, Html, Preview, Section, Text } from 'react-email';
 
-import type { SecurityAlertProps } from '../shared/data.ts';
 import { Footer } from '../shared/footer/react-email.tsx';
+import type { SecurityAlertProps } from '../shared/schemas.ts';
 import { alert, darkMode, styles } from '../shared/styles.ts';
 
 const Row = ({ label, value }: { readonly label: string; readonly value: string }) => (

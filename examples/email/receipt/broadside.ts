@@ -12,8 +12,9 @@ import {
 } from '@broadside/email/kit';
 import * as Schema from 'effect/Schema';
 
-import { price, ReceiptProps, total } from '../shared/data.ts';
+import { price, total } from '../shared/data.ts';
 import { Footer } from '../shared/footer/broadside.ts';
+import { ReceiptProps } from '../shared/schemas.ts';
 import { receipt, styles } from '../shared/styles.ts';
 
 export const Receipt = Email.component({

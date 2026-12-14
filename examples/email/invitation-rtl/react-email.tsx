@@ -1,6 +1,6 @@
 import { Body, Button, Container, Head, Heading, Html, Preview, Section, Text } from 'react-email';
 
-import type { InvitationProps } from '../shared/data.ts';
+import type { InvitationProps } from '../shared/schemas.ts';
 import { styles } from '../shared/styles.ts';
 
 export const Invitation = (props: typeof InvitationProps.Type) => (
