@@ -50,16 +50,33 @@ function releaseVersion(name: string, vendor: Vendor) {
     return vendor.pinnedVersion;
   }
 
-  const version = execFileSync(
-    'pnpm',
-    ['config', 'get', `catalog[${JSON.stringify(vendor.catalogDependency)}]`],
-    {
-      encoding: 'utf8',
-    },
-  ).trim();
-  if (!exactRelease.test(version)) {
+  type Listed = { readonly version: string };
+  type Importer = Partial<
+    Record<'dependencies' | 'devDependencies' | 'peerDependencies', Record<string, Listed>>
+  >;
+  const importers: ReadonlyArray<Importer> = JSON.parse(
+    execFileSync(
+      'pnpm',
+      ['ls', vendor.catalogDependency, '--recursive', '--depth', '0', '--json', '--lockfile-only'],
+      { encoding: 'utf8' },
+    ),
+  );
+  const versions = new Set(
+    importers.flatMap((importer) =>
+      [importer.dependencies, importer.devDependencies, importer.peerDependencies].flatMap(
+        (listed) => listed?.[vendor.catalogDependency]?.version ?? [],
+      ),
+    ),
+  );
+  const [version, ...others] = versions;
+  if (others.length > 0) {
     throw new Error(
-      `Pin ${vendor.catalogDependency} to an exact release in the pnpm workspace catalog.`,
+      `${vendor.catalogDependency} is locked at several versions: ${[...versions].join(', ')}.`,
+    );
+  }
+  if (version === undefined || !exactRelease.test(version)) {
+    throw new Error(
+      `Install ${vendor.catalogDependency} from the pnpm workspace catalog to lock an exact release.`,
     );
   }
   return version;
