@@ -1,0 +1,143 @@
+// Ported from react-pdf's apps/examples/src/examples/resume, MIT License, Copyright (c) 2017-present Diego Muracciole.
+import { Document, Image, Link, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
+import type { ReactNode } from 'react';
+
+import { images } from '../shared/images.ts';
+import { metadata } from '../shared/metadata.ts';
+import { experienceData, type Layout, skills } from './data.ts';
+import { styles as values } from './styles.ts';
+
+const styles = StyleSheet.create(values);
+
+const Title = ({ children }: { readonly children: ReactNode }) => (
+  <Text style={styles.title}>{children}</Text>
+);
+
+const Item = ({ children }: { readonly children: ReactNode }) => (
+  <View style={styles.item}>
+    <Text style={styles.bulletPoint}>•</Text>
+    <Text style={styles.itemContent}>{children}</Text>
+  </View>
+);
+
+const Header = () => (
+  <View style={styles.header}>
+    <View style={styles.detailColumn}>
+      <Text style={styles.name}>Rowan Ashby</Text>
+      <Text style={styles.subtitle}>Starward Master</Text>
+    </View>
+    <View style={styles.linkColumn}>
+      <Link href="mailto:rowan@example.com" style={styles.link}>
+        rowan@example.com
+      </Link>
+    </View>
+  </View>
+);
+
+const Education = () => (
+  <View style={styles.education}>
+    <Title>Education</Title>
+    <Text style={styles.school}>Starward Academy</Text>
+    <Text style={styles.degree}>Starward Master</Text>
+    <Text style={styles.candidate}>A long, long time ago</Text>
+  </View>
+);
+
+const SkillEntry = ({
+  name,
+  entries,
+}: {
+  readonly name: string;
+  readonly entries: ReadonlyArray<string>;
+}) => (
+  <View>
+    <Text style={styles.skillTitle}>{name}</Text>
+    {entries.map((entry) => (
+      <Item key={entry}>{entry}</Item>
+    ))}
+  </View>
+);
+
+const Skills = () => (
+  <View>
+    <Title>Skills</Title>
+    <SkillEntry name="Combat Abilities" entries={skills} />
+  </View>
+);
+
+const ExperienceEntry = ({ company, date, details, position }: (typeof experienceData)[number]) => (
+  <View style={styles.entryContainer}>
+    <View style={styles.headerContainer}>
+      <View style={styles.entryLeftColumn}>
+        <Text style={styles.entryTitle}>{`${company} | ${position}`}</Text>
+      </View>
+      <View style={styles.entryRightColumn}>
+        <Text style={styles.date}>{date}</Text>
+      </View>
+    </View>
+    {details.map((detail) => (
+      <Item key={detail}>{detail}</Item>
+    ))}
+  </View>
+);
+
+const Experience = ({ layout }: { readonly layout: Layout }) => (
+  <View
+    style={layout === 'narrow' ? [styles.experience, styles.experienceNarrow] : styles.experience}
+  >
+    <Title>Experience</Title>
+    {experienceData.map((entry) => (
+      <ExperienceEntry key={entry.company + entry.position} {...entry} />
+    ))}
+  </View>
+);
+
+const leftColumnStyle = (layout: Layout) =>
+  layout === 'narrow'
+    ? [styles.leftColumn, styles.leftColumnNarrow]
+    : layout === 'landscape'
+      ? [styles.leftColumn, styles.leftColumnLandscape]
+      : styles.leftColumn;
+
+const ResumePage = ({
+  size,
+  layout,
+}: {
+  readonly size: 'A4' | [number, number];
+  readonly layout: Layout;
+}) => (
+  <Page
+    size={size}
+    orientation={layout === 'landscape' ? 'landscape' : 'portrait'}
+    style={styles.page}
+  >
+    <Header />
+    <View
+      style={layout === 'narrow' ? [styles.container, styles.containerNarrow] : styles.container}
+    >
+      <View style={leftColumnStyle(layout)}>
+        <Image src={images.portrait} style={styles.image} />
+        <Education />
+        <Skills />
+      </View>
+      <Experience layout={layout} />
+    </View>
+    <Text style={layout === 'landscape' ? [styles.footer, styles.footerLandscape] : styles.footer}>
+      This IS the candidate you are looking for
+    </Text>
+  </Page>
+);
+
+export const Resume = () => (
+  <Document
+    {...metadata}
+    author="Rowan Ashby"
+    keywords="awesome, resume, space opera"
+    subject="The resume of Rowan Ashby"
+    title="Resume"
+  >
+    <ResumePage size="A4" layout="portrait" />
+    <ResumePage size="A4" layout="landscape" />
+    <ResumePage size={[380, 1250]} layout="narrow" />
+  </Document>
+);

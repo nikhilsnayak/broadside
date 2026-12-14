@@ -4,19 +4,26 @@ Owns the example templates under `examples/`: what they are for, how they're lai
 compare with the projects ported. The precedent is `vendor/effect/examples/ui`: runnable examples
 as private workspace packages, so the root checks type-check and lint them.
 
-- `examples/email` is a private package holding one folder per example. A folder holds the
-  template written with Broadside, `broadside.ts`, and its twin written with react-email,
-  `react-email.tsx`, so the two read side by side. Data and props schemas they share live in
-  `shared/`, once.
-- The examples are generic templates for a made-up company, in a neutral palette. They don't copy
-  a real brand's emails, which rules out react-email's community templates; react-email's demo
-  templates all need Tailwind, which is left out: [Product](../product.md).
-- A parity test renders every example with both and asserts the same HTML and plain text. It runs
-  with the package's tests, so the examples also check parity against the published react-email,
-  not only the goldens. Before comparing, it removes from react-email's output only the
-  differences [Email rendering](../email/rendering.md#differences-from-react-email) lists.
-- react-email and React are dev dependencies of the example package only, pinned in the workspace
-  catalog, which also sets the react-email version vendored, and never dependencies of a
-  published package.
-- A `render` script writes each example to `out/`, which isn't committed, for opening in a
-  browser.
+- Each output format has one private package, `examples/email` and `examples/pdf`, holding one
+  folder per example. A folder holds the template written with Broadside, `broadside.ts`, and its
+  twin written for the project ported, `react-email.tsx` or `react-pdf.tsx`, so the two read side
+  by side. Data, styles and images they share live once, in `shared/` or the example's folder.
+- Email examples are generic templates for a made-up company, in a neutral palette. They don't
+  copy a real brand's emails, which rules out react-email's community templates; react-email's
+  demo templates all need Tailwind, which is left out: [Product](../product.md).
+- PDF examples port react-pdf's own examples that stay in scope, credited in each file, plus an
+  invoice. Custom fonts become standard ones, a left-out feature is rewritten with what's in scope,
+  such as media queries as explicit layout variants, and real names and URLs become made-up ones.
+  Images are committed files, passed to both sides as the same `data:` URLs, which both embed once
+  however often they're drawn.
+- A parity test renders every example with both and asserts the same output. It runs with the
+  package's tests, so the examples also check parity against the published projects, not only the
+  goldens.
+  - Email: the same HTML and plain text, after removing from react-email's output only the
+    differences [Email rendering](../email/rendering.md#differences-from-react-email) lists.
+  - PDF: the same bytes, compressed as react-pdf publishes them: [PDF rendering](../pdf/rendering.md#evidence).
+- The projects ported and React are dev dependencies of the example packages only, pinned in the
+  workspace catalog, and never dependencies of a published package. The catalog also sets the
+  react-email and react-pdf versions vendored.
+- A `render` script writes each example to `out/`, which isn't committed, for opening in a browser
+  or a PDF viewer.

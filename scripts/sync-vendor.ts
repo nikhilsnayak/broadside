@@ -24,7 +24,7 @@ const vendors = {
   },
   'react-pdf': {
     repository: 'https://github.com/diegomura/react-pdf.git',
-    pinnedVersion: '4.9.2',
+    catalogDependency: '@react-pdf/renderer',
     releaseTag: (version) => `@react-pdf/renderer@${version}`,
     prefix: 'vendor/react-pdf',
   },
@@ -50,9 +50,13 @@ function releaseVersion(name: string, vendor: Vendor) {
     return vendor.pinnedVersion;
   }
 
-  const version = execFileSync('pnpm', ['config', 'get', `catalog.${vendor.catalogDependency}`], {
-    encoding: 'utf8',
-  }).trim();
+  const version = execFileSync(
+    'pnpm',
+    ['config', 'get', `catalog[${JSON.stringify(vendor.catalogDependency)}]`],
+    {
+      encoding: 'utf8',
+    },
+  ).trim();
   if (!exactRelease.test(version)) {
     throw new Error(
       `Pin ${vendor.catalogDependency} to an exact release in the pnpm workspace catalog.`,

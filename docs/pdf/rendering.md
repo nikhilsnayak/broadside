@@ -58,10 +58,14 @@ pdfkit the same way behind an environment variable, and the goldens come from th
 `RP_FIX_LEFT` writes a bookmark's `left` as given, and `RP_SHARE_INLINE` embeds an image inside a
 text once, shared with block images.
 
+With compression on, the PDF examples match the published react-pdf's output byte for byte in
+Node, whose `CompressionStream` is zlib, as pdfkit's compressor is:
+[Examples](../engineering/examples.md).
+
 ## Differences from react-pdf
 
-- Compressed streams differ in their bytes, because the compressor differs; they decompress to the
-  same content.
+- On a runtime whose `CompressionStream` isn't zlib, compressed streams differ in their bytes;
+  they decompress to the same content.
 - `creator` and `producer` default to `@broadside/pdf`, not `react-pdf`.
 - `textIndent` takes units, such as `"1cm"`; react-pdf passes a unit string through and lays the
   text out at a width that isn't a number.

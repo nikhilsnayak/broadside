@@ -1,0 +1,55 @@
+import { assert, describe, it } from '@effect/vitest';
+import { type DocumentProps, renderToBuffer } from '@react-pdf/renderer';
+import { Effect } from 'effect';
+import type { ReactElement } from 'react';
+
+import { DuplicatedImages } from './duplicated-images/react-pdf.tsx';
+import { Ellipsis } from './ellipsis/react-pdf.tsx';
+import { examples } from './examples.ts';
+import { GoTo } from './go-to/react-pdf.tsx';
+import { ImageBackgroundExample } from './image-background/react-pdf.tsx';
+import { Invoice } from './invoice/react-pdf.tsx';
+import { JpgOrientation } from './jpg-orientation/react-pdf.tsx';
+import { Knobs } from './knobs/react-pdf.tsx';
+import { LinkExample } from './link/react-pdf.tsx';
+import { MinPresenceAhead } from './min-presence-ahead/react-pdf.tsx';
+import { MultilineText } from './multiline-text/react-pdf.tsx';
+import { ObjectFit } from './object-fit/react-pdf.tsx';
+import { PageWrap } from './page-wrap/react-pdf.tsx';
+import { QuickStart } from './quick-start/react-pdf.tsx';
+import { Resume } from './resume/react-pdf.tsx';
+import { SoftHyphens } from './soft-hyphens/react-pdf.tsx';
+import { TransformOrigin } from './transform-origin/react-pdf.tsx';
+
+const twins: Record<(typeof examples)[number]['name'], () => ReactElement<DocumentProps>> = {
+  'quick-start': QuickStart,
+  invoice: Invoice,
+  resume: Resume,
+  'page-wrap': PageWrap,
+  'min-presence-ahead': MinPresenceAhead,
+  'multiline-text': MultilineText,
+  ellipsis: Ellipsis,
+  'soft-hyphens': SoftHyphens,
+  knobs: Knobs,
+  'transform-origin': TransformOrigin,
+  link: LinkExample,
+  'go-to': GoTo,
+  'object-fit': ObjectFit,
+  'image-background': ImageBackgroundExample,
+  'jpg-orientation': JpgOrientation,
+  'duplicated-images': DuplicatedImages,
+};
+
+const latin1 = (bytes: Uint8Array) => Buffer.from(bytes).toString('latin1');
+
+describe('the examples render as their react-pdf twins do', () => {
+  for (const example of examples) {
+    it.effect(example.name, () =>
+      Effect.gen(function* () {
+        const pdf = yield* example.pdf;
+        const twin = yield* Effect.promise(() => renderToBuffer(twins[example.name]()));
+        assert.strictEqual(latin1(pdf), latin1(twin));
+      }),
+    );
+  }
+});

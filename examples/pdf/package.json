@@ -1,0 +1,25 @@
+{
+  "name": "@broadside/examples-pdf",
+  "version": "0.0.0",
+  "private": true,
+  "description": "PDF documents written with @broadside/pdf, each beside its react-pdf twin",
+  "type": "module",
+  "scripts": {
+    "render": "node render.ts",
+    "test": "vp test"
+  },
+  "dependencies": {
+    "@broadside/pdf": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@react-pdf/renderer": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}
