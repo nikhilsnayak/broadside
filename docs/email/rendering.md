@@ -89,5 +89,5 @@ between inline elements. Run a formatter over the string to read it.
 ## Evidence
 
 Tests take their expected output from react-email's spec snapshots, or from rendering the same email
-with the react-email version in `scripts/sync-vendor.ts`, and remove React's markers. Plain-text tests
+with the react-email version in the workspace catalog, and remove React's markers. Plain-text tests
 take theirs from react-email's `toPlainText` run on the HTML `render` writes for the same template.

@@ -18,7 +18,7 @@ const vendors = {
   },
   'react-email': {
     repository: 'https://github.com/resend/react-email.git',
-    pinnedVersion: '6.11.19',
+    catalogDependency: 'react-email',
     releaseTag: (version) => `react-email@${version}`,
     prefix: 'vendor/react-email',
   },

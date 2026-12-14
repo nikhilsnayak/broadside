@@ -7,8 +7,10 @@ kept live. Components are written with the builder `h`, no JSX.
 | ------------------------------------ | --------------------------------------------------------------------------- |
 | [`@broadside/email`](packages/email) | Email, as HTML and plain text: a port of [react-email](https://react.email) |
 
-Each package's README covers its modules and usage. [docs/](docs/README.md) holds the design intent,
-constraints and differences from the projects ported.
+Each package's README covers its modules and usage. [examples/email](examples/email) holds email
+templates written with Broadside, each beside its react-email twin, rendering the same HTML apart
+from the documented differences. [docs/](docs/README.md) holds the design intent, constraints and
+differences from the projects ported.
 
 ## Development
 

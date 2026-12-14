@@ -1,0 +1,26 @@
+{
+  "name": "@broadside/examples-email",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Email templates written with @broadside/email, each beside its react-email twin",
+  "type": "module",
+  "scripts": {
+    "render": "node render.ts",
+    "test": "vp test"
+  },
+  "dependencies": {
+    "@broadside/email": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-email": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}
