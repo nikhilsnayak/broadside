@@ -1,7 +1,7 @@
 import { Email, EmailHead } from '@broadside/email';
 import { Body, Button, Container, Heading, Section, Text } from '@broadside/email/kit';
-import { Schema } from 'effect';
-import { Head } from 'effect/ui';
+import * as Schema from 'effect/Schema';
+import * as Head from 'effect/ui/Head';
 
 import { SecurityAlertProps } from '../shared/data.ts';
 import { Footer } from '../shared/footer/broadside.ts';

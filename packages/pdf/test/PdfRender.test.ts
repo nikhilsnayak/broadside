@@ -1,6 +1,7 @@
 import { Pdf, PdfRender } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
-import { Effect, Schema } from 'effect';
+import * as Effect from 'effect/Effect';
+import * as Schema from 'effect/Schema';
 
 import { dies, fixed, latin1, render, template } from './utils/render.ts';
 

@@ -28,8 +28,11 @@
  * @stability experimental
  * @since 0.1.0
  */
-import { Cause, Data, Effect } from 'effect';
-import { type Component, Renderer } from 'effect/ui';
+import * as Cause from 'effect/Cause';
+import * as Data from 'effect/Data';
+import * as Effect from 'effect/Effect';
+import type { Component } from 'effect/ui';
+import * as Renderer from 'effect/ui/Renderer';
 
 import * as Email from './Email.ts';
 import { plainText as toPlainText } from './internal/plainText.ts';

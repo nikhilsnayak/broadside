@@ -6,7 +6,7 @@
  * @stability experimental
  * @since 0.1.0
  */
-import { View } from 'effect/ui';
+import * as View from 'effect/ui/View';
 
 import type * as Email from '../Email.ts';
 import { join, parse } from '../internal/style.ts';

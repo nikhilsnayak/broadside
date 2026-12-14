@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import type { Pdf } from '@broadside/pdf';
 import { PdfAssets } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
-import { Effect, Layer } from 'effect';
+import * as Effect from 'effect/Effect';
+import * as Layer from 'effect/Layer';
 
 import { fixed, matchesFixture, render } from './utils/render.ts';
 

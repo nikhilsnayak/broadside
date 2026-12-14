@@ -1,6 +1,6 @@
 import { assert, describe, it } from '@effect/vitest';
 import { type DocumentProps, renderToBuffer } from '@react-pdf/renderer';
-import { Effect } from 'effect';
+import * as Effect from 'effect/Effect';
 import type { ReactElement } from 'react';
 
 import { DuplicatedImages } from './duplicated-images/react-pdf.tsx';

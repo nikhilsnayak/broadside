@@ -1,6 +1,6 @@
 import type { Pdf } from '@broadside/pdf';
 import { describe, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import * as Effect from 'effect/Effect';
 
 import { dies, fixed, matchesFixture, render } from './utils/render.ts';
 

@@ -2,7 +2,7 @@
 // node/splitNode, node/getWrap, text/splitText, text/lineIndexAtHeight, page/getWrapArea and
 // page/getContentArea), MIT License, Copyright (c) 2017-present Diego Muracciole.
 
-import { Effect } from 'effect';
+import * as Effect from 'effect/Effect';
 
 import type { PageNumbers } from '../Pdf.ts';
 import type { Flow, FlowText, FlowView } from './float.ts';

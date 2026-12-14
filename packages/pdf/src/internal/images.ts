@@ -2,7 +2,8 @@
 // (packages/layout/src/image/getSource, image/fetchImage), MIT License,
 // Copyright (c) 2017-present Diego Muracciole.
 
-import { Cache, Effect } from 'effect';
+import * as Cache from 'effect/Cache';
+import * as Effect from 'effect/Effect';
 
 import type { ImageCandidate, ImageSet } from '../Pdf.ts';
 import type { ImageRequest, ImageSource } from '../PdfAssets.ts';

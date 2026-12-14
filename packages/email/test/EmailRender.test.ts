@@ -14,8 +14,14 @@ import {
   Text,
 } from '@broadside/email/kit';
 import { assert, describe, it } from '@effect/vitest';
-import { Effect, Layer, Schema } from 'effect';
-import { Component, Feature, Head, UiSchema, type View } from 'effect/ui';
+import * as Effect from 'effect/Effect';
+import * as Layer from 'effect/Layer';
+import * as Schema from 'effect/Schema';
+import type { View } from 'effect/ui';
+import * as Component from 'effect/ui/Component';
+import * as Feature from 'effect/ui/Feature';
+import * as Head from 'effect/ui/Head';
+import * as UiSchema from 'effect/ui/UiSchema';
 
 const pad = (count: number) => ' ‌​‍﻿'.repeat(count);
 

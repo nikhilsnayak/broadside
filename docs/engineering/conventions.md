@@ -18,6 +18,11 @@ precedent the owning topic names and follow it; say which one a change follows.
   package ships `dist/` and `src/`, so go-to-definition lands on the source.
 - The catalog gives `effect` as a range, `^4.2.1`: `catalog:` publishes the catalog's text, so it
   is the peer range users see.
+- Code imports Effect by module, `import * as Effect from 'effect/Effect'` or
+  `effect/ui/Component`, never from a barrel such as `effect`, `effect/ui` or
+  `@effect/platform-node`: a barrel loads every module it re-exports, which doubles the time to
+  import a package. Type-only imports may name a barrel, since they're erased. JSDoc and Markdown
+  snippets may use barrels, as effect's own docs do.
 - Tests live in `test/` and import the package by its name, as effect's packages do.
 - `@broadside/email` has no third-party runtime dependencies, as effect/ui has none.
   `@broadside/pdf` has one, `yoga-layout`: matching react-pdf's layout needs react-pdf's flexbox

@@ -1,7 +1,7 @@
 // Ported from png-js (lib/png-js.js), MIT License, Copyright (c) 2017 Devon Govett, and
 // pdfkit's `PNGImage` (lib/image/png.js), MIT License, Copyright (c) 2014 Devon Govett.
 
-import { Effect } from 'effect';
+import * as Effect from 'effect/Effect';
 
 import type { Dictionary } from '../object.ts';
 import type { ImageObjects } from '../writer.ts';

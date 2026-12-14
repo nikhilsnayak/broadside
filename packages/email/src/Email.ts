@@ -26,8 +26,9 @@
  * @stability experimental
  * @since 0.1.0
  */
-import { Context } from 'effect';
-import { Component, View } from 'effect/ui';
+import * as Context from 'effect/Context';
+import * as Component from 'effect/ui/Component';
+import * as View from 'effect/ui/View';
 
 import * as EmailHead from './EmailHead.ts';
 import type { CssProperty } from './internal/cssProperty.ts';

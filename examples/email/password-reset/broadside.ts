@@ -1,6 +1,6 @@
 import { Email, EmailHead } from '@broadside/email';
 import { Body, Button, CodeInline, Container, Heading, Link, Text } from '@broadside/email/kit';
-import { Schema } from 'effect';
+import * as Schema from 'effect/Schema';
 
 import { PasswordResetProps } from '../shared/data.ts';
 import { Footer } from '../shared/footer/broadside.ts';

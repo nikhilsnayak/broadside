@@ -4,7 +4,7 @@
 // steps/resolveOrigins, steps/resolveZIndex, yoga and node), MIT License, Copyright (c)
 // 2017-present Diego Muracciole.
 
-import { Effect } from 'effect';
+import * as Effect from 'effect/Effect';
 import {
   Align,
   Display,

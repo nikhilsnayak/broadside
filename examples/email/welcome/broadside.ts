@@ -1,6 +1,6 @@
 import { Email, EmailHead } from '@broadside/email';
 import { Body, Button, Container, Heading, Img, Link, Section, Text } from '@broadside/email/kit';
-import { Schema } from 'effect';
+import * as Schema from 'effect/Schema';
 
 import { WelcomeProps } from '../shared/data.ts';
 import { Footer } from '../shared/footer/broadside.ts';

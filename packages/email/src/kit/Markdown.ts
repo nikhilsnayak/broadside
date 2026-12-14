@@ -6,9 +6,10 @@
  * @stability experimental
  * @since 0.1.0
  */
-import { Option } from 'effect';
-import { View } from 'effect/ui';
-import { type Markdown as Md, MarkdownParser } from 'effect/ui/html';
+import * as Option from 'effect/Option';
+import type { Markdown as Md } from 'effect/ui/html';
+import * as MarkdownParser from 'effect/ui/html/MarkdownParser';
+import * as View from 'effect/ui/View';
 
 import type * as Email from '../Email.ts';
 

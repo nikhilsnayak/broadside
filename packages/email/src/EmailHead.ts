@@ -1,3 +1,4 @@
+import type { View } from 'effect/ui';
 /**
  * The email vocabulary's head: the preview text, web fonts, meta tags, inline
  * styles, and the `lang` and `dir` attributes of `<html>`, on top of the
@@ -43,7 +44,7 @@
  * @stability experimental
  * @since 0.1.0
  */
-import { Head, type View } from 'effect/ui';
+import * as Head from 'effect/ui/Head';
 
 import * as headFold from './internal/headFold.ts';
 

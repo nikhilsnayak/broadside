@@ -1,7 +1,10 @@
 import { Email, EmailHead } from '@broadside/email';
 import { assert, describe, it } from '@effect/vitest';
-import { Effect, Schema } from 'effect';
-import { Component, Head, Renderer } from 'effect/ui';
+import * as Effect from 'effect/Effect';
+import * as Schema from 'effect/Schema';
+import * as Component from 'effect/ui/Component';
+import * as Head from 'effect/ui/Head';
+import * as Renderer from 'effect/ui/Renderer';
 
 const at = (
   path: string,

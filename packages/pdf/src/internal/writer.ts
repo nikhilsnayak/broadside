@@ -3,8 +3,8 @@
 // lib/outline.js, lib/font.js, lib/font/standard.js, lib/security.js),
 // MIT License, Copyright (c) 2014 Devon Govett.
 
-import { Effect } from 'effect';
-import { Digest } from 'effect/crypto';
+import * as Digest from 'effect/crypto/Digest';
+import * as Effect from 'effect/Effect';
 
 import type { PageLayout, PageMode } from '../Pdf.ts';
 import { convert, latin1, NameTree, number, PdfRef, PdfString } from './object.ts';

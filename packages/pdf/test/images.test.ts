@@ -3,8 +3,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { PdfAssets } from '@broadside/pdf';
 import type { Pdf } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
-import { Effect, FileSystem, Layer, Path } from 'effect';
-import { HttpClient, HttpClientResponse } from 'effect/http';
+import * as Effect from 'effect/Effect';
+import * as FileSystem from 'effect/FileSystem';
+import * as HttpClient from 'effect/http/HttpClient';
+import * as HttpClientResponse from 'effect/http/HttpClientResponse';
+import * as Layer from 'effect/Layer';
+import * as Path from 'effect/Path';
 import { vi } from 'vite-plus/test';
 
 import { dies, fixed, matchesFixture, render } from './utils/render.ts';

@@ -27,8 +27,13 @@
  * @stability experimental
  * @since 0.1.0
  */
-import { Cause, Clock, Data, Effect, Schema } from 'effect';
-import { type Component, Renderer, type View } from 'effect/ui';
+import * as Cause from 'effect/Cause';
+import * as Clock from 'effect/Clock';
+import * as Data from 'effect/Data';
+import * as Effect from 'effect/Effect';
+import * as Schema from 'effect/Schema';
+import type { Component, View } from 'effect/ui';
+import * as Renderer from 'effect/ui/Renderer';
 
 import { drawPages } from './internal/draw.ts';
 import { hyphenator } from './internal/hyphenation/hyphenate.ts';

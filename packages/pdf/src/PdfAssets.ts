@@ -5,8 +5,13 @@
  * @stability experimental
  * @since 0.1.0
  */
-import { Context, Data, Effect, FileSystem, Layer, Path } from 'effect';
+import * as Context from 'effect/Context';
+import * as Data from 'effect/Data';
+import * as Effect from 'effect/Effect';
+import * as FileSystem from 'effect/FileSystem';
 import { HttpBody, HttpClient, HttpClientRequest } from 'effect/http';
+import * as Layer from 'effect/Layer';
+import * as Path from 'effect/Path';
 
 import { owned, reasonOf } from './internal/bytes.ts';
 

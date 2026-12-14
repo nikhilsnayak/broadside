@@ -1,5 +1,5 @@
 import { Pdf } from '@broadside/pdf';
-import { Schema } from 'effect';
+import * as Schema from 'effect/Schema';
 
 import { images } from '../shared/images.ts';
 import { metadata } from '../shared/metadata.ts';

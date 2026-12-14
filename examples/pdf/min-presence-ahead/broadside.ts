@@ -1,6 +1,6 @@
 // Ported from react-pdf's apps/examples/src/examples/min-presence-ahead, MIT License, Copyright (c) 2017-present Diego Muracciole.
 import { Pdf } from '@broadside/pdf';
-import { Schema } from 'effect';
+import * as Schema from 'effect/Schema';
 
 import { metadata } from '../shared/metadata.ts';
 import { palette } from './data.ts';

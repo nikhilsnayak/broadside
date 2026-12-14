@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 
 import { Pdf, PdfAssets } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
-import { Effect, Layer, Logger, Schema } from 'effect';
+import * as Effect from 'effect/Effect';
+import * as Layer from 'effect/Layer';
+import * as Logger from 'effect/Logger';
+import * as Schema from 'effect/Schema';
 
 import { dies, fixed, matchesFixture, render } from './utils/render.ts';
 

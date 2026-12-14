@@ -1,7 +1,7 @@
 import { write } from '@broadside/pdf/internal/writer';
 import type { Document, Info, Page } from '@broadside/pdf/internal/writer';
 import { assert, describe, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import * as Effect from 'effect/Effect';
 
 import { latin1 } from '../utils/render.ts';
 

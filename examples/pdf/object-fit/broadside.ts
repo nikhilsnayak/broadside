@@ -1,6 +1,6 @@
 // Ported from react-pdf's apps/examples/src/examples/object-fit, MIT License, Copyright (c) 2017-present Diego Muracciole.
 import { Pdf } from '@broadside/pdf';
-import { Schema } from 'effect';
+import * as Schema from 'effect/Schema';
 
 import { images } from '../shared/images.ts';
 import { metadata } from '../shared/metadata.ts';

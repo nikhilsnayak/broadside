@@ -2,7 +2,10 @@ import { readFile } from 'node:fs/promises';
 
 import { Pdf, PdfRender } from '@broadside/pdf';
 import { assert } from '@effect/vitest';
-import { Cause, Effect, Exit, Schema } from 'effect';
+import * as Cause from 'effect/Cause';
+import * as Effect from 'effect/Effect';
+import * as Exit from 'effect/Exit';
+import * as Schema from 'effect/Schema';
 import type { View } from 'effect/ui';
 
 export type Template = (h: Pdf.H<never>) => View.Content<never, never>;
