@@ -10,6 +10,9 @@ The references are react-pdf's `render` package and the parts of pdfkit it drive
   `Effect<Uint8Array, RenderError | PdfAssets.AssetError, R>`: the finished file. It waits for
   everything and fails as [`EmailRender.render`](../email/rendering.md#waiting-and-failure) does.
   `compress`, on by default, compresses the content streams.
+- Each render is a `PdfRender.render` span. Email renders have
+  [none](../email/rendering.md#tracing): there a span is a measurable part of the time, while a PDF
+  takes tens of milliseconds.
 - `creationDate` defaults to the `Clock`'s time, so a test with `TestClock` renders the same bytes
   each run.
 - Drawing produces each page's content as a list of PDF operators, a value the writer then

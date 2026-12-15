@@ -80,21 +80,29 @@ export interface Options {
   readonly compress?: boolean | undefined;
 }
 
-const rendered = (view: (h: Pdf.H<never>) => View.Content<never>) =>
-  Renderer.prerender(
-    Pdf.component({ name: 'Render', model: Schema.Struct({}), message: Schema.Never }).make({
-      init: () => ({}),
-      update: {},
-      view,
-    }),
-    {},
-    { budget: 'Infinity', elements: [Pdf.name] },
-  ).pipe(
+const prerender = <Name extends string, Props, Model, Msg, Events, R, RP = never>(
+  component: Component.Members<Name, Props, Model, Msg, Events, R, Pdf.Elements, any>,
+  props: Component.PropsInput<Props, never, RP>,
+) =>
+  Renderer.prerender(component, props, { budget: 'Infinity', elements: [Pdf.name] }).pipe(
     Effect.filterOrFail(
       (result) => result.failures.length === 0,
       (result) => new RenderError({ failures: result.failures }),
     ),
-    Effect.map((result) => inner(result.nodes)),
+    Effect.map((result) => result.nodes),
+  );
+
+const rendered = (view: (h: Pdf.H<never>) => View.Content<never>) =>
+  Effect.map(
+    prerender(
+      Pdf.component({ name: 'Render', model: Schema.Struct({}), message: Schema.Never }).make({
+        init: () => ({}),
+        update: {},
+        view,
+      }),
+      {},
+    ),
+    inner,
   );
 
 const resolver = (images: ImageLoader): Resolver<RenderError | AssetError> => ({
@@ -152,49 +160,48 @@ const resolver = (images: ImageLoader): Resolver<RenderError | AssetError> => ({
  * @category constructors
  * @since 0.1.0
  */
-export const render = <Name extends string, Props, Model, Msg, Events, R, RP = never>(
+export const render = Effect.fn('PdfRender.render')(function* <
+  Name extends string,
+  Props,
+  Model,
+  Msg,
+  Events,
+  R,
+  RP = never,
+>(
   component: Component.Members<Name, Props, Model, Msg, Events, R, Pdf.Elements, any>,
   props: Component.PropsInput<Props, never, RP>,
   options?: Options,
-): Effect.Effect<Uint8Array, RenderError | AssetError, R | RP> =>
-  Effect.gen(function* () {
-    const rendered = yield* Renderer.prerender(component, props, {
-      budget: 'Infinity',
-      elements: [Pdf.name],
-    }).pipe(
-      Effect.filterOrFail(
-        (rendered) => rendered.failures.length === 0,
-        (rendered) => new RenderError({ failures: rendered.failures }),
-      ),
-    );
-    const images = yield* makeImageLoader;
-    const document = yield* images.tree(tree(rendered.nodes));
-    const engine = yield* loadEngine;
-    const hyphenate = hyphenator();
-    const now = yield* Clock.currentTimeMillis;
-    const laid = yield* paginateDocument(
-      resolver(images),
-      document.pages.map((page) => preparePage(engine, hyphenate, page)),
-    );
-    const { props: info } = document;
-    return yield* write(
-      {
-        info: {
-          Producer: info.producer ?? '@broadside/pdf',
-          Creator: info.creator ?? '@broadside/pdf',
-          CreationDate: info.creationDate ?? new Date(now),
-          Title: info.title,
-          Author: info.author,
-          Subject: info.subject,
-          Keywords: info.keywords,
-          ModificationDate: info.modificationDate,
-        },
-        lang: info.language,
-        pageLayout: info.pageLayout,
-        pageMode: info.pageMode,
-        pages: drawPages(laid),
-        outline: outlineOf(laid),
+): Effect.fn.Return<Uint8Array, RenderError | AssetError, R | RP> {
+  const nodes = yield* prerender(component, props);
+  const images = yield* makeImageLoader;
+  const document = yield* images.tree(tree(nodes));
+  const engine = yield* loadEngine;
+  const hyphenate = hyphenator();
+  const now = yield* Clock.currentTimeMillis;
+  const laid = yield* paginateDocument(
+    resolver(images),
+    document.pages.map((page) => preparePage(engine, hyphenate, page)),
+  );
+  const { props: info } = document;
+  return yield* write(
+    {
+      info: {
+        Producer: info.producer ?? '@broadside/pdf',
+        Creator: info.creator ?? '@broadside/pdf',
+        CreationDate: info.creationDate ?? new Date(now),
+        Title: info.title,
+        Author: info.author,
+        Subject: info.subject,
+        Keywords: info.keywords,
+        ModificationDate: info.modificationDate,
       },
-      { compress: options?.compress ?? true },
-    );
-  });
+      lang: info.language,
+      pageLayout: info.pageLayout,
+      pageMode: info.pageMode,
+      pages: drawPages(laid),
+      outline: outlineOf(laid),
+    },
+    { compress: options?.compress ?? true },
+  );
+});

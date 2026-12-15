@@ -2,6 +2,7 @@ import { Pdf, PdfRender } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 import * as Schema from 'effect/Schema';
+import * as Tracer from 'effect/Tracer';
 
 import { dies, fixed, latin1, render, template } from './utils/render.ts';
 
@@ -23,6 +24,26 @@ describe('rendering', () => {
         {},
       );
       assert.include(latin1(bytes), '/Filter /FlateDecode');
+    }),
+  );
+
+  it.effect('runs in one PdfRender.render span', () =>
+    Effect.gen(function* () {
+      const spans: Array<string> = [];
+      yield* render((h) => h.document.children(h.page)).pipe(
+        Effect.withTracer(
+          Tracer.make({
+            span: (options) => {
+              spans.push(options.name);
+              return new Tracer.NativeSpan(options);
+            },
+          }),
+        ),
+      );
+      assert.deepStrictEqual(
+        spans.filter((name) => name.startsWith('PdfRender')),
+        ['PdfRender.render'],
+      );
     }),
   );
 
