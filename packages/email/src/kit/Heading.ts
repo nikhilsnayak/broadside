@@ -94,15 +94,8 @@ const marginOf = (props: HeadingProps): Partial<Record<Margin, string>> =>
  * ```ts
  * import { Email } from "@broadside/email"
  * import { Body, Heading } from "@broadside/email/kit"
- * import { Schema } from "effect"
  *
- * const Welcome = Email.component({
- *   name: "Welcome",
- *   model: Schema.Struct({}),
- *   message: Schema.Never
- * }).make({
- *   init: () => ({}),
- *   update: {},
+ * const Welcome = Email.template({ name: "Welcome" }).make({
  *   view: (h) =>
  *     Body(h).children(Heading(h, { props: { as: "h2", mx: "auto", my: 24 } }).children("Welcome"))
  * })

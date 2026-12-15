@@ -1,18 +1,13 @@
 import { Email } from '@broadside/email';
 import { Hr, Link, Section, Text } from '@broadside/email/kit';
-import * as Schema from 'effect/Schema';
 
 import { FooterProps } from '../schemas.ts';
 import { styles } from '../styles.ts';
 
-export const Footer = Email.component({
+export const Footer = Email.template({
   name: 'Footer',
   props: FooterProps,
-  model: Schema.Struct({}),
-  message: Schema.Never,
 }).make({
-  init: () => ({}),
-  update: {},
   view: (h) =>
     Section(h).children(
       Hr(h).style(styles.hr),

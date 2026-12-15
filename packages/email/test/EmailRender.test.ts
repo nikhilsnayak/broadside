@@ -65,13 +65,7 @@ const reactEmail = {
 const template = (
   view: (h: Email.H<never>) => View.Content<never, never>,
   head: () => ReadonlyArray<EmailHead.Entry> = () => [],
-) =>
-  Email.component({ name: 'Template', model: Schema.Struct({}), message: Schema.Never }).make({
-    init: () => ({}),
-    update: {},
-    head,
-    view,
-  });
+) => Email.template({ name: 'Template' }).make({ head, view });
 
 const rendered = (...args: Parameters<typeof template>) =>
   EmailRender.render(template(...args), {});
@@ -248,11 +242,9 @@ describe('render', () => {
 
   it.effect("writes a child template's markup in place", () =>
     Effect.gen(function* () {
-      const Footer = Email.component({
-        name: 'Footer',
-        model: Schema.Struct({}),
-        message: Schema.Never,
-      }).make({ init: () => ({}), update: {}, view: (h) => h.p('Unsubscribe') });
+      const Footer = Email.template({ name: 'Footer' }).make({
+        view: (h) => h.p('Unsubscribe'),
+      });
       const html = yield* rendered((h) => h.body(h.p('Hi'), Footer(h, {}), h.p('Bye')));
       assert.strictEqual(html, documentOf('<body><p>Hi</p><p>Unsubscribe</p><p>Bye</p></body>'));
     }),
@@ -387,10 +379,11 @@ describe('renderParts', () => {
   it.effect('gives what render and plainText give, from one init', () =>
     Effect.gen(function* () {
       let inits = 0;
-      const Counted = Email.component({
+      const Counted = Component.define({
         name: 'Counted',
         model: Schema.Struct({}),
         message: Schema.Never,
+        elements: Email.vocabulary,
       }).make({
         init: () => {
           inits++;
@@ -428,19 +421,11 @@ describe('waiting and failing', () => {
     events: Schema.Never,
   }) {}
 
-  const PanelLive = Email.component({
-    name: 'PanelLive',
-    model: Schema.Struct({}),
-    message: Schema.Never,
-  }).make({ init: () => ({}), update: {}, view: (h) => h.p('panel') });
+  const PanelLive = Email.template({ name: 'PanelLive' }).make({
+    view: (h) => h.p('panel'),
+  });
 
-  const Page = Email.component({
-    name: 'Page',
-    model: Schema.Struct({}),
-    message: Schema.Never,
-  }).make({
-    init: () => ({}),
-    update: {},
+  const Page = Email.template({ name: 'Page' }).make({
     view: (h) => h.body(Panel.render(h, { key: 'p', props: {}, fallback: () => h.p('fallback') })),
   });
 
@@ -469,13 +454,7 @@ describe('waiting and failing', () => {
 
   it.effect('fails with every instance that failed, and its cause', () =>
     Effect.gen(function* () {
-      const Broken = Email.component({
-        name: 'Broken',
-        model: Schema.Struct({}),
-        message: Schema.Never,
-      }).make({
-        init: () => ({}),
-        update: {},
+      const Broken = Email.template({ name: 'Broken' }).make({
         view: () => {
           throw new Error('boom');
         },
@@ -515,7 +494,12 @@ describe('waiting and failing', () => {
     Effect.gen(function* () {
       const PageMessage = UiSchema.TaggedEnum({ FailedPanel: {} });
       const Handled = Component.provide(
-        Email.component({ name: 'Handled', model: Schema.Struct({}), message: PageMessage }).make({
+        Component.define({
+          name: 'Handled',
+          model: Schema.Struct({}),
+          message: PageMessage,
+          elements: Email.vocabulary,
+        }).make({
           init: () => ({}),
           update: ($) => $.model,
           view: (h) =>
@@ -752,13 +736,7 @@ describe('plainText', () => {
 
   it.effect('fails as render does', () =>
     Effect.gen(function* () {
-      const Broken = Email.component({
-        name: 'Broken',
-        model: Schema.Struct({}),
-        message: Schema.Never,
-      }).make({
-        init: () => ({}),
-        update: {},
+      const Broken = Email.template({ name: 'Broken' }).make({
         view: () => {
           throw new Error('boom');
         },

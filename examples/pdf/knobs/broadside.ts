@@ -1,6 +1,5 @@
 // Ported from react-pdf's apps/examples/src/examples/knobs, MIT License, Copyright (c) 2017-present Diego Muracciole.
 import { Pdf } from '@broadside/pdf';
-import * as Schema from 'effect/Schema';
 
 import { metadata } from '../shared/metadata.ts';
 import { styles } from './styles.ts';
@@ -21,13 +20,7 @@ const slider = (h: Pdf.H<never>, value: number) =>
       h.text.style(styles.endLabel).children('100%'),
     );
 
-export const Knobs = Pdf.component({
-  name: 'Knobs',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+export const Knobs = Pdf.template({ name: 'Knobs' }).make({
   view: (h) =>
     h.document.props(metadata).children(
       h.page

@@ -1,6 +1,5 @@
 // Ported from react-pdf's apps/examples/src/examples/go-to, MIT License, Copyright (c) 2017-present Diego Muracciole.
 import { Pdf } from '@broadside/pdf';
-import * as Schema from 'effect/Schema';
 
 import { images } from '../shared/images.ts';
 import { metadata } from '../shared/metadata.ts';
@@ -8,13 +7,7 @@ import { styles } from './styles.ts';
 
 const page = (h: Pdf.H<never>) => h.page.props({ size: 'A4' }).style(styles.page);
 
-export const GoTo = Pdf.component({
-  name: 'GoTo',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+export const GoTo = Pdf.template({ name: 'GoTo' }).make({
   view: (h) =>
     h.document
       .props(metadata)

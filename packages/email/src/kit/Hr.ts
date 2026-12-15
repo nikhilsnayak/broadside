@@ -32,15 +32,8 @@ import type * as Email from '../Email.ts';
  * ```ts
  * import { Email } from "@broadside/email"
  * import { Body, Hr } from "@broadside/email/kit"
- * import { Schema } from "effect"
  *
- * const Divided = Email.component({
- *   name: "Divided",
- *   model: Schema.Struct({}),
- *   message: Schema.Never
- * }).make({
- *   init: () => ({}),
- *   update: {},
+ * const Divided = Email.template({ name: "Divided" }).make({
  *   view: (h) =>
  *     Body(h).children(h.p("Above"), Hr(h).style({ borderTop: "2px solid red" }), h.p("Below"))
  * })

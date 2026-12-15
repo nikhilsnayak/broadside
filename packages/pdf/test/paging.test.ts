@@ -5,7 +5,6 @@ import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 import * as Logger from 'effect/Logger';
-import * as Schema from 'effect/Schema';
 
 import { dies, fixed, matchesFixture, render } from './utils/render.ts';
 
@@ -388,13 +387,7 @@ describe('page breaking', () => {
 
   it.effect('fails with RenderError when render output fails', () =>
     Effect.gen(function* () {
-      const Broken = Pdf.component({
-        name: 'Broken',
-        model: Schema.Struct({}),
-        message: Schema.Never,
-      }).make({
-        init: () => ({}),
-        update: {},
+      const Broken = Pdf.template({ name: 'Broken' }).make({
         view: () => {
           throw new Error('boom');
         },

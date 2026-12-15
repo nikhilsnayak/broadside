@@ -45,15 +45,8 @@ const spacing = ['margin', 'padding'].flatMap((side) => [
  * ```ts
  * import { Email } from "@broadside/email"
  * import { Body } from "@broadside/email/kit"
- * import { Schema } from "effect"
  *
- * const Welcome = Email.component({
- *   name: "Welcome",
- *   model: Schema.Struct({}),
- *   message: Schema.Never
- * }).make({
- *   init: () => ({}),
- *   update: {},
+ * const Welcome = Email.template({ name: "Welcome" }).make({
  *   view: (h) => Body(h).style({ backgroundColor: "#f6f9fc" }).children(h.p("Hi"))
  * })
  * ```

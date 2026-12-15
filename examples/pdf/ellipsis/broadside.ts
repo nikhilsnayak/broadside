@@ -1,6 +1,5 @@
 // Ported from react-pdf's apps/examples/src/examples/ellipsis, MIT License, Copyright (c) 2017-present Diego Muracciole.
 import { Pdf } from '@broadside/pdf';
-import * as Schema from 'effect/Schema';
 
 import { metadata } from '../shared/metadata.ts';
 import { longText, sampleText } from './data.ts';
@@ -26,13 +25,7 @@ const linesCard = (h: Pdf.H<never>, maxLines: number) =>
       h.text.style({ ...styles.ellipsisText, maxLines }).children(longText),
     );
 
-export const Ellipsis = Pdf.component({
-  name: 'Ellipsis',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+export const Ellipsis = Pdf.template({ name: 'Ellipsis' }).make({
   view: (h) =>
     h.document
       .props(metadata)

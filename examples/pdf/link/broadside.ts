@@ -1,17 +1,10 @@
 // Ported from react-pdf's apps/examples/src/examples/link, MIT License, Copyright (c) 2017-present Diego Muracciole.
 import { Pdf } from '@broadside/pdf';
-import * as Schema from 'effect/Schema';
 
 import { metadata } from '../shared/metadata.ts';
 import { styles } from './styles.ts';
 
-export const LinkExample = Pdf.component({
-  name: 'LinkExample',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+export const LinkExample = Pdf.template({ name: 'LinkExample' }).make({
   view: (h) =>
     h.document.props(metadata).children(
       h.page.style(styles.page).children(

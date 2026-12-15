@@ -1,6 +1,5 @@
 // Ported from react-pdf's apps/examples/src/examples/transform-origin, MIT License, Copyright (c) 2017-present Diego Muracciole.
 import { Pdf } from '@broadside/pdf';
-import * as Schema from 'effect/Schema';
 
 import { metadata } from '../shared/metadata.ts';
 import { origins } from './data.ts';
@@ -14,13 +13,7 @@ const box = (h: Pdf.H<never>, origin: string) =>
       h.view.props({ debug: true }).style({ ...styles.box, transformOrigin: origin }),
     );
 
-export const TransformOrigin = Pdf.component({
-  name: 'TransformOrigin',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+export const TransformOrigin = Pdf.template({ name: 'TransformOrigin' }).make({
   view: (h) =>
     h.document
       .props(metadata)

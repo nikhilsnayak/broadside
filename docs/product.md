@@ -13,9 +13,12 @@ effect/ui component, written with the builder `h`, no JSX. It is a port of react
 vocabulary and renderer are its own, as `@effect/ui-opentui` and `@effect/ui-native` have theirs; it
 is not built on effect/ui's `Html`.
 
-A user learns no new words. effect/ui supplies the framework's: component, view, `h`, head,
-vocabulary, kit. react-email supplies the email's: Preview, Font, Container, Button and the other
-components, with their props.
+A user learns one new word, `template`: an effect/ui component without state. It is the only
+constructor each package adds, because a document is rendered once, so an empty Model, messages,
+`init` and `update` would be repeated in every one. A template that does need them, or a query, is
+written with effect/ui's own `Component.define` and the package's vocabulary. effect/ui supplies the
+framework's words: component, view, `h`, head, vocabulary, kit. react-email supplies the email's:
+Preview, Font, Container, Button and the other components, with their props.
 
 ### Scope
 

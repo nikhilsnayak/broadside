@@ -20,14 +20,10 @@ import { Email, EmailHead } from '@broadside/email';
 import { Body, Button, Container, Heading, Text } from '@broadside/email/kit';
 import { Schema } from 'effect';
 
-export const Welcome = Email.component({
+export const Welcome = Email.template({
   name: 'Welcome',
   props: Schema.Struct({ name: Schema.String }),
-  model: Schema.Struct({}),
-  message: Schema.Never,
 }).make({
-  init: () => ({}),
-  update: {},
   head: ({ props }) => [EmailHead.preview(`Welcome, ${props.name}`)],
   view: (h) =>
     Body(h).children(
@@ -42,8 +38,9 @@ export const Welcome = Email.component({
 
 ## Modules
 
-- `Email`: `Email.component`, `Email.H`, the email-safe tags on `h` (`table`, `td`, `a`, `p`, `img` and
-  more), `h.mso` for Outlook-only markup, and `Email.Host`
+- `Email`: `Email.template`, `Email.H`, the email-safe tags on `h` (`table`, `td`, `a`, `p`, `img` and
+  more), `h.mso` for Outlook-only markup, `Email.Host`, and `Email.vocabulary`, for a template that
+  needs effect/ui's `Component.define`, such as one that runs a query
 - `EmailHead`: head entries (`preview`, `font`, `meta`, `style`, `lang` and `dir`), and the fold that
   merges a template tree's entries into one `EmailHead`
 - `EmailRender`: `render`, which renders a template with its props to the HTML document a mail

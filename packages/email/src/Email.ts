@@ -2,7 +2,7 @@
  * The email element vocabulary for `effect/ui`: email-safe HTML tags on `h`,
  * inline styles that merge, and `h.mso` for Outlook-only markup.
  *
- * Define an email template with `Email.component`, and type reusable view
+ * Define an email template with `Email.template`, and type reusable view
  * functions with `Email.H<Msg>`.
  *
  * **Example** (A template)
@@ -11,14 +11,10 @@
  * import { Email } from "@broadside/email"
  * import { Schema } from "effect"
  *
- * export const Welcome = Email.component({
+ * export const Welcome = Email.template({
  *   name: "Welcome",
- *   props: Schema.Struct({ name: Schema.String }),
- *   model: Schema.Struct({}),
- *   message: Schema.Never
+ *   props: Schema.Struct({ name: Schema.String })
  * }).make({
- *   init: () => ({}),
- *   update: {},
  *   view: (h) => h.body(h.p.style({ fontSize: 14 }).children(`Hi ${h.props.name}`))
  * })
  * ```
@@ -27,6 +23,8 @@
  * @since 0.1.0
  */
 import * as Context from 'effect/Context';
+import * as Schema from 'effect/Schema';
+import type * as Command from 'effect/ui/Command';
 import * as Component from 'effect/ui/Component';
 import * as View from 'effect/ui/View';
 
@@ -361,8 +359,39 @@ const makeTags = (): Readonly<Record<string, View.ElementBuilder<unknown, never>
 export const tags: Readonly<Record<string, View.ElementBuilder<unknown, never>>> = makeTags();
 
 /**
- * The vocabulary alone: its name, its tags and how it folds its head.
- * `Email.component` passes it to `Component.define`.
+ * The vocabulary alone: its name, its tags and how it folds its head. Pass it
+ * to effect/ui's `Component.define` for an email that `Email.template` can't
+ * write, such as one that runs a query.
+ *
+ * **Example** (An email that loads its user)
+ *
+ * ```ts
+ * import { Email } from "@broadside/email"
+ * import { Schema } from "effect"
+ * import { AsyncResult } from "effect/reactivity"
+ * import { Component, Query } from "effect/ui"
+ *
+ * class GetUser extends Query.Service<GetUser>()("GetUser", {
+ *   args: { id: Schema.String },
+ *   success: Schema.Struct({ name: Schema.String }),
+ *   error: Schema.Never,
+ *   staleTime: "1 minute"
+ * }) {}
+ *
+ * export const Welcome = Component.define({
+ *   name: "Welcome",
+ *   props: Schema.Struct({ id: Schema.String }),
+ *   model: Schema.Struct({}),
+ *   message: Schema.Never,
+ *   queries: { user: { query: GetUser, args: ({ props }) => ({ id: props.id }) } },
+ *   elements: Email.vocabulary
+ * }).make({
+ *   init: () => ({}),
+ *   update: {},
+ *   view: (h) =>
+ *     h.body(h.p(AsyncResult.isSuccess(h.queries.user) ? `Hi ${h.queries.user.value.name}` : "Hi"))
+ * })
+ * ```
  *
  * @stability experimental
  * @category vocabulary
@@ -371,11 +400,87 @@ export const tags: Readonly<Record<string, View.ElementBuilder<unknown, never>>>
 export const vocabulary: View.Vocabulary<Elements> = { name, tags, head: EmailHead.head };
 
 /**
- * Defines an email template with the email vocabulary already supplied,
- * equivalent to `Component.define({ ...options, elements: Email.vocabulary })`.
+ * What `template` returns: a template's name and props, finished by `make`.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
+export interface Definition<Name extends string, Props> {
+  /** Finishes the template. */
+  readonly make: <UV extends View.Content<never, any>>(options: {
+    /** The head entries, from the props, such as `EmailHead.preview`. */
+    readonly head?:
+      | (($: { readonly props: Props }) => ReadonlyArray<View.HeadEntry<Elements>>)
+      | undefined;
+    /** What the template renders. Its props are `h.props`. */
+    readonly view: (h: View.WithTags<never, Props, Elements>) => UV;
+  }) => Component.Component<
+    Name,
+    Props,
+    {},
+    never,
+    never,
+    Exclude<View.Requirements<UV>, Command.FrameworkService>,
+    Elements
+  >;
+}
+
+/**
+ * Defines a stateless email template: its name and props, then its view in
+ * `make`, as effect/ui's `Component.define` does.
+ *
+ * **When to use**
+ *
+ * Use it for a template that needs only its props, and a plain function of `h`
+ * for a piece of its view. A template that runs queries, has slots, reads
+ * shared state, or handles a child's events or a Layer's failure is written
+ * with effect/ui's `Component.define`, given `Email.vocabulary`.
+ *
+ * **Details**
+ *
+ * `make` returns an effect/ui component with an empty Model and no messages, so
+ * it renders, nests, loads lazily and takes provided Layers as any component
+ * does. The services its children need are the template's too.
+ *
+ * A template has no message for `Component.provide`'s `onFailure`, so a Layer
+ * that can fail is provided through `Layer.orDie`: its failure then fails the
+ * render with `RenderError`.
+ *
+ * **Example** (A welcome email)
+ *
+ * ```ts
+ * import { Email, EmailHead } from "@broadside/email"
+ * import { Schema } from "effect"
+ *
+ * export const Welcome = Email.template({
+ *   name: "Welcome",
+ *   props: Schema.Struct({ name: Schema.String })
+ * }).make({
+ *   head: ({ props }) => [EmailHead.preview(`Welcome, ${props.name}`)],
+ *   view: (h) => h.body(h.p(`Hi ${h.props.name}`))
+ * })
+ * ```
  *
  * @stability experimental
  * @category constructors
  * @since 0.1.0
  */
-export const component: Component.Define<Elements> = Component.withElements(vocabulary);
+export const template = <const Name extends string, Props = {}>({
+  name,
+  props,
+}: {
+  /** Names the template in a `RenderError`. */
+  readonly name: Name;
+  /** The Schema of the props. None by default. */
+  readonly props?: Schema.Codec<Props, any> | undefined;
+}): Definition<Name, Props> => ({
+  make: ({ head, view }) =>
+    Component.define({
+      name,
+      props,
+      model: Schema.Struct({}),
+      message: Schema.Never,
+      elements: vocabulary,
+    }).make({ init: () => ({}), update: {}, head, view }),
+});

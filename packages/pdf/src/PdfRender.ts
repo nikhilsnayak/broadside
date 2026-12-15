@@ -7,14 +7,10 @@
  * import { Pdf, PdfRender } from "@broadside/pdf"
  * import { Effect, Schema } from "effect"
  *
- * const Invoice = Pdf.component({
+ * const Invoice = Pdf.template({
  *   name: "Invoice",
- *   props: Schema.Struct({ number: Schema.Number }),
- *   model: Schema.Struct({}),
- *   message: Schema.Never
+ *   props: Schema.Struct({ number: Schema.Finite })
  * }).make({
- *   init: () => ({}),
- *   update: {},
  *   view: (h) =>
  *     h.document
  *       .props({ title: `Invoice ${h.props.number}` })
@@ -31,7 +27,6 @@ import * as Cause from 'effect/Cause';
 import * as Clock from 'effect/Clock';
 import * as Data from 'effect/Data';
 import * as Effect from 'effect/Effect';
-import * as Schema from 'effect/Schema';
 import type { Component, View } from 'effect/ui';
 import * as Renderer from 'effect/ui/Renderer';
 
@@ -93,17 +88,7 @@ const prerender = <Name extends string, Props, Model, Msg, Events, R, RP = never
   );
 
 const rendered = (view: (h: Pdf.H<never>) => View.Content<never>) =>
-  Effect.map(
-    prerender(
-      Pdf.component({ name: 'Render', model: Schema.Struct({}), message: Schema.Never }).make({
-        init: () => ({}),
-        update: {},
-        view,
-      }),
-      {},
-    ),
-    inner,
-  );
+  Effect.map(prerender(Pdf.template({ name: 'Render' }).make({ view }), {}), inner);
 
 const resolver = (images: ImageLoader): Resolver<RenderError | AssetError> => ({
   view: Effect.fnUntraced(function* (dynamic, page, sheet) {

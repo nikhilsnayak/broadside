@@ -31,15 +31,8 @@ import type * as Email from '../Email.ts';
  * ```ts
  * import { Email } from "@broadside/email"
  * import { Body, Link } from "@broadside/email/kit"
- * import { Schema } from "effect"
  *
- * const Docs = Email.component({
- *   name: "Docs",
- *   model: Schema.Struct({}),
- *   message: Schema.Never
- * }).make({
- *   init: () => ({}),
- *   update: {},
+ * const Docs = Email.template({ name: "Docs" }).make({
  *   view: (h) =>
  *     Body(h).children(Link(h).attr("href", "https://example.com/docs").children("Read the docs"))
  * })

@@ -10,21 +10,16 @@ import {
   Section,
   Text,
 } from '@broadside/email/kit';
-import * as Schema from 'effect/Schema';
 
 import { price, total } from '../shared/data.ts';
 import { Footer } from '../shared/footer/broadside.ts';
 import { ReceiptProps } from '../shared/schemas.ts';
 import { receipt, styles } from '../shared/styles.ts';
 
-export const Receipt = Email.component({
+export const Receipt = Email.template({
   name: 'Receipt',
   props: ReceiptProps,
-  model: Schema.Struct({}),
-  message: Schema.Never,
 }).make({
-  init: () => ({}),
-  update: {},
   head: ({ props }) => [EmailHead.preview(`Your Acme receipt for order ${props.order}`)],
   view: (h) =>
     Body(h)

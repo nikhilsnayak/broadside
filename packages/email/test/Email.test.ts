@@ -9,11 +9,9 @@ type View = (h: Email.H<never>) => View.Content<never, never>;
 
 const render = (view: View) =>
   Renderer.prerender(
-    Email.component({
-      name: 'Probe',
-      model: Schema.Struct({}),
-      message: Schema.Never,
-    }).make({ init: () => ({}), update: {}, view }),
+    Email.template({ name: 'Probe' }).make({
+      view,
+    }),
     {},
     { budget: 0, elements: [Email.name] },
   );
@@ -137,14 +135,10 @@ describe('tags', () => {
   );
 });
 
-const Welcome = Email.component({
+const Welcome = Email.template({
   name: 'Welcome',
   props: Schema.Struct({ name: Schema.String }),
-  model: Schema.Struct({}),
-  message: Schema.Never,
 }).make({
-  init: () => ({}),
-  update: {},
   view: (h) => h.body(h.p(`Hi ${h.props.name}`)),
 });
 

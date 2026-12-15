@@ -278,25 +278,15 @@ describe('font', () => {
   });
 });
 
-const Footer = Email.component({
-  name: 'Footer',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+const Footer = Email.template({ name: 'Footer' }).make({
   head: () => [EmailHead.style('.footer{color:#666}', { key: 'footer' })],
   view: (h) => h.p.class('footer').children('Unsubscribe'),
 });
 
-const Shipped = Email.component({
+const Shipped = Email.template({
   name: 'Shipped',
   props: Schema.Struct({ order: Schema.String }),
-  model: Schema.Struct({}),
-  message: Schema.Never,
 }).make({
-  init: () => ({}),
-  update: {},
   head: ({ props }) => [
     Head.title(`Order ${props.order}`),
     EmailHead.preview(`Order ${props.order} has shipped`),
@@ -323,13 +313,7 @@ it.effect("folds a template's head and its children's through the vocabulary", (
   }),
 );
 
-const Page = Email.component({
-  name: 'Page',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+const Page = Email.template({ name: 'Page' }).make({
   head: () => [EmailHead.preview('From the page'), EmailHead.lang('de')],
   view: (h) => h.body(h.p('Hi')),
 });

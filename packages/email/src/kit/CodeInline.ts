@@ -17,15 +17,8 @@ import type * as Email from '../Email.ts';
  * ```ts
  * import { Email } from "@broadside/email"
  * import { Body, CodeInline, Text } from "@broadside/email/kit"
- * import { Schema } from "effect"
  *
- * const Install = Email.component({
- *   name: "Install",
- *   model: Schema.Struct({}),
- *   message: Schema.Never
- * }).make({
- *   init: () => ({}),
- *   update: {},
+ * const Install = Email.template({ name: "Install" }).make({
  *   view: (h) =>
  *     Body(h).children(Text(h).children("Run ", CodeInline(h).children("pnpm install"), " first."))
  * })

@@ -1,19 +1,14 @@
 import { Email, EmailHead } from '@broadside/email';
 import { Body, Container, Markdown } from '@broadside/email/kit';
-import * as Schema from 'effect/Schema';
 
 import { Footer } from '../shared/footer/broadside.ts';
 import { DigestProps } from '../shared/schemas.ts';
 import { styles } from '../shared/styles.ts';
 
-export const Digest = Email.component({
+export const Digest = Email.template({
   name: 'Digest',
   props: DigestProps,
-  model: Schema.Struct({}),
-  message: Schema.Never,
 }).make({
-  init: () => ({}),
-  update: {},
   head: () => [EmailHead.preview('This week in Acme')],
   view: (h) =>
     Body(h)

@@ -11,21 +11,16 @@ import {
   Section,
   Text,
 } from '@broadside/email/kit';
-import * as Schema from 'effect/Schema';
 
 import { pairs } from '../shared/data.ts';
 import { Footer } from '../shared/footer/broadside.ts';
 import { NewsletterProps } from '../shared/schemas.ts';
 import { newsletter, styles } from '../shared/styles.ts';
 
-export const Newsletter = Email.component({
+export const Newsletter = Email.template({
   name: 'Newsletter',
   props: NewsletterProps,
-  model: Schema.Struct({}),
-  message: Schema.Never,
 }).make({
-  init: () => ({}),
-  update: {},
   head: ({ props }) => [
     EmailHead.lang('en-GB'),
     EmailHead.preview(`What's new at Acme in ${props.month}`),

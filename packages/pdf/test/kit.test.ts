@@ -29,13 +29,7 @@ class Status extends Feature.Service<Status>()('Status', {
   events: Schema.Never,
 }) {}
 
-const Lines = Pdf.component({
-  name: 'Lines',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+const Lines = Pdf.template({ name: 'Lines' }).make({
   view: (h) => {
     const columns = [{ header: 'Item' }, { header: 'Amount' }] as const;
     const amount = Amount.render(h, { key: 'amount', props: {}, fallback: () => h.view });
@@ -62,11 +56,9 @@ const Lines = Pdf.component({
   },
 });
 
-const AmountLive = Pdf.component({
-  name: 'AmountLive',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({ init: () => ({}), update: {}, view: (h) => h.text('$40') });
+const AmountLive = Pdf.template({ name: 'AmountLive' }).make({
+  view: (h) => h.text('$40'),
+});
 
 describe('kit types', () => {
   it.effect('carry the services of cells and items, and ask for one cell per column', () =>

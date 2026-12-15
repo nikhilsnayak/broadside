@@ -1,18 +1,11 @@
 import { Pdf } from '@broadside/pdf';
 import { Table } from '@broadside/pdf/kit';
-import * as Schema from 'effect/Schema';
 
 import { metadata } from '../shared/metadata.ts';
 import { money, orders } from './data.ts';
 import { styles } from './styles.ts';
 
-export const TableExample = Pdf.component({
-  name: 'TableExample',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+export const TableExample = Pdf.template({ name: 'TableExample' }).make({
   view: (h) =>
     h.document.props(metadata).children(
       h.page

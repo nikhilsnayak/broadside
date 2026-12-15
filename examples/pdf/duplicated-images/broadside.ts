@@ -1,18 +1,11 @@
 // Ported from react-pdf's apps/examples/src/examples/duplicated-images, MIT License, Copyright (c) 2017-present Diego Muracciole.
 import { Pdf } from '@broadside/pdf';
-import * as Schema from 'effect/Schema';
 
 import { images } from '../shared/images.ts';
 import { metadata } from '../shared/metadata.ts';
 import { styles } from './styles.ts';
 
-export const DuplicatedImages = Pdf.component({
-  name: 'DuplicatedImages',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+export const DuplicatedImages = Pdf.template({ name: 'DuplicatedImages' }).make({
   view: (h) =>
     h.document
       .props(metadata)

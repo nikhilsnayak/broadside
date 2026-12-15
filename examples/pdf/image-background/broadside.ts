@@ -1,18 +1,11 @@
 // Ported from react-pdf's apps/examples/src/examples/image-background, MIT License, Copyright (c) 2017-present Diego Muracciole.
 import { Pdf } from '@broadside/pdf';
-import * as Schema from 'effect/Schema';
 
 import { images } from '../shared/images.ts';
 import { metadata } from '../shared/metadata.ts';
 import { styles } from './styles.ts';
 
-export const ImageBackgroundExample = Pdf.component({
-  name: 'ImageBackgroundExample',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+export const ImageBackgroundExample = Pdf.template({ name: 'ImageBackgroundExample' }).make({
   view: (h) =>
     h.document.props(metadata).children(
       h.page

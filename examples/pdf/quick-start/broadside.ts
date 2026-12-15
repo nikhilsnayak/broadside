@@ -1,17 +1,10 @@
 // Ported from react-pdf's apps/site/lib/examples/quick-start.ts, MIT License, Copyright (c) 2017-present Diego Muracciole.
 import { Pdf } from '@broadside/pdf';
-import * as Schema from 'effect/Schema';
 
 import { metadata } from '../shared/metadata.ts';
 import { styles } from './styles.ts';
 
-export const QuickStart = Pdf.component({
-  name: 'QuickStart',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+export const QuickStart = Pdf.template({ name: 'QuickStart' }).make({
   view: (h) =>
     h.document.props(metadata).children(
       h.page

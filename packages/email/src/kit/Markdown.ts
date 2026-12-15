@@ -242,14 +242,10 @@ type Tags =
  * import { Body, Markdown } from "@broadside/email/kit"
  * import { Schema } from "effect"
  *
- * const Notes = Email.component({
+ * const Notes = Email.template({
  *   name: "Notes",
- *   props: Schema.Struct({ notes: Schema.String }),
- *   model: Schema.Struct({}),
- *   message: Schema.Never
+ *   props: Schema.Struct({ notes: Schema.String })
  * }).make({
- *   init: () => ({}),
- *   update: {},
  *   view: (h) =>
  *     Body(h).children(
  *       Markdown(h, {

@@ -47,15 +47,8 @@ export interface ContainerProps {
  * ```ts
  * import { Email } from "@broadside/email"
  * import { Body, Container } from "@broadside/email/kit"
- * import { Schema } from "effect"
  *
- * const Welcome = Email.component({
- *   name: "Welcome",
- *   model: Schema.Struct({}),
- *   message: Schema.Never
- * }).make({
- *   init: () => ({}),
- *   update: {},
+ * const Welcome = Email.template({ name: "Welcome" }).make({
  *   view: (h) =>
  *     Body(h).children(
  *       Container(h).style({ maxWidth: 600, padding: 20 }).children(h.p("Hi"))

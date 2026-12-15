@@ -1,19 +1,12 @@
 import { Pdf } from '@broadside/pdf';
 import { List } from '@broadside/pdf/kit';
-import * as Schema from 'effect/Schema';
 
 import { metadata } from '../shared/metadata.ts';
 import { styles } from './styles.ts';
 
 const letters = (index: number) => `${String.fromCharCode(97 + index)})`;
 
-export const ListExample = Pdf.component({
-  name: 'ListExample',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+export const ListExample = Pdf.template({ name: 'ListExample' }).make({
   view: (h) =>
     h.document.props(metadata).children(
       h.page

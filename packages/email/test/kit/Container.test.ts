@@ -2,18 +2,12 @@ import { Email, EmailRender } from '@broadside/email';
 import { Container } from '@broadside/email/kit';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
-import * as Schema from 'effect/Schema';
 import type { View } from 'effect/ui';
 
 const bodyOf = (view: (h: Email.H<never>) => View.Content<never, never>) =>
-  EmailRender.render(
-    Email.component({ name: 'Probe', model: Schema.Struct({}), message: Schema.Never }).make({
-      init: () => ({}),
-      update: {},
-      view,
-    }),
-    {},
-  ).pipe(Effect.map((html) => html.slice(html.indexOf('<body'), html.indexOf('</html>'))));
+  EmailRender.render(Email.template({ name: 'Probe' }).make({ view }), {}).pipe(
+    Effect.map((html) => html.slice(html.indexOf('<body'), html.indexOf('</html>'))),
+  );
 
 describe('Container', () => {
   it.effect('is a centred presentation table, 37.5em wide at most', () =>

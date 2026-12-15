@@ -1,6 +1,5 @@
 // Ported from react-pdf's apps/examples/src/examples/soft-hyphens, MIT License, Copyright (c) 2017-present Diego Muracciole.
 import { Pdf } from '@broadside/pdf';
-import * as Schema from 'effect/Schema';
 
 import { metadata } from '../shared/metadata.ts';
 import { dutchWord, finnishWord, germanWord, widths } from './data.ts';
@@ -40,13 +39,7 @@ const rowCard = (h: Pdf.H<never>, label: string, width: number) =>
         .children(h.text.style(styles.textSmall).children(finnishWord)),
     );
 
-export const SoftHyphens = Pdf.component({
-  name: 'SoftHyphens',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+export const SoftHyphens = Pdf.template({ name: 'SoftHyphens' }).make({
   view: (h) =>
     h.document
       .props(metadata)

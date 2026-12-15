@@ -1,6 +1,5 @@
 // Ported from react-pdf's apps/examples/src/examples/resume, MIT License, Copyright (c) 2017-present Diego Muracciole.
 import { Pdf } from '@broadside/pdf';
-import * as Schema from 'effect/Schema';
 
 import { images } from '../shared/images.ts';
 import { metadata } from '../shared/metadata.ts';
@@ -107,13 +106,7 @@ const resumePage = (h: Pdf.H<never>, size: Pdf.PageSize, layout: Layout) =>
         .children('This IS the candidate you are looking for'),
     );
 
-export const Resume = Pdf.component({
-  name: 'Resume',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+export const Resume = Pdf.template({ name: 'Resume' }).make({
   view: (h) =>
     h.document
       .props({

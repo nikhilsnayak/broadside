@@ -33,15 +33,8 @@ import type * as Email from '../Email.ts';
  * ```ts
  * import { Email } from "@broadside/email"
  * import { Body, Img } from "@broadside/email/kit"
- * import { Schema } from "effect"
  *
- * const Branded = Email.component({
- *   name: "Branded",
- *   model: Schema.Struct({}),
- *   message: Schema.Never
- * }).make({
- *   init: () => ({}),
- *   update: {},
+ * const Branded = Email.template({ name: "Branded" }).make({
  *   view: (h) =>
  *     Body(h).children(
  *       Img(h).attr("src", "https://example.com/logo.png").attr("alt", "Example").attr("width", "120")

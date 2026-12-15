@@ -1,17 +1,10 @@
 // Ported from react-pdf's apps/examples/src/examples/multiline-text, MIT License, Copyright (c) 2017-present Diego Muracciole.
 import { Pdf } from '@broadside/pdf';
-import * as Schema from 'effect/Schema';
 
 import { metadata } from '../shared/metadata.ts';
 import { styles } from './styles.ts';
 
-export const MultilineText = Pdf.component({
-  name: 'MultilineText',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+export const MultilineText = Pdf.template({ name: 'MultilineText' }).make({
   view: (h) =>
     h.document.props(metadata).children(
       h.page

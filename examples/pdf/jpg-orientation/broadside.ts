@@ -1,18 +1,11 @@
 // Ported from react-pdf's apps/examples/src/examples/jpg-orientation, MIT License, Copyright (c) 2017-present Diego Muracciole.
 import { Pdf } from '@broadside/pdf';
-import * as Schema from 'effect/Schema';
 
 import { metadata } from '../shared/metadata.ts';
 import { orientations } from './data.ts';
 import { styles } from './styles.ts';
 
-export const JpgOrientation = Pdf.component({
-  name: 'JpgOrientation',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+export const JpgOrientation = Pdf.template({ name: 'JpgOrientation' }).make({
   view: (h) =>
     h.document
       .props(metadata)

@@ -137,15 +137,8 @@ const points = (px: number | undefined): number | undefined =>
  * ```ts
  * import { Email } from "@broadside/email"
  * import { Body, Button } from "@broadside/email/kit"
- * import { Schema } from "effect"
  *
- * const Confirm = Email.component({
- *   name: "Confirm",
- *   model: Schema.Struct({}),
- *   message: Schema.Never
- * }).make({
- *   init: () => ({}),
- *   update: {},
+ * const Confirm = Email.template({ name: "Confirm" }).make({
  *   view: (h) =>
  *     Body(h).children(
  *       Button(h)

@@ -1,19 +1,14 @@
 import { Email, EmailHead } from '@broadside/email';
 import { Body, Button, CodeInline, Container, Heading, Link, Text } from '@broadside/email/kit';
-import * as Schema from 'effect/Schema';
 
 import { Footer } from '../shared/footer/broadside.ts';
 import { PasswordResetProps } from '../shared/schemas.ts';
 import { code, styles } from '../shared/styles.ts';
 
-export const PasswordReset = Email.component({
+export const PasswordReset = Email.template({
   name: 'PasswordReset',
   props: PasswordResetProps,
-  model: Schema.Struct({}),
-  message: Schema.Never,
 }).make({
-  init: () => ({}),
-  update: {},
   head: () => [
     EmailHead.font({
       fontFamily: 'Inter',

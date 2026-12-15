@@ -107,15 +107,8 @@ const withMargins = memoize((style) => {
  * ```ts
  * import { Email } from "@broadside/email"
  * import { Body, Text } from "@broadside/email/kit"
- * import { Schema } from "effect"
  *
- * const Note = Email.component({
- *   name: "Note",
- *   model: Schema.Struct({}),
- *   message: Schema.Never
- * }).make({
- *   init: () => ({}),
- *   update: {},
+ * const Note = Email.template({ name: "Note" }).make({
  *   view: (h) => Body(h).children(Text(h).style({ color: "#8898aa", margin: 0 }).children("Thanks"))
  * })
  * ```

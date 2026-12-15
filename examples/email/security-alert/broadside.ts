@@ -1,20 +1,15 @@
 import { Email, EmailHead } from '@broadside/email';
 import { Body, Button, Container, Heading, Section, Text } from '@broadside/email/kit';
-import * as Schema from 'effect/Schema';
 import * as Head from 'effect/ui/Head';
 
 import { Footer } from '../shared/footer/broadside.ts';
 import { SecurityAlertProps } from '../shared/schemas.ts';
 import { alert, darkMode, styles } from '../shared/styles.ts';
 
-export const SecurityAlert = Email.component({
+export const SecurityAlert = Email.template({
   name: 'SecurityAlert',
   props: SecurityAlertProps,
-  model: Schema.Struct({}),
-  message: Schema.Never,
 }).make({
-  init: () => ({}),
-  update: {},
   head: ({ props }) => [
     Head.title('New sign-in to your Acme account'),
     EmailHead.meta({ name: 'color-scheme', content: 'light dark' }),

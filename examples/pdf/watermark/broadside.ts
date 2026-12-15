@@ -1,18 +1,11 @@
 import { Pdf } from '@broadside/pdf';
 import { Watermark } from '@broadside/pdf/kit';
-import * as Schema from 'effect/Schema';
 
 import { metadata } from '../shared/metadata.ts';
 import { paragraphs } from './data.ts';
 import { styles } from './styles.ts';
 
-export const WatermarkExample = Pdf.component({
-  name: 'WatermarkExample',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+export const WatermarkExample = Pdf.template({ name: 'WatermarkExample' }).make({
   view: (h) =>
     h.document.props(metadata).children(
       h.page

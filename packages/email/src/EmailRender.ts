@@ -10,14 +10,10 @@
  * import { Email, EmailHead, EmailRender } from "@broadside/email"
  * import { Effect, Schema } from "effect"
  *
- * const Welcome = Email.component({
+ * const Welcome = Email.template({
  *   name: "Welcome",
- *   props: Schema.Struct({ name: Schema.String }),
- *   model: Schema.Struct({}),
- *   message: Schema.Never
+ *   props: Schema.Struct({ name: Schema.String })
  * }).make({
- *   init: () => ({}),
- *   update: {},
  *   head: ({ props }) => [EmailHead.preview(`Welcome, ${props.name}`)],
  *   view: (h) => h.body(h.p(`Hi ${h.props.name}`))
  * })
@@ -137,14 +133,10 @@ export const render = Effect.fnUntraced(function* <
  * import { Email, EmailRender } from "@broadside/email"
  * import { Effect, Schema } from "effect"
  *
- * const Welcome = Email.component({
+ * const Welcome = Email.template({
  *   name: "Welcome",
- *   props: Schema.Struct({ name: Schema.String }),
- *   model: Schema.Struct({}),
- *   message: Schema.Never
+ *   props: Schema.Struct({ name: Schema.String })
  * }).make({
- *   init: () => ({}),
- *   update: {},
  *   view: (h) => h.body(h.p(`Hi ${h.props.name}`))
  * })
  *
@@ -188,14 +180,10 @@ export const plainText = Effect.fnUntraced(function* <
  * import { Email, EmailRender } from "@broadside/email"
  * import { Effect, Schema } from "effect"
  *
- * const Welcome = Email.component({
+ * const Welcome = Email.template({
  *   name: "Welcome",
- *   props: Schema.Struct({ name: Schema.String }),
- *   model: Schema.Struct({}),
- *   message: Schema.Never
+ *   props: Schema.Struct({ name: Schema.String })
  * }).make({
- *   init: () => ({}),
- *   update: {},
  *   view: (h) => h.body(h.p(`Hi ${h.props.name}`))
  * })
  *

@@ -1,5 +1,4 @@
 import { Pdf } from '@broadside/pdf';
-import * as Schema from 'effect/Schema';
 
 import { images } from '../shared/images.ts';
 import { metadata } from '../shared/metadata.ts';
@@ -13,13 +12,7 @@ const cells = (h: Pdf.H<never>, line: Line) => [
   h.text.style(styles.number).children(money(amount(line))),
 ];
 
-export const Invoice = Pdf.component({
-  name: 'Invoice',
-  model: Schema.Struct({}),
-  message: Schema.Never,
-}).make({
-  init: () => ({}),
-  update: {},
+export const Invoice = Pdf.template({ name: 'Invoice' }).make({
   view: (h) =>
     h.document.props({ ...metadata, title: `Invoice ${invoice.number}` }).children(
       h.page

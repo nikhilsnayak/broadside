@@ -22,14 +22,10 @@ import { Pdf } from '@broadside/pdf';
 import { Table } from '@broadside/pdf/kit';
 import { Schema } from 'effect';
 
-export const Invoice = Pdf.component({
+export const Invoice = Pdf.template({
   name: 'Invoice',
   props: Schema.Struct({ number: Schema.Finite }),
-  model: Schema.Struct({}),
-  message: Schema.Never,
 }).make({
-  init: () => ({}),
-  update: {},
   view: (h) =>
     h.document.children(
       h.page.style({ padding: 40 }).children(
@@ -47,8 +43,9 @@ export const Invoice = Pdf.component({
 
 ## Modules
 
-- `Pdf`: `Pdf.component`, `Pdf.H`, the elements on `h` (`document`, `page`, `view`, `text`, `link`,
-  `image` and `imageBackground`), their props and styles, and `Pdf.Host`
+- `Pdf`: `Pdf.template`, `Pdf.H`, the elements on `h` (`document`, `page`, `view`, `text`, `link`,
+  `image` and `imageBackground`), their props and styles, `Pdf.Host`, and `Pdf.vocabulary`, for a
+  template that needs effect/ui's `Component.define`, such as one that runs a query
 - `PdfRender`: `render`, from a template and its props to a PDF file, and `RenderError`
 - `PdfAssets`: the `Assets` service images load through, which fetches `http:` and `https:` URLs by
   default, `layerPlatform` to read files and use the platform's `HttpClient`, and `AssetError` with

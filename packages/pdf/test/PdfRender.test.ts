@@ -1,7 +1,6 @@
 import { Pdf, PdfRender } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
-import * as Schema from 'effect/Schema';
 import * as Tracer from 'effect/Tracer';
 
 import { dies, fixed, latin1, render, template } from './utils/render.ts';
@@ -49,13 +48,7 @@ describe('rendering', () => {
 
   it.effect("lays out a child template's views in place", () =>
     Effect.gen(function* () {
-      const Box = Pdf.component({
-        name: 'Box',
-        model: Schema.Struct({}),
-        message: Schema.Never,
-      }).make({
-        init: () => ({}),
-        update: {},
+      const Box = Pdf.template({ name: 'Box' }).make({
         view: (h) => h.view.style({ height: 20, margin: 5 }),
       });
       const nested = yield* render((h) =>
@@ -74,13 +67,7 @@ describe('rendering', () => {
 
   it.effect('fails with every instance that failed, and its cause', () =>
     Effect.gen(function* () {
-      const Broken = Pdf.component({
-        name: 'Broken',
-        model: Schema.Struct({}),
-        message: Schema.Never,
-      }).make({
-        init: () => ({}),
-        update: {},
+      const Broken = Pdf.template({ name: 'Broken' }).make({
         view: () => {
           throw new Error('boom');
         },

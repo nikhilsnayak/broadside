@@ -2,7 +2,7 @@
  * The PDF element vocabulary for `effect/ui`: a document, its pages and the
  * views laid out on them, with styles that merge.
  *
- * Define a PDF template with `Pdf.component`, and type reusable view
+ * Define a PDF template with `Pdf.template`, and type reusable view
  * functions with `Pdf.H<Msg>`.
  *
  * **Example** (A template)
@@ -11,14 +11,10 @@
  * import { Pdf } from "@broadside/pdf"
  * import { Schema } from "effect"
  *
- * export const Invoice = Pdf.component({
+ * export const Invoice = Pdf.template({
  *   name: "Invoice",
- *   props: Schema.Struct({ number: Schema.Number }),
- *   model: Schema.Struct({}),
- *   message: Schema.Never
+ *   props: Schema.Struct({ number: Schema.Finite })
  * }).make({
- *   init: () => ({}),
- *   update: {},
  *   view: (h) =>
  *     h.document
  *       .props({ title: `Invoice ${h.props.number}` })
@@ -35,6 +31,8 @@
  * @since 0.1.0
  */
 import * as Context from 'effect/Context';
+import * as Schema from 'effect/Schema';
+import type * as Command from 'effect/ui/Command';
 import * as Component from 'effect/ui/Component';
 import * as View from 'effect/ui/View';
 
@@ -1138,8 +1136,9 @@ export const tags: { readonly [K in keyof Tags<never>]: Tags<never>[K] } = {
 };
 
 /**
- * The vocabulary alone: its name and its tags. `Pdf.component` passes it to
- * `Component.define`.
+ * The vocabulary alone: its name and its tags. Pass it to effect/ui's
+ * `Component.define`, as `elements`, for a document that `Pdf.template` can't
+ * write, such as one that runs a query.
  *
  * @stability experimental
  * @category vocabulary
@@ -1148,11 +1147,82 @@ export const tags: { readonly [K in keyof Tags<never>]: Tags<never>[K] } = {
 export const vocabulary: View.Vocabulary<Elements> = { name, tags, textParents: ['text', 'link'] };
 
 /**
- * Defines a PDF template with the PDF vocabulary already supplied,
- * equivalent to `Component.define({ ...options, elements: Pdf.vocabulary })`.
+ * What `template` returns: a template's name and props, finished by `make`.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
+export interface Definition<Name extends string, Props> {
+  /** Finishes the template. */
+  readonly make: <UV extends View.Content<never, any>>(options: {
+    /** What the template renders. Its props are `h.props`. */
+    readonly view: (h: View.WithTags<never, Props, Elements>) => UV;
+  }) => Component.Component<
+    Name,
+    Props,
+    {},
+    never,
+    never,
+    Exclude<View.Requirements<UV>, Command.FrameworkService>,
+    Elements
+  >;
+}
+
+/**
+ * Defines a stateless PDF template: its name and props, then its view in
+ * `make`, as effect/ui's `Component.define` does.
+ *
+ * **When to use**
+ *
+ * Use it for a template that needs only its props, and a plain function of `h`
+ * for a piece of its view. A template that runs queries, has slots, reads
+ * shared state, or handles a child's events or a Layer's failure is written
+ * with effect/ui's `Component.define`, given `Pdf.vocabulary`.
+ *
+ * **Details**
+ *
+ * `make` returns an effect/ui component with an empty Model and no messages, so
+ * it renders, nests, loads lazily and takes provided Layers as any component
+ * does. The services its children need are the template's too.
+ *
+ * A template has no message for `Component.provide`'s `onFailure`, so a Layer
+ * that can fail is provided through `Layer.orDie`: its failure then fails the
+ * render with `RenderError`.
+ *
+ * **Example** (A one-page invoice)
+ *
+ * ```ts
+ * import { Pdf } from "@broadside/pdf"
+ * import { Schema } from "effect"
+ *
+ * export const Invoice = Pdf.template({
+ *   name: "Invoice",
+ *   props: Schema.Struct({ number: Schema.Finite })
+ * }).make({
+ *   view: (h) => h.document(h.page(h.text(`Invoice ${h.props.number}`)))
+ * })
+ * ```
  *
  * @stability experimental
  * @category constructors
  * @since 0.1.0
  */
-export const component: Component.Define<Elements> = Component.withElements(vocabulary);
+export const template = <const Name extends string, Props = {}>({
+  name,
+  props,
+}: {
+  /** Names the template in a `RenderError`. */
+  readonly name: Name;
+  /** The Schema of the props. None by default. */
+  readonly props?: Schema.Codec<Props, any> | undefined;
+}): Definition<Name, Props> => ({
+  make: ({ view }) =>
+    Component.define({
+      name,
+      props,
+      model: Schema.Struct({}),
+      message: Schema.Never,
+      elements: vocabulary,
+    }).make({ init: () => ({}), update: {}, view }),
+});

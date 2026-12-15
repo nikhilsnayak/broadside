@@ -43,15 +43,8 @@ export interface SectionProps {
  * ```ts
  * import { Email } from "@broadside/email"
  * import { Body, Column, Row, Section } from "@broadside/email/kit"
- * import { Schema } from "effect"
  *
- * const Footer = Email.component({
- *   name: "Footer",
- *   model: Schema.Struct({}),
- *   message: Schema.Never
- * }).make({
- *   init: () => ({}),
- *   update: {},
+ * const Footer = Email.template({ name: "Footer" }).make({
  *   view: (h) =>
  *     Body(h).children(
  *       Section(h).style({ padding: 20 }).children(
