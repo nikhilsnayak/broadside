@@ -10,7 +10,7 @@ import * as View from 'effect/ui/View';
 
 import type * as Email from '../Email.ts';
 import { memoize } from '../internal/cache.ts';
-import { join, parse } from '../internal/style.ts';
+import { join, parse, tokens } from '../internal/style.ts';
 
 type Side = 'top' | 'right' | 'bottom' | 'left';
 
@@ -18,7 +18,7 @@ const valueOf = (declaration: string): string =>
   declaration.slice(declaration.indexOf(':') + 1).trim();
 
 const shorthand = (value: string): ReadonlyArray<readonly [Side, string | undefined]> => {
-  const [a, b, c, d, ...rest] = value.split(/\s+/u);
+  const [a, b, c, d, ...rest] = tokens(value);
   if (a === undefined || rest.length > 0) {
     return [
       ['top', undefined],

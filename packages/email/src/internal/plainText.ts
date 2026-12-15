@@ -15,6 +15,7 @@ const SKIPPED_TAGS: ReadonlySet<string> = new Set([
   'script',
   'style',
   'template',
+  'title',
 ]);
 
 const WHITESPACE_RUN = /([ \t\n\r\f​]+)/u;

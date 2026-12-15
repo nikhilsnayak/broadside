@@ -149,3 +149,25 @@ export const merge = (
   }
   return join(declarations);
 };
+
+export const tokens = (value: string): ReadonlyArray<string> => {
+  const out: Array<string> = [];
+  let token = '';
+  let depth = 0;
+  for (const char of value) {
+    if (char === '(') {
+      depth++;
+    } else if (char === ')' && depth > 0) {
+      depth--;
+    }
+    if (char.trim() === '' && depth === 0) {
+      if (token !== '') {
+        out.push(token);
+        token = '';
+      }
+    } else {
+      token += char;
+    }
+  }
+  return token === '' ? out : [...out, token];
+};

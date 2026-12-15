@@ -70,7 +70,7 @@ const template = (
 const rendered = (...args: Parameters<typeof template>) =>
   EmailRender.render(template(...args), {});
 
-describe("react-email 6.11.19's output", () => {
+describe("react-email's output", () => {
   it.effect('a bare email', () =>
     Effect.gen(function* () {
       const html = yield* rendered((h) => h.body(h.p('x')));
@@ -517,6 +517,13 @@ describe('waiting and failing', () => {
 describe('plainText', () => {
   const text = (...args: Parameters<typeof template>) =>
     EmailRender.plainText(template(...args), {});
+
+  it.effect('leaves out a title in the body', () =>
+    Effect.gen(function* () {
+      const plain = yield* text((h) => h.body(h.el('title').children('Your code'), h.p('Hi Ana,')));
+      assert.strictEqual(plain, 'Hi Ana,');
+    }),
+  );
 
   it.effect('writes the words of a kit email, with links, a rule and no preview', () =>
     Effect.gen(function* () {

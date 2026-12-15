@@ -121,4 +121,18 @@ describe('Text', () => {
       );
     }),
   );
+
+  it.effect('keeps CSS functions in a margin whole', () =>
+    Effect.gen(function* () {
+      const html = yield* bodyOf((h) =>
+        Text(h)
+          .style({ margin: '0 calc(var(--gap) * 2)  4px\tclamp(1px, 2vw, 3px)' })
+          .children('x'),
+      );
+      assert.include(
+        html,
+        'margin-top:0;margin-right:calc(var(--gap) * 2);margin-bottom:4px;margin-left:clamp(1px, 2vw, 3px)"',
+      );
+    }),
+  );
 });

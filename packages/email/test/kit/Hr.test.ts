@@ -38,4 +38,20 @@ describe('Hr', () => {
       assert.strictEqual(html, '<body><hr style="width:100%;border:none"/></body>');
     }),
   );
+
+  it.effect('keeps borderColor where the style sets it, after the line it colors', () =>
+    Effect.gen(function* () {
+      const html = yield* bodyOf((h) =>
+        h.body(
+          Hr(h).style({ borderColor: 'black' }),
+          Hr(h).style({ borderTopColor: 'red', borderColor: 'transparent' }),
+        ),
+      );
+      assert.strictEqual(
+        html,
+        '<body><hr style="width:100%;border:none;border-top:1px solid #eaeaea;border-color:black"/>' +
+          '<hr style="width:100%;border:none;border-top:1px solid #eaeaea;border-top-color:red;border-color:transparent"/></body>',
+      );
+    }),
+  );
 });

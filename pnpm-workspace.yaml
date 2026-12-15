@@ -8,24 +8,20 @@ catalogMode: prefer
 
 catalog:
   '@effect/platform-node': 4.2.1
-  '@effect/tsgo': 0.76.0
+  '@effect/tsgo': 0.78.0
   '@effect/vitest': 4.2.1
   '@react-pdf/renderer': 4.9.2
-  '@types/node': 26.6.11
-  '@types/react': 19.2.14
+  '@types/node': 26.6.12
+  '@types/react': 19.3.3
   effect: ^4.2.1
-  react: 19.2.4
-  react-dom: 19.2.4
-  react-email: 6.11.19
+  react: 19.3.1
+  react-dom: 19.3.1
+  react-email: 6.11.20
   typescript: ^7.0.2
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
-  vite-plus: 1.9.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
+  vite-plus: 1.10.0
   yoga-layout: ^3.2.1
 overrides:
   vite@*: 'catalog:'
 allowBuilds:
   esbuild: true
-minimumReleaseAgeExclude:
-  - '@effect/platform-node@4.2.1'
-  - '@effect/vitest@4.2.1'
-  - effect@4.2.1

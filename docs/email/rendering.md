@@ -46,6 +46,8 @@ each email, so a cache would fill without ever hitting.
   with one. React adds it only when the element's one child is a string.
 - A `Text` style can't remove its 16px top or bottom margin, since a removed property leaves no trace
   in the style; `0` gives none.
+- `Hr` writes `border-color:transparent` when the style removes `borderColor`, since a removed
+  property leaves no trace, and leaves it out when the style removes `borderTop`, its line.
 - `Button`'s Outlook spacing writes `hidden=""` for a bare `hidden`, and hair and zero-width spaces
   as characters, not `&#8202;` and `&#8203;` entities. The document is UTF-8, and react-email's
   preview writes its invisible characters the same way.

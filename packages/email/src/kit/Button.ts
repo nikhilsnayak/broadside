@@ -9,7 +9,7 @@
 import * as View from 'effect/ui/View';
 
 import type * as Email from '../Email.ts';
-import { join, parse } from '../internal/style.ts';
+import { join, parse, tokens } from '../internal/style.ts';
 
 type Side = 'top' | 'right' | 'bottom' | 'left';
 
@@ -37,28 +37,6 @@ const pixels = (token: string): number | undefined => {
       return value;
     }
   }
-};
-
-const tokens = (value: string): ReadonlyArray<string> => {
-  const out: Array<string> = [];
-  let token = '';
-  let depth = 0;
-  for (const char of value) {
-    if (char === '(') {
-      depth++;
-    } else if (char === ')' && depth > 0) {
-      depth--;
-    }
-    if (char.trim() === '' && depth === 0) {
-      if (token !== '') {
-        out.push(token);
-        token = '';
-      }
-    } else {
-      token += char;
-    }
-  }
-  return token === '' ? out : [...out, token];
 };
 
 const shorthand = (value: string): ReadonlyArray<readonly [Side, number | undefined]> => {
