@@ -9,6 +9,7 @@ import * as HttpClient from 'effect/http/HttpClient';
 import * as HttpClientResponse from 'effect/http/HttpClientResponse';
 import * as Layer from 'effect/Layer';
 import * as Path from 'effect/Path';
+import * as View from 'effect/ui/View';
 import { vi } from 'vite-plus/test';
 
 import { dies, fixed, matchesFixture, render } from './utils/render.ts';
@@ -449,7 +450,7 @@ describe('image elements', () => {
       yield* dies(
         render((h) =>
           h.document.children(
-            h.page.children(h.image.props({ src: url('rgb8.png') }).children(h.view)),
+            h.page.children(View.withContent(h.image.props({ src: url('rgb8.png') }), [h.view])),
           ),
         ),
         'An image holds no children',

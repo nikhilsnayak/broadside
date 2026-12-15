@@ -21,5 +21,33 @@ describe('children', () => {
       () => Pdf.tags.view.children('hello' as never),
       /^<view> can't hold text in the pdf vocabulary; text goes inside text, link$/,
     );
+    assert.throws(
+      () => Pdf.tags.document.children('hello' as never),
+      /^<document> can't hold text in the pdf vocabulary; text goes inside text, link$/,
+    );
+  });
+});
+
+describe('types', () => {
+  it('rule out children on an image and a style on the document', () => {
+    // @ts-expect-error an image holds no children
+    assert.isUndefined(Pdf.tags.image.children);
+    // @ts-expect-error an image isn't called with children
+    assert.throws(() => Pdf.tags.image());
+    // @ts-expect-error a document has no style
+    assert.isUndefined(Pdf.tags.document.style);
+  });
+
+  it('rule out attributes, a partial border and an unknown tag', () => {
+    // @ts-expect-error an attribute takes no value
+    Pdf.tags.document.attr('title', 'x');
+    // @ts-expect-error an attribute takes no value
+    Pdf.tags.view.attrs({ id: 'x' });
+    // @ts-expect-error a border needs a style and a color
+    Pdf.tags.view.style({ border: 1 });
+    // @ts-expect-error a border needs a color
+    Pdf.tags.view.style({ borderTop: '1 solid' });
+    // @ts-expect-error there is no such tag
+    assert.isUndefined(Pdf.tags.imge);
   });
 });

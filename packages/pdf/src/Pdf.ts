@@ -20,11 +20,14 @@
  *   init: () => ({}),
  *   update: {},
  *   view: (h) =>
- *     h.document.props({ title: `Invoice ${h.props.number}` })(
- *       h.page.props({ size: "A4" }).style({ padding: 40 })(
- *         h.view.style({ flexDirection: "row", gap: 12 })
+ *     h.document
+ *       .props({ title: `Invoice ${h.props.number}` })
+ *       .children(
+ *         h.page
+ *           .props({ size: "A4" })
+ *           .style({ padding: 40 })
+ *           .children(h.view.style({ flexDirection: "row", gap: 12 }))
  *       )
- *     )
  * })
  * ```
  *
@@ -48,6 +51,17 @@ import type { ImageRequest, ImageSource } from './PdfAssets.ts';
 export class Host extends Context.Service<Host, Record<never, never>>()(
   '@broadside/pdf/Pdf/Host',
 ) {}
+
+/**
+ * A border shorthand: a width, a `BorderStyle` and a color, all three, such
+ * as `"1 solid #ccc"`. For a width alone, use `borderWidth`.
+ *
+ * @stability experimental
+ * @category styles
+ * @since 0.1.0
+ */
+export type Border =
+  `${number}${'' | 'pt' | 'in' | 'mm' | 'cm' | 'px' | 'vh' | 'vw' | 'rem'} ${BorderStyle} ${string}`;
 
 /**
  * A length: a number of points, or a string with a unit, `pt`, `in`, `mm`,
@@ -87,10 +101,10 @@ export type Length = number | string;
  *
  * `float: "left"` or `"right"` takes a box out of the flow, to its parent's
  * left or right edge. A `text` after a float among its siblings flows around
- * every float among them, including later ones, as in react-pdf. `shapeOutside` sets the shape they flow around instead of its
- * box: `circle()`, `ellipse()`, `polygon()` or `inset()`, as in CSS; any
- * other value is ignored. `clear` moves a box below the floats before it on
- * that side.
+ * every float among them, including later ones. `shapeOutside` sets the
+ * shape they flow around instead of its box: `circle()`, `ellipse()`,
+ * `polygon()` or `inset()`, as in CSS; any other value is ignored. `clear`
+ * moves a box below the floats before it on that side.
  *
  * `objectFit` sizes an `image`, or an `imageBackground`'s image, in its
  * content box as in CSS, `"fill"` by default, and `objectPosition` places
@@ -190,11 +204,11 @@ export interface Style {
   readonly backgroundColor?: string | undefined;
   readonly opacity?: number | string | undefined;
 
-  readonly border?: Length | undefined;
-  readonly borderTop?: Length | undefined;
-  readonly borderRight?: Length | undefined;
-  readonly borderBottom?: Length | undefined;
-  readonly borderLeft?: Length | undefined;
+  readonly border?: Border | undefined;
+  readonly borderTop?: Border | undefined;
+  readonly borderRight?: Border | undefined;
+  readonly borderBottom?: Border | undefined;
+  readonly borderLeft?: Border | undefined;
   readonly borderWidth?: Length | undefined;
   readonly borderTopWidth?: Length | undefined;
   readonly borderRightWidth?: Length | undefined;
@@ -579,11 +593,11 @@ export interface PlacementProps {
  * **Details**
  *
  * `debug` shades the box's content, padding and margin, labels it with its
- * size including margins, and marks its transform origin, as react-pdf does.
+ * size including margins, and marks its transform origin.
  *
  * `id` names the box as a destination a `link` can go to with `src: "#id"`.
  * The destination is the box's top left relative to its parent, ignoring
- * transforms, as in react-pdf. When two elements share an `id`, the one
+ * transforms. When two elements share an `id`, the one
  * drawn last wins, and a parent is drawn after its children.
  *
  * `render` draws the view's children from the page numbers, for each page
@@ -602,41 +616,29 @@ export interface ViewProps extends PlacementProps {
 }
 
 /**
- * The builder of every PDF element. `style` merges styles, and `prop` and
- * `props` set the element's props, typed by `Props`.
+ * The builder every PDF element extends: `prop` and `props` set the
+ * element's props, typed by `Props`.
  *
  * **Details**
  *
- * Every method returns a copy. Children can't be text.
+ * Every method returns a copy.
  *
  * @stability experimental
  * @category models
  * @since 0.1.0
  */
-export class Element<
+export class PropsElement<
   out Msg,
   out R = never,
   out Tag extends string = string,
-  in out Props extends object = ViewProps,
+  in out Props extends object = object,
 > extends View.ElementBuilder<Msg, R, Record<never, never>, unknown, Tag> {
   /**
    * Phantom: keeps the PDF methods through `View.WithRequirements`.
    *
    * @since 0.1.0
    */
-  declare readonly '~With'?: Element<Msg, R | this['~Add'], Tag, Props>;
-  /**
-   * Merges style properties into the element's style. A property set again
-   * takes the new value, and `undefined` removes it.
-   *
-   * @since 0.1.0
-   */
-  style(style: Style): this {
-    const current = this.elementProps['style'] as Style | undefined;
-    return View.withFields(this, {
-      elementProps: { ...this.elementProps, style: { ...current, ...style } },
-    });
-  }
+  declare readonly '~With'?: PropsElement<Msg, R | this['~Add'], Tag, Props>;
   /**
    * Sets a prop, or removes it with `undefined`.
    *
@@ -656,7 +658,123 @@ export class Element<
     return super.props(properties);
   }
   /**
+   * Takes no value: a PDF element reads props, not attributes. Use `prop`.
+   *
+   * @since 0.1.0
+   */
+  override attr(name: string, value: undefined): this {
+    return super.attr(name, value);
+  }
+  /**
+   * Takes no values: a PDF element reads props, not attributes. Use `props`.
+   *
+   * @since 0.1.0
+   */
+  override attrs(attributes: Readonly<Record<string, undefined>>): this {
+    return super.attrs(attributes);
+  }
+}
+
+/**
+ * The builder of an element without children, such as `image`. `style`
+ * merges styles. `Element` adds children.
+ *
+ * **Details**
+ *
+ * Every method returns a copy. A builder is itself a valid child, so
+ * `h.image.prop("src", url)` needs no terminal call.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
+export class VoidElement<
+  out Msg,
+  out R = never,
+  out Tag extends string = string,
+  in out Props extends object = ImageProps,
+> extends PropsElement<Msg, R, Tag, Props> {
+  /**
+   * Phantom: keeps the PDF methods through `View.WithRequirements`.
+   *
+   * @since 0.1.0
+   */
+  declare readonly '~With'?: VoidElement<Msg, R | this['~Add'], Tag, Props>;
+  /**
+   * Merges style properties into the element's style. A property set again
+   * takes the new value, and `undefined` removes it.
+   *
+   * @since 0.1.0
+   */
+  style(style: Style): this {
+    const current = this.elementProps['style'] as Style | undefined;
+    return View.withFields(this, {
+      elementProps: { ...this.elementProps, style: { ...current, ...style } },
+    });
+  }
+}
+
+/**
+ * The builder of a PDF element with children: `page`, `view` and
+ * `imageBackground`, and, through its subclasses, `text` and `link`.
+ *
+ * **Details**
+ *
+ * Every method returns a copy. Children can't be text.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
+export class Element<
+  out Msg,
+  out R = never,
+  out Tag extends string = string,
+  in out Props extends object = ViewProps,
+> extends VoidElement<Msg, R, Tag, Props> {
+  /**
+   * Phantom: keeps the PDF methods through `View.WithRequirements`.
+   *
+   * @since 0.1.0
+   */
+  declare readonly '~With'?: Element<Msg, R | this['~Add'], Tag, Props>;
+  /**
    * Adds children. Text is rejected when the view is built.
+   *
+   * @since 0.1.0
+   */
+  children<This, const C extends ReadonlyArray<NoTextInput<Msg, unknown>>>(
+    this: This,
+    ...inputs: C
+  ): View.WithRequirements<This, View.Requirements<C[number]>>;
+  children(...inputs: ReadonlyArray<View.Input<Msg, unknown>>): unknown {
+    return View.withNoTextContent(this, inputs, vocabulary);
+  }
+}
+
+/**
+ * The builder of `document`, the template's root: its props are the file's
+ * metadata and its children are `page`s. A document has no style.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
+export class DocumentElement<out Msg, out R = never> extends PropsElement<
+  Msg,
+  R,
+  'document',
+  DocumentProps
+> {
+  /**
+   * Phantom: keeps the document methods through `View.WithRequirements`.
+   *
+   * @since 0.1.0
+   */
+  declare readonly '~With'?: DocumentElement<Msg, R | this['~Add']>;
+  /**
+   * Adds children: the document's pages. Text is rejected when the view is
+   * built.
    *
    * @since 0.1.0
    */
@@ -735,12 +853,12 @@ export type HitSlop =
  * **Details**
  *
  * `src` is a URL, or `"#id"` to go to the element with that `id`. A link is
- * blue and underlined unless styled. Its clickable area is its box, grown by `hitSlop`; inside a `text`, it is each
- * run of its text. `id` and `debug` are as on `view`, and `debug` also shades
- * the `hitSlop`. Inside a `text` a link has no box, so it ignores `id`,
- * `debug` and `hitSlop`.
+ * blue and underlined unless styled. Its clickable area is its box, grown
+ * by `hitSlop`; inside a `text`, it is each run of its text. `id` and
+ * `debug` are as on `view`, and `debug` also shades the `hitSlop`. Inside a
+ * `text` a link has no box, so it ignores `id`, `debug` and `hitSlop`.
  *
- * A link's strings are wrapped in a `text`, as in react-pdf, so a link that
+ * A link's strings are wrapped in a `text`, so a link that
  * holds strings may hold `text`s beside them but not views.
  *
  * @stability experimental
@@ -797,8 +915,8 @@ export interface ImageSet {
  * EXIF orientation is applied.
  *
  * Without a width or height, an image fills the space its parent gives it,
- * keeping its ratio, and with one of them set it keeps its ratio, as in
- * react-pdf; its height stays within the page. `id` and `debug` are as on
+ * keeping its ratio, and with one of them set it keeps its ratio; its height
+ * stays within the page. `id` and `debug` are as on
  * `view`. An image is never split across pages.
  *
  * Inside a text, an image is one character of its line, sitting on the
@@ -826,8 +944,8 @@ export interface ImageProps extends Omit<PlacementProps, 'wrap'> {
  * box inside its padding, under the children and over the background color
  * and borders, clipped by the corners' radii; `objectFit` and
  * `objectPosition` size and place it. It's laid out and split across pages
- * as a `view`, and each page's piece draws the whole image in its own box,
- * as in react-pdf. The other props are as on `view`.
+ * as a `view`, and each page's piece draws the whole image in its own box.
+ * The other props are as on `view`.
  *
  * @stability experimental
  * @category props
@@ -950,12 +1068,12 @@ export type NoTextInput<Msg, R = never> =
  * @since 0.1.0
  */
 export interface Tags<Msg> {
-  readonly document: View.Shorthand<Element<Msg, never, 'document', DocumentProps>>;
+  readonly document: View.Shorthand<DocumentElement<Msg>>;
   readonly page: View.Shorthand<Element<Msg, never, 'page', PageProps>>;
   readonly view: View.Shorthand<Element<Msg, never, 'view', ViewProps>>;
   readonly text: View.Shorthand<TextElement<Msg>>;
   readonly link: View.Shorthand<LinkElement<Msg>>;
-  readonly image: View.Shorthand<Element<Msg, never, 'image', ImageProps>>;
+  readonly image: VoidElement<Msg, never, 'image', ImageProps>;
   readonly imageBackground: View.Shorthand<
     Element<Msg, never, 'imageBackground', ImageBackgroundProps>
   >;
@@ -1009,13 +1127,13 @@ export const name = 'pdf';
  * @category vocabulary
  * @since 0.1.0
  */
-export const tags: Readonly<Record<keyof Tags<unknown>, Element<any, any, any, any>>> = {
-  document: View.shorthand(new Element('document')),
+export const tags: { readonly [K in keyof Tags<never>]: Tags<never>[K] } = {
+  document: View.shorthand(new DocumentElement('document')),
   page: View.shorthand(new Element('page')),
   view: View.shorthand(new Element('view')),
   text: View.shorthand(new TextElement('text')),
   link: View.shorthand(new LinkElement('link')),
-  image: View.shorthand(new Element('image')),
+  image: new VoidElement('image'),
   imageBackground: View.shorthand(new Element('imageBackground')),
 };
 

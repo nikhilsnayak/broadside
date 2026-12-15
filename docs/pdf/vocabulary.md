@@ -20,6 +20,10 @@ declares its own `text` element. The reference is react-pdf's primitives and the
 - Props are set with `.prop(name, value)` or `.props({...})`, typed by each element's props, as
   `ui-native` types its props; any other name doesn't compile. `.style()` merges into the `style`
   prop, a later call overriding and `undefined` removing a property.
+- The builder types rule out children on an image, a style on the document, and attributes, which the
+  renderer doesn't read. A wrong element in a parent, such as a view in the document, compiles and
+  dies when rendered. A border shorthand's type asks for its width, style and color, because
+  react-pdf's parser ignores any other form.
 - A template's root is one `h.document`, whose children are pages. Pages, views and links hold
   views, texts, links, images and image backgrounds, and so do image backgrounds; a text holds
   strings, texts, links and images, as in react-pdf. A link may hold strings beside texts but not
