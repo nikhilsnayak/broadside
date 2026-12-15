@@ -12,6 +12,7 @@ import { Invoice } from './invoice/react-pdf.tsx';
 import { JpgOrientation } from './jpg-orientation/react-pdf.tsx';
 import { Knobs } from './knobs/react-pdf.tsx';
 import { LinkExample } from './link/react-pdf.tsx';
+import { ListExample } from './list/react-pdf.tsx';
 import { MinPresenceAhead } from './min-presence-ahead/react-pdf.tsx';
 import { MultilineText } from './multiline-text/react-pdf.tsx';
 import { ObjectFit } from './object-fit/react-pdf.tsx';
@@ -19,10 +20,15 @@ import { PageWrap } from './page-wrap/react-pdf.tsx';
 import { QuickStart } from './quick-start/react-pdf.tsx';
 import { Resume } from './resume/react-pdf.tsx';
 import { SoftHyphens } from './soft-hyphens/react-pdf.tsx';
+import { TableExample } from './table/react-pdf.tsx';
 import { TransformOrigin } from './transform-origin/react-pdf.tsx';
+import { WatermarkExample } from './watermark/react-pdf.tsx';
 
 const twins: Record<(typeof examples)[number]['name'], () => ReactElement<DocumentProps>> = {
   'quick-start': QuickStart,
+  table: TableExample,
+  list: ListExample,
+  watermark: WatermarkExample,
   invoice: Invoice,
   resume: Resume,
   'page-wrap': PageWrap,

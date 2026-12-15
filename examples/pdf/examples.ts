@@ -8,6 +8,7 @@ import { Invoice } from './invoice/broadside.ts';
 import { JpgOrientation } from './jpg-orientation/broadside.ts';
 import { Knobs } from './knobs/broadside.ts';
 import { LinkExample } from './link/broadside.ts';
+import { ListExample } from './list/broadside.ts';
 import { MinPresenceAhead } from './min-presence-ahead/broadside.ts';
 import { MultilineText } from './multiline-text/broadside.ts';
 import { ObjectFit } from './object-fit/broadside.ts';
@@ -15,7 +16,9 @@ import { PageWrap } from './page-wrap/broadside.ts';
 import { QuickStart } from './quick-start/broadside.ts';
 import { Resume } from './resume/broadside.ts';
 import { SoftHyphens } from './soft-hyphens/broadside.ts';
+import { TableExample } from './table/broadside.ts';
 import { TransformOrigin } from './transform-origin/broadside.ts';
+import { WatermarkExample } from './watermark/broadside.ts';
 
 export const examples = [
   { name: 'quick-start', pdf: PdfRender.render(QuickStart, {}) },
@@ -34,4 +37,7 @@ export const examples = [
   { name: 'image-background', pdf: PdfRender.render(ImageBackgroundExample, {}) },
   { name: 'jpg-orientation', pdf: PdfRender.render(JpgOrientation, {}) },
   { name: 'duplicated-images', pdf: PdfRender.render(DuplicatedImages, {}) },
+  { name: 'table', pdf: PdfRender.render(TableExample, {}) },
+  { name: 'list', pdf: PdfRender.render(ListExample, {}) },
+  { name: 'watermark', pdf: PdfRender.render(WatermarkExample, {}) },
 ] as const;

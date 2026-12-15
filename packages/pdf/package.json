@@ -17,17 +17,25 @@
   "exports": {
     "./package.json": "./package.json",
     ".": "./src/index.ts",
+    "./kit": "./src/kit/index.ts",
+    "./kit/*": "./src/kit/*.ts",
     "./*": "./src/*.ts",
     "./internal/*": null,
-    "./index": null
+    "./kit/internal/*": null,
+    "./index": null,
+    "./*/index": null
   },
   "publishConfig": {
     "exports": {
       "./package.json": "./package.json",
       ".": "./dist/index.js",
+      "./kit": "./dist/kit/index.js",
+      "./kit/*": "./dist/kit/*.js",
       "./*": "./dist/*.js",
       "./internal/*": null,
-      "./index": null
+      "./kit/internal/*": null,
+      "./index": null,
+      "./*/index": null
     },
     "access": "public"
   },

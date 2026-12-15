@@ -3,7 +3,7 @@
 PDF documents written with `@broadside/pdf`, each beside its twin written with react-pdf. Both
 render the same bytes, and `parity.test.ts` checks it.
 
-All but `invoice` are ports of react-pdf's own examples, with standard fonts in place of custom
+All but `invoice` and the kit's `table`, `list` and `watermark` are ports of react-pdf's own examples, with standard fonts in place of custom
 ones and generated images in [`shared/images`](shared/images).
 
 | Example                                    | What it shows                                                    |
@@ -24,6 +24,9 @@ ones and generated images in [`shared/images`](shared/images).
 | [`image-background`](image-background)     | Views with an image behind their children                        |
 | [`jpg-orientation`](jpg-orientation)       | JPEGs with each EXIF orientation, drawn upright                  |
 | [`duplicated-images`](duplicated-images)   | One image drawn several times and embedded once                  |
+| [`table`](table)                           | Kit `Table`: a header repeated on each page, stripes and badges  |
+| [`list`](list)                             | Kit `List`: bullets, numbers and a nested lettered list          |
+| [`watermark`](watermark)                   | Kit `Watermark`: a rotated draft mark behind every page          |
 
 ## Running
 

@@ -32,6 +32,7 @@ the docs don't repeat them.
 | PDF styles, units, flexbox, fonts, text, hyphenation, page breaks        | [PDF layout](pdf/layout.md)               |
 | `PdfRender`'s output, parity with react-pdf, differences                 | [PDF rendering](pdf/rendering.md)         |
 | Loading images and fonts, `PdfAssets`                                    | [PDF assets](pdf/assets.md)               |
+| PDF kit: `Table`, `List`, `PageNumber` and `Watermark`                   | [PDF kit](pdf/kit.md)                     |
 
 ## Authority and maintenance
 

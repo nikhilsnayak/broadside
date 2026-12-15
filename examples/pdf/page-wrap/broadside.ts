@@ -1,5 +1,6 @@
 // Ported from react-pdf's apps/examples/src/examples/page-wrap, MIT License, Copyright (c) 2017-present Diego Muracciole.
 import { Pdf } from '@broadside/pdf';
+import { PageNumber } from '@broadside/pdf/kit';
 import * as Schema from 'effect/Schema';
 
 import { images } from '../shared/images.ts';
@@ -50,13 +51,7 @@ export const PageWrap = Pdf.component({
           ...chapter.paragraphs.map((paragraph) => h.text.style(styles.text).children(paragraph)),
         ]),
 
-        h.text
-          .props({
-            fixed: true,
-            render: (page) =>
-              page._tag === 'Final' ? `${page.pageNumber} / ${page.totalPages}` : '',
-          })
-          .style(styles.pageNumber),
+        PageNumber(h).style(styles.pageNumber),
       ),
     ),
 });
