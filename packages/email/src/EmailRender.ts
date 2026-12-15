@@ -105,9 +105,11 @@ export const render = <Name extends string, Props, Model, Msg, Events, R, RP = n
  * The text is the template's words, with whitespace collapsed as a mail
  * client does:
  *
- * - Paragraphs, headings, tables and other blocks are a blank line apart,
- *   with two blank lines before an `h1`, `h2` or `h3`. Headings are in
- *   capitals. Each table cell starts a line.
+ * - Paragraphs, headings, lists, tables and block quotes are a blank line
+ *   apart, with two blank lines before an `h1`, `h2` or `h3`. Headings are
+ *   in capitals. Each table cell starts a line.
+ * - `div`, `section`, `article`, `aside`, `header`, `footer`, `main`, `nav`
+ *   and `form` have one line break before and after.
  * - A list item starts with ` * `, or with its number in an ordered list.
  *   A block quote's lines start with `> `.
  * - A link is its text, then its URL unless the URL is the text. A

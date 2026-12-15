@@ -1,4 +1,3 @@
-import type { View } from 'effect/ui';
 /**
  * The email vocabulary's head: the preview text, web fonts, meta tags, inline
  * styles, and the `lang` and `dir` attributes of `<html>`, on top of the
@@ -44,9 +43,12 @@ import type { View } from 'effect/ui';
  * @stability experimental
  * @since 0.1.0
  */
+import type { View } from 'effect/ui';
 import * as Head from 'effect/ui/Head';
 
 import * as headFold from './internal/headFold.ts';
+import { previewMaxLength } from './internal/preview.ts';
+import * as rawText from './internal/rawText.ts';
 
 /**
  * One entry of the email vocabulary's head: `Head`'s entries, or one of the
@@ -166,8 +168,6 @@ export interface Dir {
   readonly _tag: 'Dir';
   readonly dir: 'ltr' | 'rtl';
 }
-
-const previewMaxLength = 200;
 
 /**
  * Sets the preview text, cut to its first 200 characters.
@@ -295,12 +295,7 @@ export const meta = (
  */
 export const style = (css: string, options?: { readonly key?: string | undefined }): Style => ({
   _tag: 'Style',
-  css: css.replaceAll(
-    // oxlint-disable-next-line no-control-regex
-    /\r\n?|\u0000|<\/style/gi,
-    (match) =>
-      match.startsWith('<') ? `<\\${match.slice(1)}` : match === '\u0000' ? '\uFFFD' : '\n',
-  ),
+  css: rawText.headStyle(css),
   key: options?.key,
 });
 

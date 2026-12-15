@@ -259,6 +259,130 @@ describe('render', () => {
   );
 });
 
+describe('raw text', () => {
+  it.effect('writes style and script text unescaped, breaking their end tags as React does', () =>
+    Effect.gen(function* () {
+      const html = yield* rendered((h) =>
+        h.body(
+          h.el('style', 'a>b{content:"&"}</style><img src=x><STYLE'),
+          h.el('script', 'if (a < b && c) {} </script><b>x</b><Script'),
+        ),
+      );
+      assert.strictEqual(
+        html,
+        documentOf(
+          '<body><style>a>b{content:"&"}</\\73 tyle><img src=x><\\53 TYLE</style><script>if (a < b && c) {} </\\u0073cript><b>x</b><\\u0053cript</script></body>',
+        ),
+      );
+    }),
+  );
+
+  it.effect('leaves a long s alone, as React does', () =>
+    Effect.gen(function* () {
+      const html = yield* rendered(
+        (h) => h.body(h.el('style', '</\u017ftyle>'), h.el('script', '"<\u017fcript"')),
+        () => [EmailHead.style('</\u017ftyle>')],
+      );
+      assert.include(html, '<style></\u017ftyle></style></head>');
+      assert.include(
+        html,
+        '<body><style></\u017ftyle></style><script>"<\u017fcript"</script></body>',
+      );
+    }),
+  );
+
+  it.effect('doubles a leading newline in pre, listing and textarea, as React does', () =>
+    Effect.gen(function* () {
+      const html = yield* rendered((h) =>
+        h.body(h.pre('\nx & y'), h.el('listing', '\nz'), h.el('textarea', '\nw <'), h.pre('no')),
+      );
+      assert.strictEqual(
+        html,
+        documentOf(
+          '<body><pre>\n\nx &amp; y</pre><listing>\n\nz</listing><textarea>\n\nw &lt;</textarea><pre>no</pre></body>',
+        ),
+      );
+    }),
+  );
+
+  it.effect('escapes title text, as React does', () =>
+    Effect.gen(function* () {
+      const html = yield* rendered((h) => h.body(h.el('title', 'a & <b>')));
+      assert.strictEqual(html, documentOf('<body><title>a &amp; &lt;b&gt;</title></body>'));
+    }),
+  );
+
+  it.effect('writes only the text of a text-only element', () =>
+    Effect.gen(function* () {
+      const html = yield* rendered((h) =>
+        h.body(
+          h.el('style', '.a{}', h.b('.b{}')),
+          h.el('title', 'a', h.i('<b>')),
+          h.el('textarea', 'a', h.i('<b>')),
+        ),
+      );
+      assert.strictEqual(
+        html,
+        documentOf(
+          '<body><style>.a{}.b{}</style><title>a&lt;b&gt;</title><textarea>a&lt;b&gt;</textarea></body>',
+        ),
+      );
+    }),
+  );
+});
+
+describe('head styles', () => {
+  const style: EmailHead.Style = {
+    _tag: 'Style',
+    css: '.a{}</style><img src=x>\r\n',
+    key: undefined,
+  };
+  const written = '<style>.a{}<\\/style><img src=x>\n</style>';
+
+  it.effect('escapes a style entry written as an object when it is written', () =>
+    Effect.gen(function* () {
+      const html = yield* rendered(
+        (h) => h.body(h.p('x')),
+        () => [style],
+      );
+      assert.include(html, written);
+      assert.notInclude(html, '</style><img');
+    }),
+  );
+
+  it.effect("escapes a font's CSS when it is written", () =>
+    Effect.gen(function* () {
+      const html = yield* rendered(
+        (h) => h.body(h.p('x')),
+        () => [EmailHead.font({ fontFamily: 'a</style><img src=x>', fallbackFontFamily: 'Arial' })],
+      );
+      assert.include(html, 'a<\\/style><img src=x>');
+      assert.notInclude(html, '</style><img');
+    }),
+  );
+
+  it.effect('escapes a style entry a reduce returns', () =>
+    Effect.gen(function* () {
+      const html = yield* rendered(
+        (h) => h.body(h.p('x')),
+        () => [EmailHead.reduce((below) => ({ ...below, styles: [style] }))],
+      );
+      assert.include(html, written);
+      assert.notInclude(html, '</style><img');
+    }),
+  );
+
+  it.effect('writes a style entry made by style once escaped', () =>
+    Effect.gen(function* () {
+      const html = yield* rendered(
+        (h) => h.body(h.p('x')),
+        () => [EmailHead.style(style.css)],
+      );
+      assert.include(html, written);
+    }),
+  );
+});
+
 describe('waiting and failing', () => {
   class Panel extends Feature.Service<Panel>()('Panel', {
     props: Schema.Struct({}),

@@ -14,11 +14,31 @@ styles are written all follow React's server renderer.
 
 The render runs effect/ui's `Renderer.prerender` and writes its tree, as `renderToHtml` does.
 
+Text in the elements whose content the HTML parser reads as text follows React's server renderer.
+Other elements effect/ui's writer treats as text-only, such as `<noscript>` and `<iframe>`, are
+written as any element, as React writes them:
+
+- `<style>` and `<script>` text isn't HTML-escaped. React's `escapeStyleTextContent` and
+  `escapeEntireInlineScriptContent` break `<style`, `</style`, `<script` and `</script` in any case:
+  `</style>` is written `</\73 tyle>` and `</script>` `</\u0073cript>`.
+- `<title>` and `<textarea>` text is escaped as other text is.
+- `<pre>`, `<listing>` and `<textarea>` whose content starts with a newline get another, which the
+  parser drops.
+- A head style entry is escaped as it's written, as `Html` writes its head styles: `</style` becomes
+  `<\/style`, CRLF and CR become LF and NUL becomes U+FFFD. `EmailHead.style` escapes the same way, so
+  an entry written as an object or returned by a `reduce` can't end the tag either.
+
 ## Differences from react-email
 
 - An email has one `<title>`: see [Head](head.md#preview-and-title).
 - A root that isn't `<body>` is put in a `<body>`, where react-email writes none.
 - `Column` writes no `data-id="__react-email-column"`: nothing reads it.
+- A `<style>`, `<script>`, `<title>` or `<textarea>` is written with only its text, children's text
+  included, joined. React writes a single string child, and for anything else nothing, an error or
+  `[object Object]`.
+- A `<title>` in the body is written where it is. React 19 hoists it into the document's head.
+- `<pre>`, `<listing>` and `<textarea>` get the extra leading newline whenever their content starts
+  with one. React adds it only when the element's one child is a string.
 - A `Text` style can't remove its 16px top or bottom margin, since a removed property leaves no trace
   in the style; `0` gives none.
 - `Button`'s Outlook spacing writes `hidden=""` for a bare `hidden`, and hair and zero-width spaces

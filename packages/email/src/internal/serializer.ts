@@ -3,6 +3,8 @@
 import type { Renderer } from 'effect/ui';
 
 import * as EmailHead from '../EmailHead.ts';
+import { previewMaxLength } from './preview.ts';
+import * as rawText from './rawText.ts';
 import { blockedAttribute } from './url.ts';
 
 const doctype =
@@ -27,7 +29,8 @@ const voidTags: ReadonlySet<string> = new Set([
   'wbr',
 ]);
 
-const previewMaxLength = 200;
+const newlineTags: ReadonlySet<string> = new Set(['pre', 'listing', 'textarea']);
+
 const previewPadding = ' ‌​‍﻿';
 
 const special = /["&'<>]/u;
@@ -77,6 +80,22 @@ const attributes = (tag: string, attrs: Readonly<Record<string, string>>): strin
 
 const nodes = (list: ReadonlyArray<Renderer.ServerNode>): string => list.map(node).join('');
 
+const textOf = (list: ReadonlyArray<Renderer.ServerNode>): string =>
+  list.map((from) => (from._tag === 'Text' ? from.text : textOf(from.children))).join('');
+
+const textWriters: ReadonlyMap<string, (text: string) => string> = new Map([
+  ['style', rawText.style],
+  ['script', rawText.script],
+  ['title', escape],
+  ['textarea', escape],
+]);
+
+const inner = (from: Extract<Renderer.ServerNode, { readonly _tag: 'Element' }>): string => {
+  const write = textWriters.get(from.tag);
+  const content = write === undefined ? nodes(from.children) : write(textOf(from.children));
+  return newlineTags.has(from.tag) && content.startsWith('\n') ? `\n${content}` : content;
+};
+
 const node = (from: Renderer.ServerNode): string => {
   switch (from._tag) {
     case 'Text': {
@@ -90,7 +109,7 @@ const node = (from: Renderer.ServerNode): string => {
         return `<!--[if mso]>${nodes(from.children)}<![endif]-->`;
       }
       const open = `<${from.tag}${attributes(from.tag, from.attrs)}`;
-      return voidTags.has(from.tag) ? `${open}/>` : `${open}>${nodes(from.children)}</${from.tag}>`;
+      return voidTags.has(from.tag) ? `${open}/>` : `${open}>${inner(from)}</${from.tag}>`;
     }
   }
 };
@@ -121,18 +140,16 @@ const meta = (entry: EmailHead.Meta): string =>
     : `<meta name="${escape(entry.name)}" content="${escape(entry.content)}"/>`;
 
 const head = (value: EmailHead.EmailHead): string => {
-  const previewTitle =
-    value.title === undefined && value.preview?.useTitleTag === true
-      ? value.preview.text
-      : undefined;
+  const title = EmailHead.head.title(value);
+  const titleTag = title === undefined ? '' : `<title>${escape(title)}</title>`;
   return [
     '<head>',
     defaultMeta,
-    value.title === undefined ? '' : `<title>${escape(value.title)}</title>`,
+    value.title === undefined ? '' : titleTag,
     ...value.meta.map(meta),
-    previewTitle === undefined ? '' : `<title>${escape(previewTitle)}</title>`,
-    ...value.fonts.map((font) => `<style>${EmailHead.style(fontCss(font)).css}</style>`),
-    ...value.styles.map((entry) => `<style>${entry.css}</style>`),
+    value.title === undefined ? titleTag : '',
+    ...value.fonts.map((font) => `<style>${rawText.headStyle(fontCss(font))}</style>`),
+    ...value.styles.map((entry) => `<style>${rawText.headStyle(entry.css)}</style>`),
     '</head>',
   ].join('');
 };
