@@ -4,7 +4,7 @@ Owns what Broadside and its packages are for, their scope and what they leave ou
 
 Broadside renders effect/ui components to documents that are rendered once, not kept live. Each
 output format is its own package under the `@broadside` scope, with its own vocabulary and renderer:
-`@broadside/email` is the first, and `@broadside/pdf` is being built. The packages share one version.
+`@broadside/email` for email and `@broadside/pdf` for PDF files. The packages share one version.
 
 ## Email
 

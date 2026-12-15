@@ -1,11 +1,9 @@
 # `@broadside/pdf`
 
 PDF documents for `effect/ui`: a PDF vocabulary, components and a renderer to the bytes of a PDF
-file. It isn't published yet.
+file.
 
 ## Install
-
-Once it's published:
 
 ```sh
 pnpm add @broadside/pdf effect
