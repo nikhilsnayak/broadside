@@ -211,8 +211,8 @@ catalogs:
       specifier: 19.2.4
       version: 19.2.4
     react-email:
-      specifier: 6.11.19
-      version: 6.11.19
+      specifier: 6.11.20
+      version: 6.11.20
     typescript:
       specifier: ^7.0.2
       version: 7.0.2
@@ -286,7 +286,7 @@ importers:
         version: 19.2.4(react@19.2.4)
       react-email:
         specifier: 'catalog:'
-        version: 6.11.19(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+        version: 6.11.20(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -323,7 +323,7 @@ importers:
         version: 19.2.4(react@19.2.4)
       react-email:
         specifier: 'catalog:'
-        version: 6.11.19(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+        version: 6.11.20(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -1978,8 +1978,8 @@ packages:
     peerDependencies:
       react: ^19.2.4
 
-  react-email@6.11.19:
-    resolution: {integrity: sha512-0yvUV6xjVG2YKl7RqZQursjU/dCkefuS1BOIhIywIyJrKeRCKVyoa3NH1efIM1V3PQ9FKw3GfN3l23SOMfylYA==}
+  react-email@6.11.20:
+    resolution: {integrity: sha512-gt9yTBAl8eiygodJc0l3yjiSr9fNQq+fISwX5rLcJH5CwDUoVC9kN8Ow3aTt25fUZEgmEmaA+qBikoW4FhY++Q==}
     engines: {node: '>=20.19.0'}
     hasBin: true
     peerDependencies:
@@ -3458,7 +3458,7 @@ snapshots:
       react: 19.2.4
       scheduler: 0.27.0
 
-  react-email@6.11.19(react-dom@19.2.4(react@19.2.4))(react@19.2.4):
+  react-email@6.11.20(react-dom@19.2.4(react@19.2.4))(react@19.2.4):
     dependencies:
       '@babel/parser': 7.29.2
       '@babel/traverse': 7.29.0
