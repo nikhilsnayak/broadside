@@ -14,15 +14,48 @@ pnpm add @broadside/pdf effect
 It needs the `effect` version its peer dependency names. The package is experimental, as `effect/ui`
 is: while it is on 0.x, a breaking change bumps the minor version.
 
+## A template
+
+```ts
+// Invoice.ts
+import { Pdf } from '@broadside/pdf';
+import { Table } from '@broadside/pdf/kit';
+import { Schema } from 'effect';
+
+export const Invoice = Pdf.component({
+  name: 'Invoice',
+  props: Schema.Struct({ number: Schema.Finite }),
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: {},
+  view: (h) =>
+    h.document.children(
+      h.page.style({ padding: 40 }).children(
+        h.text.style({ fontSize: 20, marginBottom: 12 }).children(`Invoice ${h.props.number}`),
+        Table(h, {
+          props: {
+            columns: [{ header: 'Item' }, { header: 'Amount', width: 80, align: 'right' }],
+            rows: [['Hosting', '$40.00']],
+          },
+        }),
+      ),
+    ),
+});
+```
+
 ## Modules
 
 - `Pdf`: `Pdf.component`, `Pdf.H`, the elements on `h` (`document`, `page`, `view`, `text`, `link`,
   `image` and `imageBackground`), their props and styles, and `Pdf.Host`
 - `PdfRender`: `render`, from a template and its props to a PDF file, and `RenderError`
-- `PdfAssets`: the `Assets` service images load through, `layerPlatform` to read files and use the
-  platform's `HttpClient`, and `AssetError` with its reasons
+- `PdfAssets`: the `Assets` service images load through, which fetches `http:` and `https:` URLs by
+  default, `layerPlatform` to read files and use the platform's `HttpClient`, and `AssetError` with
+  its reasons
 - `@broadside/pdf/kit`: components called with the template's `h`:
-  - `Table`: columns and rows, the header repeated on every page and rows kept whole
+  - `Table`: columns and rows, the header repeated on each page the table spans, and rows
+    kept whole
   - `List`: bulleted or numbered items with a hanging indent, nestable
   - `PageNumber`: each page's number, repeated on every page
   - `Watermark`: a large, faint, rotated text behind or over every page

@@ -12,6 +12,34 @@ pnpm add @broadside/email effect
 It needs the `effect` version its peer dependency names. The package is experimental, as `effect/ui`
 is: while it is on 0.x, a breaking change bumps the minor version.
 
+## A template
+
+```ts
+// Welcome.ts
+import { Email, EmailHead } from '@broadside/email';
+import { Body, Button, Container, Heading, Text } from '@broadside/email/kit';
+import { Schema } from 'effect';
+
+export const Welcome = Email.component({
+  name: 'Welcome',
+  props: Schema.Struct({ name: Schema.String }),
+  model: Schema.Struct({}),
+  message: Schema.Never,
+}).make({
+  init: () => ({}),
+  update: {},
+  head: ({ props }) => [EmailHead.preview(`Welcome, ${props.name}`)],
+  view: (h) =>
+    Body(h).children(
+      Container(h).children(
+        Heading(h).children(`Hi ${h.props.name}`),
+        Text(h).children('Your account is ready.'),
+        Button(h).attr('href', 'https://example.com').children('Get started'),
+      ),
+    ),
+});
+```
+
 ## Modules
 
 - `Email`: `Email.component`, `Email.H`, the email-safe tags on `h` (`table`, `td`, `a`, `p`, `img` and
