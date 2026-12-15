@@ -9,7 +9,7 @@ import * as Context from 'effect/Context';
 import * as Data from 'effect/Data';
 import * as Effect from 'effect/Effect';
 import * as FileSystem from 'effect/FileSystem';
-import { HttpBody, HttpClient, HttpClientRequest } from 'effect/http';
+import type { HttpClient } from 'effect/http';
 import * as Layer from 'effect/Layer';
 import * as Path from 'effect/Path';
 
@@ -245,6 +245,13 @@ export const layerPlatform: Layer.Layer<
 > = Layer.effect(
   Assets,
   Effect.gen(function* () {
+    const [HttpBody, HttpClient, HttpClientRequest] = yield* Effect.promise(() =>
+      Promise.all([
+        import('effect/http/HttpBody'),
+        import('effect/http/HttpClient'),
+        import('effect/http/HttpClientRequest'),
+      ]),
+    );
     const http = yield* HttpClient.HttpClient;
     const client = HttpClient.filterStatusOk(http);
     const fs = yield* FileSystem.FileSystem;

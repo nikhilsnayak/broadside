@@ -59,7 +59,13 @@ const pad = (value: number, length: number) => String(value).padStart(length, '0
 const hex = (bytes: Uint8Array) =>
   Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 
-export const latin1 = (text: string) => Uint8Array.from(text, (char) => char.charCodeAt(0) & 0xff);
+export const latin1 = (text: string) => {
+  const bytes = new Uint8Array(text.length);
+  for (let index = 0; index < text.length; index++) {
+    bytes[index] = text.charCodeAt(index) & 0xff;
+  }
+  return bytes;
+};
 
 const utf16be = (text: string) => {
   let out = '\xFE\xFF';
