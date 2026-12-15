@@ -24,6 +24,7 @@ the docs don't repeat them.
 | Code layout, naming, JSDoc, comments, tests, credits                     | [Conventions](engineering/conventions.md) |
 | Versions, the changelog, publishing to npm                               | [Releasing](engineering/releasing.md)     |
 | The example templates and their parity with the projects ported          | [Examples](engineering/examples.md)       |
+| Render time, startup and bundle size beside the projects ported          | [Benchmarks](engineering/benchmarks.md)   |
 | Email tags on `h`, `h.mso`, styles, classes, CSS properties              | [Email vocabulary](email/vocabulary.md)   |
 | Email head entries, merging, preview and title, fonts                    | [Email head](email/head.md)               |
 | `EmailRender`'s output, differences from react-email, failures, evidence | [Email rendering](email/rendering.md)     |
