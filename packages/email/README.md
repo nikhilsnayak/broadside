@@ -69,9 +69,10 @@ writeFileSync('welcome.txt', text);
 
 ## Credits
 
-`@broadside/email` is a port. Each ported module credits its source, and the full license text is
+`@broadside/email` is a port. Each ported module credits its source, and the full license texts are
 in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-| Ported from                                          | What                                                                                 | License                                  |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------- |
-| [react-email](https://github.com/resend/react-email) | Components, their props, defaults and rendered output, and the plain-text conversion | MIT, Copyright 2024 Plus Five Five, Inc. |
+| Ported from                                          | What                                                                                 | License                                                |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| [react-email](https://github.com/resend/react-email) | Components, their props, defaults and rendered output, and the plain-text conversion | MIT, Copyright 2024 Plus Five Five, Inc.               |
+| [React](https://github.com/facebook/react)           | Escaping of `style` and `script` text, and the unitless CSS properties               | MIT, Copyright (c) Meta Platforms, Inc. and affiliates |
