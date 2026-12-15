@@ -16,7 +16,7 @@ import * as Path from 'effect/Path';
 import { owned, reasonOf } from './internal/bytes.ts';
 
 /**
- * An image fetched by URL or path, with react-pdf's request options.
+ * An image fetched by URL or path, with the options of a `fetch` request.
  *
  * @stability experimental
  * @category models
@@ -70,19 +70,88 @@ const describe = AssetSource.$match({
 });
 
 /**
- * An image that couldn't be loaded or decoded.
+ * The image's bytes couldn't be fetched or read.
  *
  * @stability experimental
  * @category errors
  * @since 0.1.0
  */
-export class PdfAssetError extends Data.TaggedError('PdfAssetError')<{
-  readonly source: AssetSource;
-  readonly reason: string;
+export class LoadError extends Data.TaggedError('LoadError')<{
+  readonly message: string;
   readonly cause?: unknown;
+}> {}
+
+/**
+ * The image isn't one the renderer draws: it isn't a PNG or a JPEG, or a
+ * base64 `data:` URL of one, or it uses a color model the renderer can't
+ * draw.
+ *
+ * @stability experimental
+ * @category errors
+ * @since 0.1.0
+ */
+export class UnsupportedError extends Data.TaggedError('UnsupportedError')<{
+  readonly message: string;
+  readonly cause?: unknown;
+}> {}
+
+/**
+ * The image claims a supported format but can't be read as one.
+ *
+ * **Details**
+ *
+ * Only damage found while reading the file is reported. An opaque PNG that
+ * isn't interlaced is embedded as it is, without decoding its pixels.
+ *
+ * @stability experimental
+ * @category errors
+ * @since 0.1.0
+ */
+export class CorruptError extends Data.TaggedError('CorruptError')<{
+  readonly message: string;
+  readonly cause?: unknown;
+}> {}
+
+/**
+ * Why an image failed: it couldn't be loaded, its format isn't supported, or
+ * it can't be read.
+ *
+ * @stability experimental
+ * @category errors
+ * @since 0.1.0
+ */
+export type AssetErrorReason = LoadError | UnsupportedError | CorruptError;
+
+/**
+ * An image that couldn't be loaded or decoded, with where it came from and
+ * why. Recover from one reason with `Effect.catchReason`.
+ *
+ * **Example** (An empty file when an image can't be loaded)
+ *
+ * ```ts
+ * import { PdfAssets, PdfRender } from "@broadside/pdf"
+ * import { Effect } from "effect"
+ *
+ * declare const pdf: Effect.Effect<Uint8Array, PdfRender.RenderError | PdfAssets.AssetError>
+ *
+ * const recovered = pdf.pipe(
+ *   Effect.catchReason("AssetError", "LoadError", () => Effect.succeed(new Uint8Array()))
+ * )
+ * ```
+ *
+ * @stability experimental
+ * @category errors
+ * @since 0.1.0
+ */
+export class AssetError extends Data.TaggedError('AssetError')<{
+  readonly source: AssetSource;
+  readonly reason: AssetErrorReason;
 }> {
   override get message(): string {
-    return `Can't load the image ${describe(this.source)}: ${this.reason}`;
+    return `Can't load the image ${describe(this.source)}: ${this.reason.message}`;
+  }
+  override get cause(): unknown {
+    return this.reason.cause;
   }
 }
 
@@ -94,11 +163,14 @@ export class PdfAssetError extends Data.TaggedError('PdfAssetError')<{
  * @since 0.1.0
  */
 export interface Assets {
-  readonly load: (request: ImageRequest) => Effect.Effect<Uint8Array, PdfAssetError>;
+  readonly load: (request: ImageRequest) => Effect.Effect<Uint8Array, AssetError>;
 }
 
 const failed = (uri: string, cause: unknown) =>
-  new PdfAssetError({ source: AssetSource.Location({ uri }), reason: reasonOf(cause), cause });
+  new AssetError({
+    source: AssetSource.Location({ uri }),
+    reason: new LoadError({ message: reasonOf(cause), cause }),
+  });
 
 const fetched: Assets = {
   load: ({ uri, method, headers, body, credentials }) =>
@@ -122,10 +194,12 @@ const fetched: Assets = {
           catch: (cause) => failed(uri, cause),
         })
       : Effect.fail(
-          new PdfAssetError({
+          new AssetError({
             source: AssetSource.Location({ uri }),
-            reason:
-              'the default PdfAssets loads http and https URLs; provide PdfAssets.layerPlatform to read files',
+            reason: new LoadError({
+              message:
+                'the default PdfAssets loads http and https URLs; provide PdfAssets.layerPlatform to read files',
+            }),
           }),
         ),
 };

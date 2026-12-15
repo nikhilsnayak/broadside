@@ -3,6 +3,7 @@
 
 import * as Effect from 'effect/Effect';
 
+import { UnsupportedError } from '../../PdfAssets.ts';
 import type { Dictionary } from '../object.ts';
 import type { ImageObjects } from '../writer.ts';
 import { deflate, inflate } from '../zlib.ts';
@@ -165,7 +166,9 @@ export const parsePng = (bytes: Uint8Array): Png => {
         }
         const colorType = body[9] ?? 0;
         if (!colorTypes.has(colorType)) {
-          throw new Error(`Invalid PNG color type: ${colorType}`);
+          throw new UnsupportedError({
+            message: `a PNG with color type ${colorType} isn't supported`,
+          });
         }
         header = {
           width,

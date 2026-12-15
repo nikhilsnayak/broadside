@@ -6,10 +6,10 @@ writer are built; what they draw grows with each slice in [Status](../status.md)
 The references are react-pdf's `render` package and the parts of pdfkit it drives
 (`vendor/react-pdf/packages/render`, `vendor/pdfkit/lib`).
 
-- `PdfRender.render(Template, props, options?)` returns `Effect<Uint8Array, RenderError, R>`: the
-  finished file. It waits for everything and fails as
-  [`EmailRender.render`](../email/rendering.md#waiting-and-failure) does. `compress`,
-  on by default, compresses the content streams.
+- `PdfRender.render(Template, props, options?)` returns
+  `Effect<Uint8Array, RenderError | PdfAssets.AssetError, R>`: the finished file. It waits for
+  everything and fails as [`EmailRender.render`](../email/rendering.md#waiting-and-failure) does.
+  `compress`, on by default, compresses the content streams.
 - `creationDate` defaults to the `Clock`'s time, so a test with `TestClock` renders the same bytes
   each run.
 - Drawing produces each page's content as a list of PDF operators, a value the writer then

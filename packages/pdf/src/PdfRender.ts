@@ -46,7 +46,7 @@ import type { Resolver } from './internal/paginate.ts';
 import { children, content, inner, tree } from './internal/tree.ts';
 import { write } from './internal/writer.ts';
 import * as Pdf from './Pdf.ts';
-import type { PdfAssetError } from './PdfAssets.ts';
+import type { AssetError } from './PdfAssets.ts';
 
 /**
  * A render where an instance failed: its view, its `init` or a Layer it
@@ -97,7 +97,7 @@ const rendered = (view: (h: Pdf.H<never>) => View.Content<never>) =>
     Effect.map((result) => inner(result.nodes)),
   );
 
-const resolver = (images: ImageLoader): Resolver<RenderError | PdfAssetError> => ({
+const resolver = (images: ImageLoader): Resolver<RenderError | AssetError> => ({
   view: Effect.fnUntraced(function* (dynamic, page, sheet) {
     const output = yield* Effect.sync(() => dynamic.render(page));
     const nodes = yield* rendered((h) => h.view.children(output as Pdf.NoTextInput<never>));
@@ -133,9 +133,10 @@ const resolver = (images: ImageLoader): Resolver<RenderError | PdfAssetError> =>
  * render fails with `RenderError`. A template that needs services lists them
  * in `R`.
  *
- * Images load through `PdfAssets.Assets`, once per URL in a render. An image
- * that can't be loaded or isn't a PNG or JPEG fails the render with
- * `PdfAssetError`, where react-pdf draws nothing.
+ * Images load through `PdfAssets.Assets`, once per request in a render: its
+ * URL, method, headers, body and credentials. An image that can't be loaded or decoded,
+ * or isn't a PNG or JPEG, fails the render with `PdfAssets.AssetError`
+ * rather than drawing nothing.
  *
  * **Gotchas**
  *
@@ -155,7 +156,7 @@ export const render = <Name extends string, Props, Model, Msg, Events, R, RP = n
   component: Component.Members<Name, Props, Model, Msg, Events, R, Pdf.Elements, any>,
   props: Component.PropsInput<Props, never, RP>,
   options?: Options,
-): Effect.Effect<Uint8Array, RenderError | PdfAssetError, R | RP> =>
+): Effect.Effect<Uint8Array, RenderError | AssetError, R | RP> =>
   Effect.gen(function* () {
     const rendered = yield* Renderer.prerender(component, props, {
       budget: 'Infinity',

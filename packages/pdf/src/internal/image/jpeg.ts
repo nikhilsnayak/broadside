@@ -1,5 +1,6 @@
 // Ported from pdfkit's `JPEG` (lib/image/jpeg.js), MIT License, Copyright (c) 2014 Devon Govett.
 
+import { UnsupportedError } from '../../PdfAssets.ts';
 import type { ImageObjects } from '../writer.ts';
 
 export type Orientation = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
@@ -136,10 +137,15 @@ export const parseJpeg = (data: Uint8Array<ArrayBuffer>): Jpeg => {
     throw new Error('Invalid JPEG.');
   }
   pos += 2;
+  if (pos + 5 >= data.length) {
+    throw new Error('the JPEG ends inside its frame header');
+  }
   const components = at(data, pos + 5);
   const colorSpace = colorSpaces[components];
   if (colorSpace === undefined) {
-    throw new Error(`a JPEG with ${components} color components isn't supported`);
+    throw new UnsupportedError({
+      message: `a JPEG with ${components} color components isn't supported`,
+    });
   }
   return {
     bits: at(data, pos),

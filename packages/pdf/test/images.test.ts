@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { PdfAssets } from '@broadside/pdf';
 import type { Pdf } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
+import * as Cause from 'effect/Cause';
 import * as Effect from 'effect/Effect';
 import * as FileSystem from 'effect/FileSystem';
 import * as HttpClient from 'effect/http/HttpClient';
@@ -28,9 +29,9 @@ const assets = Layer.succeed(PdfAssets.Assets, {
     return uri.startsWith('https://img.test/')
       ? Effect.sync(() => bytes(uri.slice('https://img.test/'.length)))
       : Effect.fail(
-          new PdfAssets.PdfAssetError({
+          new PdfAssets.AssetError({
             source: PdfAssets.AssetSource.Location({ uri }),
-            reason: 'not found',
+            reason: new PdfAssets.LoadError({ message: 'not found' }),
           }),
         );
   },
@@ -285,9 +286,16 @@ describe('PdfAssets', () => {
         render((h) => h.document.children(h.page.children(h.image.props({ src })))).pipe(
           Effect.provide(assets),
           Effect.flip,
-          Effect.map((error) => error.message),
+          Effect.map(
+            (error) =>
+              `${error._tag === 'AssetError' ? error.reason._tag : error._tag}: ${error.message}`,
+          ),
         );
       const missing = yield* failure('https://elsewhere.test/a.png');
+      const truncated = yield* failure(
+        new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x0a]),
+      );
+      const badBase64 = yield* failure('data:image/png;base64,a');
       const garbage = yield* failure(new Uint8Array([1, 2, 3]));
       const svg = yield* failure('data:image/svg+xml;base64,PHN2Zy8+');
       const mislabeled = yield* failure(`data:image/jpeg;base64,${base64('rgb8.png')}`);
@@ -297,17 +305,31 @@ describe('PdfAssets', () => {
       const palette = yield* failure(edge('palette-missing.png'));
       const components = yield* failure(edge('two-components.jpg'));
       assert.deepStrictEqual(
-        [missing, garbage, svg, mislabeled, filter, zlib, colorType, palette, components],
         [
-          "Can't load the image https://elsewhere.test/a.png: not found",
-          "Can't load the image given as bytes: it is not a PNG or JPEG image",
-          "Can't load the image data:image/svg+xml;base64,…: svg+xml images aren't supported",
-          "Can't load the image data:image/jpeg;base64,…: SOI not found in JPEG",
-          "Can't load the image given as bytes: Invalid filter algorithm: 9",
-          "Can't load the image given as bytes: its compressed PNG data is corrupt",
-          "Can't load the image given as bytes: Invalid PNG color type: 5",
-          "Can't load the image given as bytes: A palette PNG needs a PLTE chunk",
-          "Can't load the image given as bytes: a JPEG with 2 color components isn't supported",
+          missing,
+          truncated,
+          badBase64.split(':')[0],
+          garbage,
+          svg,
+          mislabeled,
+          filter,
+          zlib,
+          colorType,
+          palette,
+          components,
+        ],
+        [
+          "LoadError: Can't load the image https://elsewhere.test/a.png: not found",
+          "CorruptError: Can't load the image given as bytes: the JPEG ends inside its frame header",
+          'CorruptError',
+          "UnsupportedError: Can't load the image given as bytes: it is not a PNG or JPEG image",
+          "UnsupportedError: Can't load the image data:image/svg+xml;base64,…: svg+xml images aren't supported",
+          "CorruptError: Can't load the image data:image/jpeg;base64,…: SOI not found in JPEG",
+          "CorruptError: Can't load the image given as bytes: Invalid filter algorithm: 9",
+          "CorruptError: Can't load the image given as bytes: its compressed PNG data is corrupt",
+          "UnsupportedError: Can't load the image given as bytes: a PNG with color type 5 isn't supported",
+          "CorruptError: Can't load the image given as bytes: A palette PNG needs a PLTE chunk",
+          "UnsupportedError: Can't load the image given as bytes: a JPEG with 2 color components isn't supported",
         ],
       );
     }),
@@ -332,6 +354,23 @@ describe('PdfAssets', () => {
         error.message,
         "Can't load the image ./logo.png: the default PdfAssets loads http and https URLs; provide PdfAssets.layerPlatform to read files",
       );
+    }),
+  );
+});
+
+describe('AssetError', () => {
+  it.effect('is recovered from by reason', () =>
+    Effect.gen(function* () {
+      const recovered = (src: PdfAssets.ImageSource) =>
+        render((h) => h.document.children(h.page.children(h.image.props({ src })))).pipe(
+          Effect.provide(assets),
+          Effect.as('rendered'),
+          Effect.catchReason('AssetError', 'LoadError', () => Effect.succeed('recovered')),
+        );
+      const loaded = yield* recovered('https://elsewhere.test/a.png');
+      assert.strictEqual(loaded, 'recovered');
+      const error = yield* Effect.flip(recovered(new Uint8Array([1, 2, 3])));
+      assert.strictEqual(error._tag, 'AssetError');
     }),
   );
 });
@@ -389,7 +428,8 @@ describe('PdfAssets.layerPlatform', () => {
           h.page.children(h.image.props({ src: 'https://img.test/missing.png' })),
         ),
       ).pipe(Effect.provide(platform), Effect.flip);
-      assert.strictEqual(error._tag, 'PdfAssetError');
+      assert(error._tag === 'AssetError');
+      assert.strictEqual(error.reason._tag, 'LoadError');
       assert.match(error.message, /^Can't load the image https:\/\/img\.test\/missing\.png: /);
     }),
   );
@@ -436,6 +476,22 @@ describe('the default PdfAssets', () => {
         error.message,
         "Can't load the image https://img.test/a.png: the server answered 404",
       );
+      assert(error._tag === 'AssetError');
+      assert.strictEqual(error.reason._tag, 'LoadError');
+    }),
+  );
+
+  it.effect('keeps what made a request fail as the cause', () =>
+    Effect.gen(function* () {
+      const refused = new TypeError('fetch failed', { cause: new Error('bad port') });
+      vi.stubGlobal('fetch', () => Promise.reject(refused));
+      const error = yield* render((h) =>
+        h.document.children(h.page.children(h.image.props({ src: 'https://img.test/a.png' }))),
+      ).pipe(Effect.flip, Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())));
+      assert(error._tag === 'AssetError');
+      assert.strictEqual(error.reason.message, 'fetch failed');
+      assert.strictEqual(error.cause, refused);
+      assert.include(Cause.pretty(Cause.fail(error)), 'bad port');
     }),
   );
 });

@@ -25,9 +25,13 @@ replaces (`vendor/effect/packages/effect/src/ui/html`).
   embeds it again each time it's drawn. Bytes are decoded and embedded for each image, as a
   react-pdf `Buffer` is; a `data:` URL is a request, embedded once. react-pdf's `{ data, format }`
   and `Blob` sources are left out. There's no cache across renders: a custom layer can add one.
-- `PdfAssetError` names its source as an `AssetSource`: a URL or path, bytes, or a `data:` URL,
-  which its message shortens to its media type.
-- An image that can't be loaded or decoded fails the render with `PdfAssetError`, where react-pdf
+- `AssetError` names its source as an `AssetSource`: a URL or path, bytes, or a `data:` URL,
+  which its message shortens to its media type. Its `reason` says why, as a tagged error
+  `Effect.catchReason` matches: `LoadError` when the bytes can't be fetched or read,
+  `UnsupportedError` when they aren't a PNG or JPEG or a base64 `data:` URL of one, or are one in
+  a color model Broadside can't draw, such as a JPEG that isn't gray, RGB or CMYK, and
+  `CorruptError` when they can't be read. Its `cause` is its reason's, so a log shows both.
+- An image that can't be loaded or decoded fails the render with `AssetError`, where react-pdf
   logs a warning and draws nothing: a PDF missing an image is a bug to report. A PNG with a color
   type the format doesn't define, a palette PNG without a palette, PNG data that doesn't decode, and
   a JPEG that isn't gray, RGB or CMYK fail too, where react-pdf writes a broken image or throws.

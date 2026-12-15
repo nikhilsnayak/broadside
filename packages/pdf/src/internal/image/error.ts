@@ -1,10 +1,7 @@
-import * as Data from 'effect/Data';
-
+import { CorruptError, UnsupportedError } from '../../PdfAssets.ts';
 import { reasonOf } from '../bytes.ts';
 
-export class DecodeError extends Data.TaggedError('DecodeError')<{
-  readonly reason: string;
-  readonly cause?: unknown;
-}> {}
+export type DecodeError = UnsupportedError | CorruptError;
 
-export const decodeError = (cause: unknown) => new DecodeError({ reason: reasonOf(cause), cause });
+export const decodeError = (cause: unknown): DecodeError =>
+  cause instanceof UnsupportedError ? cause : new CorruptError({ message: reasonOf(cause), cause });

@@ -7,9 +7,10 @@ import * as Effect from 'effect/Effect';
 
 import type { ImageCandidate, ImageSet } from '../Pdf.ts';
 import type { ImageRequest, ImageSource } from '../PdfAssets.ts';
-import { AssetSource, Assets, PdfAssetError } from '../PdfAssets.ts';
+import { AssetError, AssetSource, Assets, CorruptError, UnsupportedError } from '../PdfAssets.ts';
 import { owned, reasonOf } from './bytes.ts';
-import { DecodeError, decodeError } from './image/error.ts';
+import { decodeError } from './image/error.ts';
+import type { DecodeError } from './image/error.ts';
 import { embedJpeg, isJpeg, parseJpeg } from './image/jpeg.ts';
 import type { Orientation } from './image/jpeg.ts';
 import { embedPng, isPng, parsePng } from './image/png.ts';
@@ -128,19 +129,22 @@ const decode = (
   input: Uint8Array,
   source: AssetSource,
   format?: Format,
-): Effect.Effect<LoadedImage, PdfAssetError> => {
+): Effect.Effect<LoadedImage, AssetError> => {
   const bytes = owned(input);
   const kind = format ?? (isJpeg(bytes) ? 'jpeg' : isPng(bytes) ? 'png' : undefined);
+  if (kind === undefined) {
+    return Effect.fail(
+      new AssetError({
+        source,
+        reason: new UnsupportedError({ message: 'it is not a PNG or JPEG image' }),
+      }),
+    );
+  }
   const decoded: Effect.Effect<LoadedImage, DecodeError> =
     kind === 'jpeg'
       ? Effect.try({ try: () => decodeJpeg(bytes), catch: decodeError })
-      : kind === 'png'
-        ? decodePng(bytes)
-        : Effect.fail(new DecodeError({ reason: 'it is not a PNG or JPEG image' }));
-  return Effect.mapError(
-    decoded,
-    ({ reason, cause }) => new PdfAssetError({ source, reason, cause }),
-  );
+      : decodePng(bytes);
+  return Effect.mapError(decoded, (reason) => new AssetError({ source, reason }));
 };
 
 const dataUrl = (uri: string) =>
@@ -150,18 +154,22 @@ const dataUrl = (uri: string) =>
     });
     const match = /^data:image\/([a-zA-Z+]*);base64,([^"]*)/.exec(uri);
     if (match === null) {
-      return yield* new PdfAssetError({ source, reason: 'it is not a base64 image data URL' });
+      return yield* new AssetError({
+        source,
+        reason: new UnsupportedError({ message: 'it is not a base64 image data URL' }),
+      });
     }
     const format = formats[(match[1] ?? '').toLowerCase()];
     if (format === undefined || format === 'svg') {
-      return yield* new PdfAssetError({
+      return yield* new AssetError({
         source,
-        reason: `${match[1] ?? ''} images aren't supported`,
+        reason: new UnsupportedError({ message: `${match[1] ?? ''} images aren't supported` }),
       });
     }
     const binary = yield* Effect.try({
       try: () => atob(match[2] ?? ''),
-      catch: (cause) => new PdfAssetError({ source, reason: reasonOf(cause), cause }),
+      catch: (cause) =>
+        new AssetError({ source, reason: new CorruptError({ message: reasonOf(cause), cause }) }),
     });
     return yield* decode(
       Uint8Array.from(binary, (char) => char.charCodeAt(0)),
@@ -193,15 +201,15 @@ const load = (request: ImageRequest) => {
 const pageWidthOf = (page: Page<ImageSrc>) => pageSize(page.props, dpiOf(page.props)).width;
 
 export interface ImageLoader {
-  readonly tree: (tree: Tree<ImageSrc>) => Effect.Effect<Tree, PdfAssetError>;
+  readonly tree: (tree: Tree<ImageSrc>) => Effect.Effect<Tree, AssetError>;
   readonly nodes: (
     nodes: ReadonlyArray<Node<ImageSrc>>,
     pageWidth: number,
-  ) => Effect.Effect<ReadonlyArray<Node>, PdfAssetError>;
+  ) => Effect.Effect<ReadonlyArray<Node>, AssetError>;
   readonly phrases: (
     phrases: ReadonlyArray<Phrase<ImageSrc>>,
     pageWidth: number,
-  ) => Effect.Effect<ReadonlyArray<Phrase>, PdfAssetError>;
+  ) => Effect.Effect<ReadonlyArray<Phrase>, AssetError>;
 }
 
 export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* () {
@@ -210,7 +218,7 @@ export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* 
     source instanceof Uint8Array
       ? decode(source, AssetSource.Bytes())
       : Cache.get(loads, requestOf(source));
-  const nodeOf = (node: Node<ImageSrc>, pageWidth: number): Effect.Effect<Node, PdfAssetError> =>
+  const nodeOf = (node: Node<ImageSrc>, pageWidth: number): Effect.Effect<Node, AssetError> =>
     Effect.gen(function* () {
       switch (node._tag) {
         case 'Text': {
@@ -246,7 +254,7 @@ export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* 
   const phraseOf = (
     phrase: Phrase<ImageSrc>,
     pageWidth: number,
-  ): Effect.Effect<Phrase, PdfAssetError> => {
+  ): Effect.Effect<Phrase, AssetError> => {
     if (typeof phrase === 'string') {
       return Effect.succeed(phrase);
     }

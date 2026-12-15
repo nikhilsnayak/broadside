@@ -151,15 +151,15 @@ describe('images inside text', () => {
           Effect.provideService(PdfAssets.Assets, {
             load: () =>
               Effect.fail(
-                new PdfAssets.PdfAssetError({
+                new PdfAssets.AssetError({
                   source: PdfAssets.AssetSource.Location({ uri: 'missing.png' }),
-                  reason: 'it is missing',
+                  reason: new PdfAssets.LoadError({ message: 'it is missing' }),
                 }),
               ),
           }),
         ),
       );
-      assert.strictEqual(error._tag, 'PdfAssetError');
+      assert.strictEqual(error._tag, 'AssetError');
     }),
   );
 

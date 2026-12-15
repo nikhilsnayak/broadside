@@ -1,7 +1,8 @@
+import * as Cause from 'effect/Cause';
 import * as Effect from 'effect/Effect';
 import * as Stream from 'effect/Stream';
 
-import { DecodeError, decodeError } from './image/error.ts';
+import { CorruptError } from '../PdfAssets.ts';
 
 const through = <E>(
   bytes: Uint8Array<ArrayBuffer>,
@@ -21,13 +22,15 @@ const through = <E>(
   });
 
 export const deflate = (bytes: Uint8Array<ArrayBuffer>): Effect.Effect<Uint8Array<ArrayBuffer>> =>
-  through(bytes, new CompressionStream('deflate'), decodeError).pipe(Effect.orDie);
+  through(bytes, new CompressionStream('deflate'), (cause) => new Cause.UnknownError(cause)).pipe(
+    Effect.orDie,
+  );
 
 export const inflate = (
   bytes: Uint8Array<ArrayBuffer>,
-): Effect.Effect<Uint8Array<ArrayBuffer>, DecodeError> =>
+): Effect.Effect<Uint8Array<ArrayBuffer>, CorruptError> =>
   through(
     bytes,
     new DecompressionStream('deflate'),
-    (cause) => new DecodeError({ reason: 'its compressed PNG data is corrupt', cause }),
+    (cause) => new CorruptError({ message: 'its compressed PNG data is corrupt', cause }),
   );
