@@ -13,3 +13,10 @@ First release.
     `renderParts` to both from one render.
   - `@broadside/email/kit`: `Body`, `Container`, `Section`, `Row`, `Column`, `Heading`, `Text`,
     `Hr`, `Img`, `Link`, `Button`, `CodeInline` and `Markdown`.
+- `@broadside/pdf`:
+  - `Pdf`: the PDF vocabulary on `h` (`document`, `page`, `view`, `text`, `link`, `image` and
+    `imageBackground`), and `Pdf.template`.
+  - `PdfRender`: `render` to the bytes of a PDF file.
+  - `PdfAssets`: the `Assets` service images load through, over HTTP by default, and
+    `layerPlatform` to read files too.
+  - `@broadside/pdf/kit`: `Table`, `List`, `PageNumber` and `Watermark`.

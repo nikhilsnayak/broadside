@@ -5,9 +5,7 @@ links to them. Remove an entry once it's resolved.
 
 ## Unfinished work
 
-1. `@broadside/pdf` is private: its `package.json` sets `private`, so releases skip it. Its rules
-   are in [Product](product.md#pdf) and the [PDF topics](README.md#find-the-owner).
-2. The [PDF kit](pdf/kit.md) has no `TableOfContents`: it needs the renderer to report the page
+1. The [PDF kit](pdf/kit.md) has no `TableOfContents`: it needs the renderer to report the page
    each `id` lands on, which it doesn't yet.
 
 ## Open questions

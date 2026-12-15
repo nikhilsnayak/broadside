@@ -1,7 +1,6 @@
 {
   "name": "@broadside/pdf",
   "version": "0.1.0",
-  "private": true,
   "description": "PDF documents for effect/ui: a PDF vocabulary, components and a renderer to PDF files",
   "keywords": [
     "effect",
