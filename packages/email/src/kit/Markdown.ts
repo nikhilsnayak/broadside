@@ -6,6 +6,7 @@
  * @stability experimental
  * @since 0.1.0
  */
+import { memoize } from 'effect/Function';
 import * as Option from 'effect/Option';
 import type { Markdown as Md } from 'effect/ui/html';
 import * as MarkdownParser from 'effect/ui/html/MarkdownParser';
@@ -57,6 +58,11 @@ export interface MarkdownStyles {
  *
  * - `source`: the Markdown text.
  * - `markdownCustomStyles`: styles that replace the defaults, per element.
+ *
+ * **Gotchas**
+ *
+ * A style object in `markdownCustomStyles` is read once. To change a style
+ * between renders, pass a new object.
  *
  * @stability experimental
  * @category models
@@ -150,18 +156,22 @@ const pixels: ReadonlySet<string> = new Set([
   'translateY',
 ]);
 
-const css = (style: Email.Style | undefined): string | undefined => {
-  const declarations = Object.entries(style ?? {}).flatMap(([property, value]) =>
-    value === undefined || value === null || value === false || value === ''
-      ? []
-      : [
-          `${property.replaceAll(/([a-z0-9])([A-Z])/gu, '$1-$2').toLowerCase()}:${
-            typeof value === 'number' && pixels.has(property) ? `${value}px` : String(value)
-          }`,
-        ],
-  );
-  return declarations.length === 0 ? undefined : declarations.join(';');
-};
+const written = memoize((style: Email.Style): string =>
+  Object.entries(style)
+    .flatMap(([property, value]) =>
+      value === undefined || value === null || value === false || value === ''
+        ? []
+        : [
+            `${property.replaceAll(/([a-z0-9])([A-Z])/gu, '$1-$2').toLowerCase()}:${
+              typeof value === 'number' && pixels.has(property) ? `${value}px` : String(value)
+            }`,
+          ],
+    )
+    .join(';'),
+);
+
+const css = (style: Email.Style | undefined): string | undefined =>
+  style === undefined ? undefined : written(style) || undefined;
 
 const alignments: Readonly<Record<Md.Alignment, string | undefined>> = {
   None: undefined,

@@ -9,6 +9,7 @@
 import * as View from 'effect/ui/View';
 
 import type * as Email from '../Email.ts';
+import { memoize } from '../internal/cache.ts';
 import { join, parse } from '../internal/style.ts';
 
 type Side = 'top' | 'right' | 'bottom' | 'left';
@@ -63,6 +64,19 @@ const margins = (declarations: ReadonlyMap<string, string>): Map<Side, string | 
   return result;
 };
 
+const withMargins = memoize((style) => {
+  const declarations = parse(style);
+  for (const [side, value] of margins(declarations)) {
+    const property = `margin-${side}`;
+    if (value === undefined) {
+      declarations.delete(property);
+    } else {
+      declarations.set(property, `${property}:${value}`);
+    }
+  }
+  return join(declarations);
+});
+
 /**
  * A paragraph: a `<p>` of 14px text on a 24px line, with 16px above and
  * below. Chain styles, attributes and children on it, as on `h.p`.
@@ -113,16 +127,7 @@ const margins = (declarations: ReadonlyMap<string, string>): Map<Side, string | 
 export const Text = <Msg>(h: Pick<Email.Tags<Msg>, 'p'>): Email.Element<Msg, never, 'p'> =>
   h.p.style({ fontSize: '14px', lineHeight: '24px' }).forward((node) => {
     const { style, ...attrs } = node.elementAttrs;
-    const declarations = parse(style);
-    for (const [side, value] of margins(declarations)) {
-      const property = `margin-${side}`;
-      if (value === undefined) {
-        declarations.delete(property);
-      } else {
-        declarations.set(property, `${property}:${value}`);
-      }
-    }
-    const written = join(declarations);
+    const written = withMargins(style ?? '');
     return View.withFields(node, {
       elementAttrs: { ...attrs, ...(written === undefined ? {} : { style: written }) },
     });

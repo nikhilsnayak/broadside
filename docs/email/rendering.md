@@ -28,6 +28,11 @@ written as any element, as React writes them:
   `<\/style`, CRLF and CR become LF and NUL becomes U+FFFD. `EmailHead.style` escapes the same way, so
   an entry written as an object or returned by a `reduce` can't end the tag either.
 
+CSS property names and `Text`'s margins are cached for the process, up to 1,024 entries each, emptied
+when full: a template's styles repeat from one render to the next. `Markdown` writes each style object
+once, for as long as the object lives. `Markdown`'s source isn't cached: on a server it differs with
+each email, so a cache would fill without ever hitting.
+
 ## Differences from react-email
 
 - An email has one `<title>`: see [Head](head.md#preview-and-title).

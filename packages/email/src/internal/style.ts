@@ -1,3 +1,5 @@
+import { memoize } from './cache.ts';
+
 // The unitless properties are React DOM's,
 // MIT License, Copyright (c) Meta Platforms, Inc. and affiliates.
 const unitless: ReadonlySet<string> = new Set([
@@ -74,11 +76,12 @@ const unitless: ReadonlySet<string> = new Set([
   'WebkitLineClamp',
 ]);
 
-const propertyName = (name: string): string =>
+const propertyName = memoize((name) =>
   name
     .replaceAll(/([A-Z])/gu, '-$1')
     .toLowerCase()
-    .replace(/^ms-/u, '-ms-');
+    .replace(/^ms-/u, '-ms-'),
+);
 
 const written = (name: string, value: string | number): string =>
   typeof value === 'number'
