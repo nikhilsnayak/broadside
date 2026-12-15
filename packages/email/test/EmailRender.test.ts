@@ -383,6 +383,45 @@ describe('head styles', () => {
   );
 });
 
+describe('renderParts', () => {
+  it.effect('gives what render and plainText give, from one init', () =>
+    Effect.gen(function* () {
+      let inits = 0;
+      const Counted = Email.component({
+        name: 'Counted',
+        model: Schema.Struct({}),
+        message: Schema.Never,
+      }).make({
+        init: () => {
+          inits++;
+          return {};
+        },
+        update: {},
+        head: () => [EmailHead.preview('Hi')],
+        view: (h) =>
+          h.body(h.p('Hello ', h.a.attr('href', 'https://example.com').children('there'))),
+      });
+      const parts = yield* EmailRender.renderParts(Counted, {});
+      assert.strictEqual(inits, 1);
+      const html = yield* EmailRender.render(Counted, {});
+      const text = yield* EmailRender.plainText(Counted, {});
+      assert.deepStrictEqual(parts, { html, text });
+    }),
+  );
+
+  it.effect('fails as render does', () =>
+    Effect.gen(function* () {
+      const error = yield* EmailRender.renderParts(
+        template(() => {
+          throw new Error('boom');
+        }),
+        {},
+      ).pipe(Effect.flip);
+      assert.strictEqual(error._tag, 'RenderError');
+    }),
+  );
+});
+
 describe('waiting and failing', () => {
   class Panel extends Feature.Service<Panel>()('Panel', {
     props: Schema.Struct({}),

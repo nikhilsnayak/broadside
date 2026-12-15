@@ -2,7 +2,7 @@
  * Renders an email template to the HTML a mail client reads: the XHTML
  * doctype, `<html>`, the `<head>` folded from the template tree's
  * `EmailHead` entries, and the template's `<body>`. Or to plain text, for
- * the email's text part.
+ * the email's text part, or to both from one render.
  *
  * **Example** (Rendering a template)
  *
@@ -88,13 +88,21 @@ export class RenderError extends Data.TaggedError('RenderError')<{
  * @category constructors
  * @since 0.1.0
  */
-export const render = <Name extends string, Props, Model, Msg, Events, R, RP = never>(
+export const render = Effect.fnUntraced(function* <
+  Name extends string,
+  Props,
+  Model,
+  Msg,
+  Events,
+  R,
+  RP = never,
+>(
   component: Component.Members<Name, Props, Model, Msg, Events, R, Email.Elements, any>,
   props: Component.PropsInput<Props, never, RP>,
-): Effect.Effect<string, RenderError, R | RP> =>
-  prerender(component, props).pipe(
-    Effect.map((rendered) => serializer.document(rendered.nodes, rendered.head)),
-  );
+): Effect.fn.Return<string, RenderError, R | RP> {
+  const rendered = yield* prerender(component, props);
+  return serializer.document(rendered.nodes, rendered.head);
+});
 
 /**
  * Renders a template with its props to plain text, for the text part of an
@@ -148,11 +156,76 @@ export const render = <Name extends string, Props, Model, Msg, Events, R, RP = n
  * @category constructors
  * @since 0.1.0
  */
-export const plainText = <Name extends string, Props, Model, Msg, Events, R, RP = never>(
+export const plainText = Effect.fnUntraced(function* <
+  Name extends string,
+  Props,
+  Model,
+  Msg,
+  Events,
+  R,
+  RP = never,
+>(
   component: Component.Members<Name, Props, Model, Msg, Events, R, Email.Elements, any>,
   props: Component.PropsInput<Props, never, RP>,
-): Effect.Effect<string, RenderError, R | RP> =>
-  prerender(component, props).pipe(Effect.map((rendered) => toPlainText(rendered.nodes)));
+): Effect.fn.Return<string, RenderError, R | RP> {
+  const rendered = yield* prerender(component, props);
+  return toPlainText(rendered.nodes);
+});
+
+/**
+ * Renders a template with its props once, to both parts of a multipart
+ * email: the HTML document and its plain text.
+ *
+ * **Details**
+ *
+ * `html` is what `render` returns and `text` what `plainText` returns, from
+ * one render of the template, so `init`, Layers and queries run once. The
+ * render waits and fails as `render` does.
+ *
+ * **Example** (Both parts of an email)
+ *
+ * ```ts
+ * import { Email, EmailRender } from "@broadside/email"
+ * import { Effect, Schema } from "effect"
+ *
+ * const Welcome = Email.component({
+ *   name: "Welcome",
+ *   props: Schema.Struct({ name: Schema.String }),
+ *   model: Schema.Struct({}),
+ *   message: Schema.Never
+ * }).make({
+ *   init: () => ({}),
+ *   update: {},
+ *   view: (h) => h.body(h.p(`Hi ${h.props.name}`))
+ * })
+ *
+ * const { html, text } = await Effect.runPromise(
+ *   EmailRender.renderParts(Welcome, { name: "Ada" })
+ * )
+ * ```
+ *
+ * @stability experimental
+ * @category constructors
+ * @since 0.1.0
+ */
+export const renderParts = Effect.fnUntraced(function* <
+  Name extends string,
+  Props,
+  Model,
+  Msg,
+  Events,
+  R,
+  RP = never,
+>(
+  component: Component.Members<Name, Props, Model, Msg, Events, R, Email.Elements, any>,
+  props: Component.PropsInput<Props, never, RP>,
+): Effect.fn.Return<{ readonly html: string; readonly text: string }, RenderError, R | RP> {
+  const rendered = yield* prerender(component, props);
+  return {
+    html: serializer.document(rendered.nodes, rendered.head),
+    text: toPlainText(rendered.nodes),
+  };
+});
 
 const prerender = <Name extends string, Props, Model, Msg, Events, R, RP>(
   component: Component.Members<Name, Props, Model, Msg, Events, R, Email.Elements, any>,

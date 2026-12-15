@@ -19,14 +19,15 @@ is: while it is on 0.x, a breaking change bumps the minor version.
 - `EmailHead`: head entries (`preview`, `font`, `meta`, `style`, `lang` and `dir`), and the fold that
   merges a template tree's entries into one `EmailHead`
 - `EmailRender`: `render`, which renders a template with its props to the HTML document a mail
-  client reads, and `plainText`, which renders it to the email's text part
+  client reads, `plainText`, which renders it to the email's text part, and `renderParts`, which
+  renders it once to both
 - `@broadside/email/kit`: email components, called with the template's `h`, such as `Body`,
   `Container`, `Section`, `Row`, `Column`, `Heading`, `Text`, `Hr`, `Img`, `Link`, `Button`,
   `CodeInline` and `Markdown`
 
 ## Previewing
 
-Render a template to a file and open it in a browser:
+Render a template's HTML and text parts to files, and open the HTML in a browser:
 
 ```ts
 import { writeFileSync } from 'node:fs';
@@ -36,9 +37,9 @@ import { Effect } from 'effect';
 
 import { Welcome } from './Welcome.ts';
 
-const props = { name: 'Ada' };
-writeFileSync('welcome.html', await Effect.runPromise(EmailRender.render(Welcome, props)));
-writeFileSync('welcome.txt', await Effect.runPromise(EmailRender.plainText(Welcome, props)));
+const { html, text } = await Effect.runPromise(EmailRender.renderParts(Welcome, { name: 'Ada' }));
+writeFileSync('welcome.html', html);
+writeFileSync('welcome.txt', text);
 ```
 
 ## Credits

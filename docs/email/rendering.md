@@ -1,6 +1,6 @@
 # Email rendering
 
-Owns what `render` and `plainText` output and when they fail. Precedents: `renderToHtml` in
+Owns what `render`, `plainText` and `renderParts` output and when they fail. Precedents: `renderToHtml` in
 `vendor/effect/packages/effect/src/ui/html/HtmlServer.ts` and its writer in `html/internal/server.ts`,
 for how a tree becomes HTML; react-email's `render` in `vendor/react-email/packages/render/`, for
 what the HTML is.
@@ -77,11 +77,21 @@ hydrates.
   fallback, unreported.
 - A head conflict leaves its slot unset and goes to `Query.Problems`, as in `Html`.
 
+## Tracing
+
+The `EmailRender` functions open no span of their own: `Effect.fn`'s span added 5 to 8% to a warm
+render of the receipt example. A caller that wants one adds `Effect.withSpan`.
+
 ## Plain text
 
 `plainText` renders the same tree to the text part of an email. It is a separate function, not a
 `render` option, because it returns different content; react-email has deprecated its `plainText`
 option for a standalone `toPlainText` too. It walks the rendered tree rather than parsing the HTML, so it needs no parser.
+
+`renderParts` returns both parts from one `Renderer.prerender`, for a multipart email. Calling
+`render` and `plainText` renders the template twice: `init`, Layers and queries run twice, and the
+two parts can disagree when what they read changes in between. `render` and `plainText` stay for
+callers that want one part.
 
 For ordinary templates, the text is what react-email's default `toPlainText` (html-to-text with
 react-email's selectors) gives for the HTML `render` writes. `src/internal/plainText.ts` is a
