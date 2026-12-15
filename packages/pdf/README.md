@@ -1,13 +1,44 @@
 # `@broadside/pdf`
 
-PDF documents for `effect/ui`: a PDF vocabulary and a renderer to the bytes of a PDF file. It isn't
-published yet.
+PDF documents for `effect/ui`: a PDF vocabulary, components and a renderer to the bytes of a PDF
+file. It isn't published yet.
+
+## Install
+
+Once it's published:
+
+```sh
+pnpm add @broadside/pdf effect
+```
+
+It needs the `effect` version its peer dependency names. The package is experimental, as `effect/ui`
+is: while it is on 0.x, a breaking change bumps the minor version.
 
 ## Modules
 
-- `Pdf`: `Pdf.component`, `Pdf.H`, `document`, `page`, `view` and `text` on `h`, their props and
-  styles, and `Pdf.Host`
+- `Pdf`: `Pdf.component`, `Pdf.H`, the elements on `h` (`document`, `page`, `view`, `text`, `link`,
+  `image` and `imageBackground`), their props and styles, and `Pdf.Host`
 - `PdfRender`: `render`, from a template and its props to a PDF file, and `RenderError`
+- `PdfAssets`: the `Assets` service images load through, `layerPlatform` to read files and use the
+  platform's `HttpClient`, and `AssetError` with its reasons
+- `@broadside/pdf/kit`: components called with the template's `h`:
+  - `Table`: columns and rows, the header repeated on every page and rows kept whole
+  - `List`: bulleted or numbered items with a hanging indent, nestable
+  - `PageNumber`: each page's number, repeated on every page
+  - `Watermark`: a large, faint, rotated text behind or over every page
+
+## Rendering to a file
+
+```ts
+import { writeFileSync } from 'node:fs';
+
+import { PdfRender } from '@broadside/pdf';
+import { Effect } from 'effect';
+
+import { Invoice } from './Invoice.ts';
+
+writeFileSync('invoice.pdf', await Effect.runPromise(PdfRender.render(Invoice, { number: 42 })));
+```
 
 ## Credits
 

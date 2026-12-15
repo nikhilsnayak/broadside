@@ -14,8 +14,8 @@ precedent the owning topic names and follow it; say which one a change follows.
   `HtmlServer`. Code no user imports lives in `internal/`.
 - `package.json` `exports` and the entry files follow `@effect/ui-opentui` and `@effect/ui-native`.
   `exports` point at `src/` in the repository and `publishConfig.exports` at `dist/`, as theirs do.
-- `vp pack` builds `dist/` unbundled, mirroring `src/`, with declaration and source maps. The
-  package ships `dist/` and `src/`, so go-to-definition lands on the source.
+- `vp pack` builds `dist/` unbundled, mirroring `src/`, as effect's packages do, with declaration
+  and source maps. The package ships `dist/` and `src/`, so go-to-definition lands on the source.
 - The catalog gives `effect` as a range, `^4.2.1`: `catalog:` publishes the catalog's text, so it
   is the peer range users see.
 - Code imports Effect by module, `import * as Effect from 'effect/Effect'` or
