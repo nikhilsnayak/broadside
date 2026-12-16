@@ -6,7 +6,7 @@ export default defineConfig({
     '*': 'vp check --deny-warnings --fix',
   },
   fmt: {
-    ignorePatterns: ['**/vendor/**'],
+    ignorePatterns: ['**/vendor/**', '**/workerd/yoga/**'],
     singleQuote: true,
     sortImports: true,
     sortPackageJson: true,
@@ -17,7 +17,7 @@ export default defineConfig({
       { name: 'broadside', specifier: '@broadside/oxlint-plugin' },
       { name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' },
     ],
-    ignorePatterns: ['**/vendor/**', '**/node_modules/**', '**/dist/**'],
+    ignorePatterns: ['**/vendor/**', '**/node_modules/**', '**/dist/**', '**/workerd/yoga/**'],
     plugins: ['eslint', 'typescript', 'unicorn', 'oxc', 'import', 'promise', 'node', 'vitest'],
     categories: {
       correctness: 'error',

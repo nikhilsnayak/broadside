@@ -25,10 +25,17 @@
     "dist/**/*.js",
     "dist/**/*.js.map",
     "dist/**/*.d.ts",
-    "dist/**/*.d.ts.map"
+    "dist/**/*.d.ts.map",
+    "workerd/**"
   ],
   "type": "module",
   "sideEffects": [],
+  "imports": {
+    "#yoga": {
+      "workerd": "./workerd/yoga.js",
+      "default": "yoga-layout/load"
+    }
+  },
   "exports": {
     "./package.json": "./package.json",
     ".": "./src/index.ts",

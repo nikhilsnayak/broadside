@@ -29,4 +29,5 @@ jobs:
           cache: true
 
       - run: pnpm install --frozen-lockfile
+      - run: pnpm yoga:sync && git diff --exit-code -- packages/pdf/workerd/yoga
       - run: pnpm run ready

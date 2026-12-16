@@ -16,6 +16,7 @@ precedent the owning topic names and follow it; say which one a change follows.
   `exports` point at `src/` in the repository and `publishConfig.exports` at `dist/`, as theirs do.
 - `vp pack` builds `dist/` unbundled, mirroring `src/`, as effect's packages do, with declaration
   and source maps. The package ships `dist/` and `src/`, so go-to-definition lands on the source.
+  `@broadside/pdf` also ships `workerd/`, its files for Cloudflare Workers.
 - The catalog gives `effect` as a range, `^4.2.1`: `catalog:` publishes the catalog's text, so it
   is the peer range users see.
 - Code imports Effect by module, `import * as Effect from 'effect/Effect'` or
@@ -29,7 +30,9 @@ precedent the owning topic names and follow it; say which one a change follows.
   its layout needs it, and `fontkit`, which reads, shapes and subsets font files. Everything else
   it needs is ported.
 - Packages use web-standard APIs only. Anything platform-specific goes through an effect service the
-  user provides, such as `FileSystem` or `HttpClient`.
+  user provides, such as `FileSystem` or `HttpClient`. The one exception is loading yoga's
+  WebAssembly on Cloudflare Workers, which the package does itself so users don't supply a layout
+  engine: [PDF layout](../pdf/layout.md).
 - Code shared by packages moves into a package of its own once a second copy exists, not before.
   `RenderError` and `template` are the accepted exceptions: each package keeps its own copy until
   more is shared.

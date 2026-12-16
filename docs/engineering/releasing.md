@@ -43,6 +43,12 @@ it publishes is always the tagged commit.
   pushes nothing.
 - `--otp` passes npm's two-factor code to `pnpm publish`. Without it, npm asks for the code.
 
+## Checking Cloudflare Workers
+
+No automated test covers Workers. When `@broadside/pdf` changed, before releasing, install its packed
+tarball (`pnpm pack`) in an empty project and render a PDF with `wrangler dev`. Cloudflare's Vitest
+plugin doesn't count: it allows compiling WebAssembly, so a package that fails on Workers passes there.
+
 ## Asking an agent to release
 
 "Publish `<version>`" asks for the whole release. The agent drafts the changelog section from the

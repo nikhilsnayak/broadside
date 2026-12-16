@@ -47,7 +47,7 @@ and reports, the way it writes UI. It is a port of react-pdf: its elements, thei
 and its page breaking. It is built like `@broadside/email`: a vocabulary and renderer of its own,
 written with the builder `h`, no JSX.
 
-It runs on servers and in browsers alike, under the platform rule in
+It runs on servers, in browsers and on Cloudflare Workers alike, under the platform rule in
 [Conventions](engineering/conventions.md). [Status](status.md) tracks what is built.
 
 ### Scope

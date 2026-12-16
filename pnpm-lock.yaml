@@ -223,7 +223,7 @@ catalogs:
       specifier: 1.10.0
       version: 1.10.0
     yoga-layout:
-      specifier: ^3.2.1
+      specifier: 3.2.1
       version: 3.2.1
 
 overrides:

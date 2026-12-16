@@ -7,6 +7,7 @@
 import * as Effect from 'effect/Effect';
 import * as Exit from 'effect/Exit';
 import * as Result from 'effect/Result';
+
 import {
   Align,
   Display,
@@ -19,8 +20,8 @@ import {
   Overflow,
   PositionType,
   Wrap,
-} from 'yoga-layout/load';
-import type { MeasureFunction, Node as YogaNode, Yoga } from 'yoga-layout/load';
+} from '#yoga';
+import type { MeasureFunction, Node as YogaNode, Yoga } from '#yoga';
 
 import { resolveFloats } from './float.ts';
 import type { Flow, FlowText, FlowView } from './float.ts';

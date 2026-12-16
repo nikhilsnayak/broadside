@@ -16,8 +16,12 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
 - Each step is a function from one immutable tree to the next. Yoga's nodes live only while a page
   is measured, and are freed after it.
 - Flexbox is computed by `yoga-layout`, the engine react-pdf uses, loaded through its asynchronous
-  WebAssembly entry so it works in browsers. [Conventions](../engineering/conventions.md) says why it
-  is a dependency.
+  WebAssembly entry so it works in browsers. That entry compiles WebAssembly from bytes, which
+  Cloudflare Workers forbid, so the package's `#yoga` import gives Workers `workerd/yoga.js` instead:
+  the same loader and engine, with the WebAssembly as a file. `workerd/yoga` is a copy of
+  yoga-layout's files: run `pnpm yoga:sync` after updating `yoga-layout`, or CI fails. The
+  dependency is pinned to an exact version, so users get the same engine on every platform.
+  [Conventions](../engineering/conventions.md) says why `yoga-layout` is a dependency.
 - Styles and units follow react-pdf's stylesheet: `pt` by default, and `in`, `mm`, `cm`, `px`, `vh`,
   `vw` and `rem`. Media queries in styles are left out until someone needs them.
 - Colors are parsed once, while styles resolve, into channels and an opacity, as react-pdf's

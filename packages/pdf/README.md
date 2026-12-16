@@ -109,6 +109,26 @@ it draws. The standard fonts cover Western European languages, and the symbols `
 built in. Any other character, such as `Ł` or an emoji, fails the render with
 `PdfRender.CharacterError` unless a loaded font has it.
 
+## Cloudflare Workers
+
+`PdfRender.render` works in a Worker as it does elsewhere, with no setup:
+
+```ts
+import { PdfRender } from '@broadside/pdf';
+import { Effect } from 'effect';
+
+import { Invoice } from './Invoice.ts';
+
+export default {
+  fetch: async () =>
+    new Response(await Effect.runPromise(PdfRender.render(Invoice, { number: 42 })), {
+      headers: { 'content-type': 'application/pdf' },
+    }),
+};
+```
+
+Rendering is CPU work, so check your documents against your plan's CPU limit.
+
 ## Credits
 
 `@broadside/pdf` is a port. Each ported module credits its source, and the full license texts are
@@ -127,4 +147,5 @@ in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 | [hyph-utf8](https://www.hyphenation.org/tex)                                   | The patterns themselves                             | Free to copy with the notice kept, Copyright (C) 1990, 2004, 2005 Gerard D.C. Kuiken |
 | [emoji-regex-xs](https://github.com/slevithan/emoji-regex-xs)                  | The emoji pattern                                   | MIT, Copyright (c) 2024 Steven Levithan                                              |
 | [Noto fonts](https://github.com/notofonts)                                     | Currency symbols                                    | OFL 1.1, Copyright 2015 Google LLC                                                   |
+| [Yoga](https://github.com/react/yoga)                                          | The flexbox engine and its loader, for Workers      | MIT, Copyright (c) Facebook, Inc. and its affiliates                                 |
 | Adobe Core 14 AFM files                                                        | Standard font metrics                               | Free to use with the notice kept, Copyright (c) 1985-1997 Adobe Systems Incorporated |
