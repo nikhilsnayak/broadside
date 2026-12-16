@@ -19,6 +19,15 @@ const withoutTable = (tag: string) => {
   return bytes;
 };
 
+const damagedGlyphs = () => {
+  const bytes = regular.slice();
+  const view = new DataView(bytes.buffer);
+  const at = new TextDecoder('latin1').decode(bytes).indexOf('glyf');
+  const start = view.getUint32(at + 8);
+  const length = view.getUint32(at + 12);
+  return bytes.fill(0xff, start + length / 2, start + length);
+};
+
 const Sans = PdfAssets.layerFonts({
   Sans: { normal: { 400: file('NotoSans-Regular.ttf'), 700: file('NotoSans-Bold.ttf') } },
   Roboto: { normal: { 400: file('Roboto-Regular.ttf') } },
@@ -186,6 +195,17 @@ describe('PdfAssets.layerFonts', () => {
           `UnsupportedError: Can't load the given bytes: the font for "Sans" isn't a TrueType, OpenType or WOFF file with TrueType or CFF outlines`,
         ],
       );
+    }),
+  );
+
+  it.effect('fails the render that draws a damaged glyph', () =>
+    Effect.gen(function* () {
+      const layer = PdfAssets.layerFonts({ Sans: { normal: { 400: damagedGlyphs() } } });
+      const error = yield* Effect.flip(
+        draw({ fontFamily: 'Sans' }, 'Pay ₹50').pipe(Effect.provide(layer)),
+      );
+      assert.strictEqual(error._tag, 'AssetError');
+      assert.include(error.message, `the font for "Sans" can't be read`);
     }),
   );
 

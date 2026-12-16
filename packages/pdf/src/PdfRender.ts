@@ -42,7 +42,7 @@ import type { Resolver } from './internal/paginate.ts';
 import { children, content, inner, tree } from './internal/tree.ts';
 import { write } from './internal/writer.ts';
 import * as Pdf from './Pdf.ts';
-import type { AssetError } from './PdfAssets.ts';
+import { AssetError } from './PdfAssets.ts';
 
 /**
  * A render where an instance failed: its view, its `init` or a Layer it
@@ -130,16 +130,17 @@ const resolver = (images: ImageLoader): Resolver<RenderError | AssetError> => ({
  * Images load through `PdfAssets.Assets`, once per request in a render: its
  * URL, method, headers, body and credentials. An image that can't be loaded or decoded,
  * or isn't a PNG or JPEG, fails the render with `PdfAssets.AssetError`
- * rather than drawing nothing.
+ * rather than drawing nothing. So does a font file with damage that shows
+ * only once its glyphs are drawn.
  *
  * **Gotchas**
  *
  * A template that doesn't have that shape, a length that doesn't parse, such
  * as `width: "wide"`, a percentage border width, a `matrix()` transform with
  * fewer than six values, a font family that is neither a standard one nor
- * loaded with `PdfAssets.layerFonts`, a
- * `hyphenationCallback` or `render` that throws, an image without a source,
- * a fixed element with `break`, `wrap` or `minPresenceAhead`, an element
+ * loaded with `PdfAssets.layerFonts`, a `hyphenationCallback` or `render`
+ * that throws, an image without a source, a fixed
+ * element with `break`, `wrap` or `minPresenceAhead`, an element
  * with both `render` and children, or a bookmark without a title or with
  * `fit` and a position is a defect: the render dies.
  *
@@ -147,49 +148,46 @@ const resolver = (images: ImageLoader): Resolver<RenderError | AssetError> => ({
  * @category constructors
  * @since 0.1.0
  */
-export const render = Effect.fn('PdfRender.render')(function* <
-  Name extends string,
-  Props,
-  Model,
-  Msg,
-  Events,
-  R,
-  RP = never,
->(
-  component: Component.Members<Name, Props, Model, Msg, Events, R, Pdf.Elements, any>,
-  props: Component.PropsInput<Props, never, RP>,
-  options?: Options,
-): Effect.fn.Return<Uint8Array, RenderError | AssetError, R | RP> {
-  const nodes = yield* prerender(component, props);
-  const images = yield* makeImageLoader;
-  const document = yield* images.tree(tree(nodes));
-  const engine = yield* loadEngine;
-  const resolveFont = yield* Fonts;
-  const scope = { hyphenate: hyphenator(), resolveFont };
-  const now = yield* Clock.currentTimeMillis;
-  const laid = yield* paginateDocument(
-    resolver(images),
-    document.pages.map((page) => preparePage(engine, scope, page)),
-  );
-  const { props: info } = document;
-  return yield* write(
-    {
-      info: {
-        Producer: info.producer ?? '@broadside/pdf',
-        Creator: info.creator ?? '@broadside/pdf',
-        CreationDate: info.creationDate ?? new Date(now),
-        Title: info.title,
-        Author: info.author,
-        Subject: info.subject,
-        Keywords: info.keywords,
-        ModificationDate: info.modificationDate,
+export const render = Effect.fn('PdfRender.render')(
+  function* <Name extends string, Props, Model, Msg, Events, R, RP = never>(
+    component: Component.Members<Name, Props, Model, Msg, Events, R, Pdf.Elements, any>,
+    props: Component.PropsInput<Props, never, RP>,
+    options?: Options,
+  ): Effect.fn.Return<Uint8Array, RenderError | AssetError, R | RP> {
+    const nodes = yield* prerender(component, props);
+    const images = yield* makeImageLoader;
+    const document = yield* images.tree(tree(nodes));
+    const engine = yield* loadEngine;
+    const resolveFont = yield* Fonts;
+    const scope = { hyphenate: hyphenator(), resolveFont };
+    const now = yield* Clock.currentTimeMillis;
+    const laid = yield* paginateDocument(
+      resolver(images),
+      document.pages.map((page) => preparePage(engine, scope, page)),
+    );
+    const { props: info } = document;
+    return yield* write(
+      {
+        info: {
+          Producer: info.producer ?? '@broadside/pdf',
+          Creator: info.creator ?? '@broadside/pdf',
+          CreationDate: info.creationDate ?? new Date(now),
+          Title: info.title,
+          Author: info.author,
+          Subject: info.subject,
+          Keywords: info.keywords,
+          ModificationDate: info.modificationDate,
+        },
+        lang: info.language,
+        pageLayout: info.pageLayout,
+        pageMode: info.pageMode,
+        pages: drawPages(laid),
+        outline: outlineOf(laid),
       },
-      lang: info.language,
-      pageLayout: info.pageLayout,
-      pageMode: info.pageMode,
-      pages: drawPages(laid),
-      outline: outlineOf(laid),
-    },
-    { compress: options?.compress ?? true },
-  );
-});
+      { compress: options?.compress ?? true },
+    );
+  },
+  Effect.catchDefect((defect) =>
+    defect instanceof AssetError ? Effect.fail(defect) : Effect.die(defect),
+  ),
+);

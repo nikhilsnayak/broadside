@@ -2,10 +2,11 @@
 // Devon Govett, and react-pdf's glyph encoding (packages/render/src/operations/encodeGlyphs.ts),
 // MIT License, Copyright (c) 2017-present Diego Muracciole.
 
+import * as Effect from 'effect/Effect';
 import type * as fontkit from 'fontkit';
 
-import { UnsupportedError } from '../PdfAssets.ts';
-import { owned } from './bytes.ts';
+import { CorruptError, UnsupportedError } from '../PdfAssets.ts';
+import { owned, reasonOf } from './bytes.ts';
 import type { Font, FontProgram, Glyph } from './font.ts';
 import { latin1, PdfRef, PdfString } from './object.ts';
 
@@ -189,23 +190,38 @@ export const unsupportedFont = (family: string) =>
     message: `the font for "${family}" isn't a TrueType, OpenType or WOFF file with TrueType or CFF outlines`,
   });
 
-export const parseEmbedded = (
+export const corruptFont = (family: string) => (cause: unknown) =>
+  new CorruptError({
+    message: `the font for "${family}" can't be read: ${reasonOf(cause)}`,
+    cause,
+  });
+
+export const parseEmbedded = Effect.fnUntraced(function* (
   create: typeof fontkit.create,
   bytes: Uint8Array,
   family: string,
-): Font => {
-  const parsed = create(bytes) as EmbeddableFont;
+): Effect.fn.Return<Font, UnsupportedError | CorruptError> {
+  const corrupt = corruptFont(family);
+  const parsed = yield* Effect.try({
+    try: () => create(bytes) as EmbeddableFont,
+    catch: corrupt,
+  });
   const { tables } = parsed.directory;
   if (!outlines.some((tag) => Object.hasOwn(tables, tag))) {
-    throw unsupportedFont(family);
+    return yield* unsupportedFont(family);
   }
   for (const [tag, { offset, length, compLength }] of Object.entries(tables)) {
     if (offset + (compLength ?? length) > bytes.length) {
-      throw new Error(`it ends inside its ${tag.trim()} table`);
+      return yield* corrupt(`it ends inside its ${tag.trim()} table`);
     }
   }
-  const font = embeddedFont(parsed, family);
-  font.layout(' A');
-  font.program('F1').objects(() => new PdfRef(1), new PdfRef(1));
-  return font;
-};
+  return yield* Effect.try({
+    try: () => {
+      const font = embeddedFont(parsed, family);
+      font.layout(' A');
+      font.program('F1').objects(() => new PdfRef(1), new PdfRef(1));
+      return font;
+    },
+    catch: corrupt,
+  });
+});

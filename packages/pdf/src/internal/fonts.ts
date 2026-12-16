@@ -1,6 +1,8 @@
 import * as Context from 'effect/Context';
 import * as Effect from 'effect/Effect';
+import * as Result from 'effect/Result';
 
+import type { AssetError, CorruptError, UnsupportedError } from '../PdfAssets.ts';
 import { parseEmbedded, unsupportedFont } from './embedded.ts';
 import { fontResolver } from './font.ts';
 import type { Font, ResolveFont } from './font.ts';
@@ -12,15 +14,36 @@ export const Fonts: Context.Reference<ResolveFont> = Context.Reference<ResolveFo
 
 const signatures = ['\0\x01\0\0', 'OTTO', 'true', 'wOFF'];
 
-export type ParseFont = (bytes: Uint8Array, family: string) => Font;
+export type ParseFont = (
+  bytes: Uint8Array,
+  family: string,
+) => Effect.Effect<Font, UnsupportedError | CorruptError>;
 
 export const fontParser: Effect.Effect<ParseFont> = Effect.map(
   Effect.promise(() => import('fontkit')),
   ({ create }): ParseFont =>
-    (bytes, family) => {
-      if (!signatures.includes(String.fromCharCode(...bytes.subarray(0, 4)))) {
-        throw unsupportedFont(family);
-      }
-      return parseEmbedded(create, bytes, family);
-    },
+    (bytes, family) =>
+      signatures.includes(String.fromCharCode(...bytes.subarray(0, 4)))
+        ? parseEmbedded(create, bytes, family)
+        : Effect.fail(unsupportedFont(family)),
 );
+
+export const failingWith = (font: Font, error: (cause: unknown) => AssetError): Font => {
+  const attempt =
+    <Args extends ReadonlyArray<unknown>, A>(read: (...args: Args) => A) =>
+    (...args: Args): A =>
+      Result.getOrThrowWith(
+        Result.try(() => read(...args)),
+        error,
+      );
+  return {
+    ...font,
+    hasGlyph: attempt(font.hasGlyph),
+    glyph: attempt(font.glyph),
+    layout: attempt(font.layout),
+    program: attempt((id) => {
+      const { encode, objects } = font.program(id);
+      return { encode: attempt(encode), objects: attempt(objects) };
+    }),
+  };
+};

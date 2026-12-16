@@ -52,7 +52,8 @@ replaces (`vendor/effect/packages/effect/src/ui/html`).
   fonts. react-pdf loads a font when a document first uses it and fails that render.
 - fontkit reads a font's tables only when they're needed, so loading checks that every table is
   whole, shapes a text and writes a subset, to find damage then rather than during a render. Damage
-  inside one glyph can still be a defect in the render that draws it.
+  fontkit meets only when a glyph is drawn fails that render with the same `AssetError`. Damage that
+  still parses draws the wrong shape.
 - fontkit is imported when fonts load, so a bundle that draws only standard fonts doesn't start with
   it.
 - It replaces `Fonts`, an internal `Context.Reference` whose default knows the standard fonts. A

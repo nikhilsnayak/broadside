@@ -14,9 +14,10 @@ import * as Layer from 'effect/Layer';
 import * as Path from 'effect/Path';
 
 import { dataUrlPrefix, decodeBase64, owned, reasonOf } from './internal/bytes.ts';
+import { corruptFont } from './internal/embedded.ts';
 import { fontResolver } from './internal/font.ts';
 import type { Face } from './internal/font.ts';
-import { fontParser, Fonts } from './internal/fonts.ts';
+import { failingWith, fontParser, Fonts } from './internal/fonts.ts';
 import type { ParseFont } from './internal/fonts.ts';
 
 /**
@@ -360,14 +361,6 @@ const readFont = (
   );
 };
 
-const fontError = (family: string, cause: unknown): AssetErrorReason =>
-  cause instanceof UnsupportedError
-    ? cause
-    : new CorruptError({
-        message: `the font for "${family}" can't be read: ${reasonOf(cause)}`,
-        cause,
-      });
-
 const loadFace = Effect.fnUntraced(function* (
   parse: ParseFont,
   family: string,
@@ -376,10 +369,9 @@ const loadFace = Effect.fnUntraced(function* (
   src: AssetInput,
 ): Effect.fn.Return<Face, AssetError> {
   const [bytes, source] = yield* readFont(src);
-  const font = yield* Effect.try({
-    try: () => parse(bytes, family),
-    catch: (cause) => new AssetError({ source, reason: fontError(family, cause) }),
-  });
+  const failure = (reason: AssetErrorReason) => new AssetError({ source, reason });
+  const parsed = yield* Effect.mapError(parse(bytes, family), failure);
+  const font = failingWith(parsed, (cause) => failure(corruptFont(family)(cause)));
   return { font: () => font, style, weight };
 });
 
