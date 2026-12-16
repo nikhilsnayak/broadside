@@ -33,7 +33,7 @@ describe("react-pdf 4.9.2's links", () => {
             .props({ src: 'https://example.com/e' })
             .style({ color: 'green', textDecoration: 'none' })
             .children('Mixed ', h.text.style({ fontWeight: 'bold' }).children('bold'), ' string'),
-          h.link.children('No target'),
+          h.link.props({ src: '' }).children('No target'),
         ),
       ),
     ),
@@ -165,15 +165,26 @@ describe("react-pdf 4.9.2's links", () => {
     ),
   );
 
+  it.effect('dies on a link without a src', () =>
+    dies(
+      render((h) => h.document.children(h.page.children(h.link as never))),
+      'A link needs a src',
+    ),
+  );
+
   it.effect('dies on a link mixing strings with views, or holding a view inside a text', () =>
     Effect.gen(function* () {
       yield* dies(
-        render((h) => h.document.children(h.page.children(h.link.children('a', h.view)))),
+        render((h) =>
+          h.document.children(h.page.children(h.link.props({ src: '#a' }).children('a', h.view))),
+        ),
         'A link holds strings only alongside text elements',
       );
       yield* dies(
         render((h) =>
-          h.document.children(h.page.children(h.text.children(h.link.children(h.view)))),
+          h.document.children(
+            h.page.children(h.text.children(h.link.props({ src: '#a' }).children(h.view))),
+          ),
         ),
         'A link inside a text holds strings, text, link and image elements, not view',
       );

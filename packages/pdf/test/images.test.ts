@@ -527,7 +527,7 @@ describe('image elements', () => {
   it.effect('die without a source or with children, in a text too', () =>
     Effect.gen(function* () {
       yield* dies(
-        render((h) => h.document.children(h.page.children(h.image))),
+        render((h) => h.document.children(h.page.children(h.image as never))),
         'An image needs a src',
       );
       yield* dies(
@@ -539,7 +539,7 @@ describe('image elements', () => {
         'An image holds no children',
       );
       yield* dies(
-        render((h) => h.document.children(h.page.children(h.text.children(h.image)))),
+        render((h) => h.document.children(h.page.children(h.text.children(h.image as never)))),
         'An image needs a src',
       );
     }),

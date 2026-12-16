@@ -870,7 +870,7 @@ export type HitSlop =
  * @since 0.1.0
  */
 export interface LinkProps extends PlacementProps {
-  readonly src?: string | undefined;
+  readonly src: string;
   readonly hitSlop?: HitSlop | undefined;
   readonly id?: string | undefined;
   readonly bookmark?: Bookmark | undefined;
@@ -933,7 +933,7 @@ export interface ImageSet {
  * @since 0.1.0
  */
 export interface ImageProps extends Omit<PlacementProps, 'wrap'> {
-  readonly src?: AssetInput | ImageSet | undefined;
+  readonly src: AssetInput | ImageSet;
   readonly id?: string | undefined;
   readonly bookmark?: Bookmark | undefined;
   readonly debug?: boolean | undefined;
@@ -956,7 +956,7 @@ export interface ImageProps extends Omit<PlacementProps, 'wrap'> {
  * @since 0.1.0
  */
 export interface ImageBackgroundProps extends ViewProps {
-  readonly src?: AssetInput | ImageSet | undefined;
+  readonly src: AssetInput | ImageSet;
 }
 
 /**
@@ -1031,6 +1031,38 @@ export class LinkElement<out Msg, out R = never> extends Element<Msg, R, 'link',
 }
 
 /**
+ * An `image`, `imageBackground` or `link` before its `src` is set. It isn't a
+ * child yet: setting `src` gives the element's builder.
+ *
+ * **Example** (Setting the source)
+ *
+ * ```ts
+ * import { Pdf } from "@broadside/pdf"
+ *
+ * const logo = <M>(h: Pdf.H<M>) =>
+ *   h.image.props({ src: "https://example.com/logo.png" }).style({ width: 80 })
+ * ```
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
+export interface Unsourced<out Builder, in Props extends { readonly src: unknown }> {
+  /**
+   * Sets the source.
+   *
+   * @since 0.1.0
+   */
+  readonly prop: (name: 'src', value: Props['src']) => Builder;
+  /**
+   * Sets the source and any other props.
+   *
+   * @since 0.1.0
+   */
+  readonly props: (properties: Props) => Builder;
+}
+
+/**
  * Any child of a PDF element: an element, a child component, an outlet, a
  * builder, or a hole. Text isn't one.
  *
@@ -1076,10 +1108,11 @@ export interface Tags<Msg> {
   readonly page: View.Shorthand<Element<Msg, never, 'page', PageProps>>;
   readonly view: View.Shorthand<Element<Msg, never, 'view', ViewProps>>;
   readonly text: View.Shorthand<TextElement<Msg>>;
-  readonly link: View.Shorthand<LinkElement<Msg>>;
-  readonly image: VoidElement<Msg, never, 'image', ImageProps>;
-  readonly imageBackground: View.Shorthand<
-    Element<Msg, never, 'imageBackground', ImageBackgroundProps>
+  readonly link: Unsourced<LinkElement<Msg>, LinkProps>;
+  readonly image: Unsourced<VoidElement<Msg, never, 'image', ImageProps>, ImageProps>;
+  readonly imageBackground: Unsourced<
+    Element<Msg, never, 'imageBackground', ImageBackgroundProps>,
+    ImageBackgroundProps
   >;
 }
 
@@ -1106,16 +1139,6 @@ export interface Elements extends View.Elements {
 export type H<Msg> = View.WithTags<Msg, unknown, Elements>;
 
 /**
- * Phantom: carries `Elements` on the module, so the module namespace is a
- * `View.Vocabulary<Elements>`. It's `undefined` at runtime.
- *
- * @stability experimental
- * @category vocabulary
- * @since 0.1.0
- */
-export const Elements: Elements | undefined = undefined;
-
-/**
  * The vocabulary's name.
  *
  * @stability experimental
@@ -1124,6 +1147,18 @@ export const Elements: Elements | undefined = undefined;
  */
 export const name = 'pdf';
 
+const builders = {
+  document: View.shorthand(new DocumentElement<never>('document')),
+  page: View.shorthand(new Element<never, never, 'page', PageProps>('page')),
+  view: View.shorthand(new Element<never, never, 'view', ViewProps>('view')),
+  text: View.shorthand(new TextElement<never>('text')),
+  link: new LinkElement<never>('link'),
+  image: new VoidElement<never, never, 'image', ImageProps>('image'),
+  imageBackground: new Element<never, never, 'imageBackground', ImageBackgroundProps>(
+    'imageBackground',
+  ),
+};
+
 /**
  * The root element builders installed on `h`, one per tag.
  *
@@ -1131,15 +1166,7 @@ export const name = 'pdf';
  * @category vocabulary
  * @since 0.1.0
  */
-export const tags: { readonly [K in keyof Tags<never>]: Tags<never>[K] } = {
-  document: View.shorthand(new DocumentElement('document')),
-  page: View.shorthand(new Element('page')),
-  view: View.shorthand(new Element('view')),
-  text: View.shorthand(new TextElement('text')),
-  link: View.shorthand(new LinkElement('link')),
-  image: new VoidElement('image'),
-  imageBackground: View.shorthand(new Element('imageBackground')),
-};
+export const tags: { readonly [K in keyof Tags<never>]: Tags<never>[K] } = builders;
 
 /**
  * The vocabulary alone: its name and its tags. Pass it to effect/ui's
@@ -1150,7 +1177,11 @@ export const tags: { readonly [K in keyof Tags<never>]: Tags<never>[K] } = {
  * @category vocabulary
  * @since 0.1.0
  */
-export const vocabulary: View.Vocabulary<Elements> = { name, tags, textParents: ['text', 'link'] };
+export const vocabulary: View.Vocabulary<Elements> = {
+  name,
+  tags: builders,
+  textParents: ['text', 'link'],
+};
 
 /**
  * What `template` returns: a template's name and props, finished by `make`.

@@ -112,7 +112,7 @@ describe('image backgrounds', () => {
   it.effect("die without a src, or holding what a view can't", () =>
     Effect.gen(function* () {
       yield* dies(
-        render((h) => h.document.children(page(h).children(h.imageBackground))),
+        render((h) => h.document.children(page(h).children(h.imageBackground as never))),
         'An imageBackground needs a src',
       );
       yield* dies(

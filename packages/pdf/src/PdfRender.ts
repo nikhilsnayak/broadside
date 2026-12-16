@@ -139,7 +139,7 @@ const resolver = (images: ImageLoader): Resolver<RenderError | AssetError> => ({
  * as `width: "wide"`, a percentage border width, a `matrix()` transform with
  * fewer than six values, a font family that is neither a standard one nor
  * loaded with `PdfAssets.layerFonts`, a `hyphenationCallback` or `render`
- * that throws, an image without a source, a fixed
+ * that throws, an image, image background or link without a `src`, a fixed
  * element with `break`, `wrap` or `minPresenceAhead`, an element
  * with both `render` and children, or a bookmark without a title or with
  * `fit` and a position is a defect: the render dies.

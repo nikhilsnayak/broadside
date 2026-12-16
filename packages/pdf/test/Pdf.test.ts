@@ -38,6 +38,21 @@ describe('types', () => {
     assert.isUndefined(Pdf.tags.document.style);
   });
 
+  it('rule out an image, an image background or a link without a src', () => {
+    const { image, imageBackground, link, view } = Pdf.tags;
+    // @ts-expect-error the image has no src
+    view.children(image);
+    // @ts-expect-error the image background has no src
+    view.children(imageBackground);
+    // @ts-expect-error the link has no src
+    assert.isFunction(link.children);
+    // @ts-expect-error the props have no src
+    image.props({ id: 'a' });
+    // @ts-expect-error a src can't be unset
+    image.prop('src', 'a.png').prop('src', undefined);
+    assert.isDefined(view.children(image.prop('src', 'a.png'), link.prop('src', '#a')));
+  });
+
   it('rule out attributes, a partial border and an unknown tag', () => {
     // @ts-expect-error an attribute takes no value
     Pdf.tags.document.attr('title', 'x');

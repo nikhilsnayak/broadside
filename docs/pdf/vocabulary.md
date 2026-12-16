@@ -14,6 +14,9 @@ declares its own `text` element. The reference is react-pdf's primitives and the
   beside `src` on a link or `source` beside `src` on an image or image background, is left out,
   and props that only mean something together are one value, so a model can't state something
   invalid.
+- `h.image`, `h.imageBackground` and `h.link` need a `src`, optional in react-pdf, so each is a child
+  only once `.prop` or `.props` has set it: `h.image.props({ src }).style(…)`. From untyped code, a
+  missing `src` is a defect. An empty link `src` links nowhere, as in react-pdf.
 - `h.text` is react-pdf's `Text` element, replacing effect/ui's text-node helper, as `ui-native`'s
   `text` does. Strings go where react-pdf allows them; anywhere else is rejected when the view is
   built, as in `ui-native`.

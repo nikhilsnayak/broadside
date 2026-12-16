@@ -25,7 +25,7 @@ export interface Link {
   readonly hitSlop: HitSlop | undefined;
 }
 
-export type ImageSrc = NonNullable<ImageProps['src']>;
+export type ImageSrc = ImageProps['src'];
 
 export interface RenderProps {
   readonly debug: boolean;
@@ -259,15 +259,21 @@ export const content = (
     }
   });
 
+const propsOf = <Props extends ImageProps | ImageBackgroundProps | LinkProps>(
+  node: Element,
+): Props => {
+  const props = node.props as Partial<Props>;
+  if (props.src === undefined) {
+    throw new Error(`${withArticle(node.tag)} needs a src`);
+  }
+  return props as Props;
+};
+
 const sourceOf = (node: Element): ImageSrc => {
   if (node.children.length > 0) {
     throw new Error('An image holds no children');
   }
-  const { src } = node.props as ImageProps;
-  if (src === undefined) {
-    throw new Error('An image needs a src');
-  }
-  return src;
+  return propsOf<ImageProps>(node).src;
 };
 
 const inlineImage = (
@@ -310,7 +316,7 @@ const text = (node: Element, enclosing: OutlineEntry | undefined): TextNode<Imag
 };
 
 const inlineLink = (node: Element, enclosing: OutlineEntry | undefined): Span<ImageSrc> => {
-  const { src } = node.props as LinkProps;
+  const { src } = propsOf<LinkProps>(node);
   const bookmark = bookmarkOf(node, enclosing);
   return {
     _tag: 'Span',
@@ -324,7 +330,7 @@ const inlineLink = (node: Element, enclosing: OutlineEntry | undefined): Span<Im
 const isText = (node: Leaf) => node._tag === 'Element' && node.tag === 'text';
 
 const link = (node: Element, enclosing: OutlineEntry | undefined): ViewNode<ImageSrc> => {
-  const { src, hitSlop } = node.props as LinkProps;
+  const { src, hitSlop } = propsOf<LinkProps>(node);
   const bookmark = bookmarkOf(node, enclosing);
   const inner = bookmark ?? enclosing;
   const nodes = flat(node.children);
@@ -367,7 +373,7 @@ export const child = (
     case 'view':
       return view(node, enclosing, undefined);
     case 'imageBackground':
-      return view(node, enclosing, backgroundOf(node));
+      return view(node, enclosing, propsOf<ImageBackgroundProps>(node).src);
     case 'link':
       return link(node, enclosing);
     case 'image':
@@ -392,14 +398,6 @@ const image = (node: Element, enclosing: OutlineEntry | undefined): ImageNode<Im
   placement: placementOf(node, false),
   image: sourceOf(node),
 });
-
-const backgroundOf = (node: Element): ImageSrc => {
-  const { src } = node.props as ImageBackgroundProps;
-  if (src === undefined) {
-    throw new Error('An imageBackground needs a src');
-  }
-  return src;
-};
 
 const view = (
   node: Element,
