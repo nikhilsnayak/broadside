@@ -39,6 +39,7 @@
     "./internal/*": null,
     "./kit/internal/*": null,
     "./index": null,
+    "./kit/index": null,
     "./*/index": null
   },
   "publishConfig": {
@@ -51,6 +52,7 @@
       "./internal/*": null,
       "./kit/internal/*": null,
       "./index": null,
+      "./kit/index": null,
       "./*/index": null
     },
     "access": "public"
