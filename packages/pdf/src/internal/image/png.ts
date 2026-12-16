@@ -2,12 +2,14 @@
 // pdfkit's `PNGImage` (lib/image/png.js), MIT License, Copyright (c) 2014 Devon Govett.
 
 import * as Effect from 'effect/Effect';
+import * as Result from 'effect/Result';
 
-import { UnsupportedError } from '../../PdfAssets.ts';
+import { CorruptError, UnsupportedError } from '../../PdfAssets.ts';
+import { reasonOf } from '../bytes.ts';
 import type { Dictionary } from '../object.ts';
 import type { ImageObjects } from '../writer.ts';
 import { deflate, inflate } from '../zlib.ts';
-import { decodeError } from './error.ts';
+import { corrupt } from './error.ts';
 import type { DecodeError } from './error.ts';
 
 interface Opaque {
@@ -101,45 +103,51 @@ const pngOf = (
   palette: ReadonlyArray<number>,
   trns: Uint8Array | undefined,
   data: Uint8Array<ArrayBuffer>,
-): Png => {
+): Result.Result<Png, DecodeError> => {
   const { colorType, ...raster } = header;
   switch (colorType) {
     case 0:
-      return {
+      return Result.succeed({
         ...raster,
         data,
         colorType,
         transparency: trns?.[0] === undefined ? opaque : { _tag: 'ColorKey', key: trns[0] },
-      };
+      });
     case 2:
-      return {
+      return Result.succeed({
         ...raster,
         data,
         colorType,
         transparency: trns === undefined ? opaque : { _tag: 'ColorKey', key: Array.from(trns) },
-      };
+      });
     case 3: {
       if (palette.length === 0) {
-        throw new Error('A palette PNG needs a PLTE chunk');
+        return corrupt('A palette PNG needs a PLTE chunk');
       }
       if (trns === undefined) {
-        return { ...raster, data, colorType, palette, transparency: opaque };
+        return Result.succeed({ ...raster, data, colorType, palette, transparency: opaque });
       }
       const alphas = Array.from(trns);
       while (alphas.length < 255) {
         alphas.push(255);
       }
-      return { ...raster, data, colorType, palette, transparency: { _tag: 'Alphas', alphas } };
+      return Result.succeed({
+        ...raster,
+        data,
+        colorType,
+        palette,
+        transparency: { _tag: 'Alphas', alphas },
+      });
     }
     case 4:
     case 6:
-      return { ...raster, data, colorType };
+      return Result.succeed({ ...raster, data, colorType });
   }
 };
 
-export const parsePng = (bytes: Uint8Array): Png => {
+export const parsePng = (bytes: Uint8Array): Result.Result<Png, DecodeError> => {
   if (!isPng(bytes)) {
-    throw new Error('Invalid PNG signature');
+    return corrupt('Invalid PNG signature');
   }
   let pos = 8;
   let header: Header | undefined;
@@ -148,13 +156,13 @@ export const parsePng = (bytes: Uint8Array): Png => {
   const chunks: Array<Uint8Array> = [];
   for (;;) {
     if (pos + 8 > bytes.length) {
-      throw new Error('Incomplete or corrupt PNG file');
+      return corrupt('Incomplete or corrupt PNG file');
     }
     const size = uint32(bytes, pos);
     const section = String.fromCharCode(...bytes.subarray(pos + 4, pos + 8));
     pos += 8;
     if (size > bytes.length - pos - 4) {
-      throw new Error('Incomplete or corrupt PNG file');
+      return corrupt('Incomplete or corrupt PNG file');
     }
     const body = bytes.subarray(pos, pos + size);
     switch (section) {
@@ -162,13 +170,13 @@ export const parsePng = (bytes: Uint8Array): Png => {
         const width = uint32(body, 0);
         const height = uint32(body, 4);
         if (width === 0 || height === 0) {
-          throw new Error('Invalid PNG dimensions: width and height must be nonzero');
+          return corrupt('Invalid PNG dimensions: width and height must be nonzero');
         }
         const colorType = body[9] ?? 0;
         if (!colorTypes.has(colorType)) {
-          throw new UnsupportedError({
-            message: `a PNG with color type ${colorType} isn't supported`,
-          });
+          return Result.fail(
+            new UnsupportedError({ message: `a PNG with color type ${colorType} isn't supported` }),
+          );
         }
         header = {
           width,
@@ -190,7 +198,7 @@ export const parsePng = (bytes: Uint8Array): Png => {
         break;
       case 'IEND': {
         if (header === undefined) {
-          throw new Error('Incomplete or corrupt PNG file');
+          return corrupt('Incomplete or corrupt PNG file');
         }
         return pngOf(header, palette, trns, concat(chunks));
       }
@@ -314,7 +322,11 @@ const decodePixels = (png: Png, data: Uint8Array): Uint8Array<ArrayBuffer> => {
   return pixels;
 };
 
-const attempt = <A>(evaluate: () => A) => Effect.try({ try: evaluate, catch: decodeError });
+const attempt = <A>(evaluate: () => A) =>
+  Effect.try({
+    try: evaluate,
+    catch: (cause) => new CorruptError({ message: reasonOf(cause), cause }),
+  });
 
 const pixelsOf = (png: Png) =>
   Effect.flatMap(inflate(png.data), (data) => attempt(() => decodePixels(png, data)));

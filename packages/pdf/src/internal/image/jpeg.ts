@@ -1,7 +1,11 @@
 // Ported from pdfkit's `JPEG` (lib/image/jpeg.js), MIT License, Copyright (c) 2014 Devon Govett.
 
+import * as Result from 'effect/Result';
+
 import { UnsupportedError } from '../../PdfAssets.ts';
 import type { ImageObjects } from '../writer.ts';
+import { corrupt } from './error.ts';
+import type { DecodeError } from './error.ts';
 
 export type Orientation = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
@@ -113,9 +117,9 @@ const colorSpaces: Readonly<Record<number, ColorSpace>> = {
   4: 'DeviceCMYK',
 };
 
-export const parseJpeg = (data: Uint8Array<ArrayBuffer>): Jpeg => {
+export const parseJpeg = (data: Uint8Array<ArrayBuffer>): Result.Result<Jpeg, DecodeError> => {
   if (!isJpeg(data)) {
-    throw new Error('SOI not found in JPEG');
+    return corrupt('SOI not found in JPEG');
   }
   let marker: number | undefined;
   let pos = 2;
@@ -134,27 +138,29 @@ export const parseJpeg = (data: Uint8Array<ArrayBuffer>): Jpeg => {
     pos += uint16(data, pos);
   }
   if (marker === undefined || !frames.has(marker)) {
-    throw new Error('Invalid JPEG.');
+    return corrupt('Invalid JPEG.');
   }
   pos += 2;
   if (pos + 5 >= data.length) {
-    throw new Error('the JPEG ends inside its frame header');
+    return corrupt('the JPEG ends inside its frame header');
   }
   const components = at(data, pos + 5);
   const colorSpace = colorSpaces[components];
   if (colorSpace === undefined) {
-    throw new UnsupportedError({
-      message: `a JPEG with ${components} color components isn't supported`,
-    });
+    return Result.fail(
+      new UnsupportedError({
+        message: `a JPEG with ${components} color components isn't supported`,
+      }),
+    );
   }
-  return {
+  return Result.succeed({
     bits: at(data, pos),
     height: uint16(data, pos + 1),
     width: uint16(data, pos + 3),
     colorSpace,
     orientation: exifOrientation(data) ?? 1,
     data,
-  };
+  });
 };
 
 export const embedJpeg = (jpeg: Jpeg): ImageObjects => ({

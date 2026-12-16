@@ -4,15 +4,15 @@
 
 import * as Cache from 'effect/Cache';
 import * as Effect from 'effect/Effect';
+import * as Result from 'effect/Result';
 
 import type { ImageCandidate, ImageSet } from '../Pdf.ts';
 import type { AssetRequest, AssetInput } from '../PdfAssets.ts';
 import { AssetError, AssetSource, Assets, CorruptError, UnsupportedError } from '../PdfAssets.ts';
 import { dataUrlPrefix, decodeBase64, owned } from './bytes.ts';
-import { decodeError } from './image/error.ts';
 import type { DecodeError } from './image/error.ts';
 import { embedJpeg, isJpeg, parseJpeg } from './image/jpeg.ts';
-import type { Orientation } from './image/jpeg.ts';
+import type { Jpeg, Orientation } from './image/jpeg.ts';
 import { embedPng, isPng, parsePng } from './image/png.ts';
 import { dpiOf, pageSize } from './page.ts';
 import type { Content, ImageSrc, Node, Page, Phrase, Tree } from './tree.ts';
@@ -102,8 +102,7 @@ const formats: Readonly<Record<string, Format | 'svg'>> = {
   'svg+xml': 'svg',
 };
 
-const decodeJpeg = (bytes: Uint8Array<ArrayBuffer>): LoadedImage => {
-  const jpeg = parseJpeg(bytes);
+const loadedJpeg = (jpeg: Jpeg): LoadedImage => {
   const turned = jpeg.orientation > 4;
   return {
     width: turned ? jpeg.height : jpeg.width,
@@ -114,7 +113,7 @@ const decodeJpeg = (bytes: Uint8Array<ArrayBuffer>): LoadedImage => {
 };
 
 const decodePng = (bytes: Uint8Array<ArrayBuffer>) =>
-  Effect.try({ try: () => parsePng(bytes), catch: decodeError }).pipe(
+  Effect.fromResult(parsePng(bytes)).pipe(
     Effect.flatMap((png) =>
       Effect.map(embedPng(png), (objects): LoadedImage => ({
         width: png.width,
@@ -142,7 +141,7 @@ const decode = (
   }
   const decoded: Effect.Effect<LoadedImage, DecodeError> =
     kind === 'jpeg'
-      ? Effect.try({ try: () => decodeJpeg(bytes), catch: decodeError })
+      ? Effect.fromResult(Result.map(parseJpeg(bytes), loadedJpeg))
       : decodePng(bytes);
   return Effect.mapError(decoded, (reason) => new AssetError({ source, reason }));
 };
