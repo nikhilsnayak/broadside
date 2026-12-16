@@ -5,6 +5,8 @@
 // 2017-present Diego Muracciole.
 
 import * as Effect from 'effect/Effect';
+import * as Exit from 'effect/Exit';
+import * as Result from 'effect/Result';
 import {
   Align,
   Display,
@@ -18,7 +20,7 @@ import {
   PositionType,
   Wrap,
 } from 'yoga-layout/load';
-import type { Node as YogaNode, Yoga } from 'yoga-layout/load';
+import type { MeasureFunction, Node as YogaNode, Yoga } from 'yoga-layout/load';
 
 import { resolveFloats } from './float.ts';
 import type { Flow, FlowText, FlowView } from './float.ts';
@@ -134,12 +136,12 @@ export interface LaidPage extends LaidView {
 
 let loading: Promise<Yoga> | undefined;
 
-export const loadEngine: Effect.Effect<Yoga> = Effect.promise(
-  () =>
-    (loading ??= loadYoga().catch((error: unknown) => {
+export const loadEngine: Effect.Effect<Yoga> = Effect.promise(() => (loading ??= loadYoga())).pipe(
+  Effect.tapDefect(() =>
+    Effect.sync(() => {
       loading = undefined;
-      throw error;
-    })),
+    }),
+  ),
 );
 
 export interface Paragraph {
@@ -571,6 +573,7 @@ type Built = BuiltView | BuiltText | BuiltImage;
 
 interface Pass {
   readonly create: () => YogaNode;
+  readonly measureWith: (measure: MeasureFunction) => MeasureFunction;
   readonly pageArea: number;
 }
 
@@ -622,7 +625,7 @@ const build = (pass: Pass, node: Styled): Built => {
         lines: node.typeset?.lines,
         alignOffset: node.typeset?.alignOffset ?? 0,
       };
-      yogaNode.setMeasureFunc(measure(node.style, node.paragraph, measured));
+      yogaNode.setMeasureFunc(pass.measureWith(measure(node.style, node.paragraph, measured)));
       return { _tag: 'Text', yogaNode, node, measured };
     }
   }
@@ -903,30 +906,52 @@ export interface Sheet {
   readonly paddingBottom: number;
 }
 
+const openNodes = (yoga: Yoga) => {
+  const config = yoga.Config.create();
+  config.setPointScaleFactor(0);
+  const nodes: Array<YogaNode> = [];
+  return {
+    create: () => {
+      const node = yoga.Node.createWithConfig(config);
+      nodes.push(node);
+      return node;
+    },
+    free: () => {
+      for (const node of nodes) {
+        node.free();
+      }
+      config.free();
+    },
+  };
+};
+
 export const relayout = (
   sheet: Sheet,
   root: StyledView,
   height: number | undefined,
-): FlowView<Typeset> => {
-  const config = sheet.yoga.Config.create();
-  config.setPointScaleFactor(0);
-  const created: Array<YogaNode> = [];
-  const create = () => {
-    const node = sheet.yoga.Node.createWithConfig(config);
-    created.push(node);
-    return node;
-  };
-  try {
-    const built = buildView({ create, pageArea: sheet.pageArea }, create(), root, height);
-    built.yogaNode.calculateLayout(undefined, undefined);
-    return finishText(resolveFloats(flowOfView(built)));
-  } finally {
-    for (const node of created) {
-      node.free();
-    }
-    config.free();
-  }
-};
+): Effect.Effect<FlowView<Typeset>> =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => openNodes(sheet.yoga)),
+    Effect.fnUntraced(function* ({ create }) {
+      let measuring: Exit.Exit<void> = Exit.void;
+      const measureWith =
+        (measureNode: MeasureFunction): MeasureFunction =>
+        (...constraints) =>
+          Result.getOrElse(
+            Result.try(() => measureNode(...constraints)),
+            (cause) => {
+              measuring = Exit.die(cause);
+              return { width: 0, height: 0 };
+            },
+          );
+      const pass = { create, measureWith, pageArea: sheet.pageArea };
+      const built = buildView(pass, create(), root, height);
+      built.yogaNode.calculateLayout(undefined, undefined);
+      yield* measuring;
+      return finishText(resolveFloats(flowOfView(built)));
+    }),
+    ({ free }) => Effect.sync(free),
+  );
 
 export const preparePage = (
   yoga: Yoga,

@@ -28,6 +28,9 @@ interface Laid {
   readonly flow: FlowView<Typeset>;
 }
 
+const layOut = (sheet: Sheet, root: StyledView, height: number | undefined): Effect.Effect<Laid> =>
+  Effect.map(relayout(sheet, root, height), (flow) => ({ sheet, flow }));
+
 type Item = Flow<Typeset>;
 
 const safetyThreshold = 0.001;
@@ -367,13 +370,18 @@ const resolveDynamicPage = Effect.fnUntraced(function* <E>(
     return { sheet, flow };
   }
   const root = yield* resolveView(sheet, resolver, page, restyleView(flow));
-  return { sheet, flow: relayout(sheet, root, flow.box.height) };
+  return yield* layOut(sheet, root, flow.box.height);
 });
 
 const withChildren = (page: FlowView<Typeset>, children: ReadonlyArray<Item>): StyledView => ({
   ...restyleView({ ...page, children: [] }),
   children: children.map(restyle),
 });
+
+interface LaidSplit {
+  readonly split: Split;
+  readonly next: Laid | undefined;
+}
 
 const splitPage = Effect.fnUntraced(function* <E>(
   resolver: Resolver<E>,
@@ -386,37 +394,36 @@ const splitPage = Effect.fnUntraced(function* <E>(
   const nodes = resolved.flow.children;
   const wrapArea = height - sheet.paddingBottom;
   const contentArea = wrapArea - sheet.paddingTop;
-  const laidOut = (split: Split) => ({
-    split,
-    next: finished(split)
-      ? undefined
-      : relayout(sheet, withChildren(page.flow, split.next), undefined),
-  });
-  const progresses = ({ split, next }: ReturnType<typeof laidOut>) =>
+  const laidOut = (split: Split): Effect.Effect<LaidSplit> =>
+    finished(split)
+      ? Effect.succeed({ split, next: undefined })
+      : Effect.map(layOut(sheet, withChildren(page.flow, split.next), undefined), (next) => ({
+          split,
+          next,
+        }));
+  const progresses = ({ split, next }: LaidSplit) =>
     next === undefined ||
     sizeOf(split.next) < sizeOf(nodes) ||
-    next.box.height < page.flow.box.height;
-  const choose = () => {
-    const normal = laidOut(attempt(wrapArea, contentArea, nodes, false));
+    next.flow.box.height < page.flow.box.height;
+  const choose = Effect.gen(function* () {
+    const normal = yield* laidOut(attempt(wrapArea, contentArea, nodes, false));
     if (progresses(normal)) {
       return normal;
     }
-    const forced = laidOut(attempt(wrapArea, contentArea, nodes, true));
-    return progresses(forced) ? forced : laidOut(whole(nodes));
-  };
-  const chosen = choose();
+    const forced = yield* laidOut(attempt(wrapArea, contentArea, nodes, true));
+    if (progresses(forced)) {
+      return forced;
+    }
+    return yield* laidOut(whole(nodes));
+  });
+  const chosen = yield* choose;
   yield* Effect.forEach(chosen.split.warnings, (tag) =>
     Effect.logWarning(
       `Node of type ${tag} can't wrap between pages and it's bigger than available page height`,
     ),
   );
-  const current: Laid = {
-    sheet,
-    flow: relayout(sheet, withChildren(page.flow, chosen.split.current), height),
-  };
-  const next: Laid | undefined =
-    chosen.next === undefined ? undefined : { sheet, flow: chosen.next };
-  return [current, next] as const;
+  const current = yield* layOut(sheet, withChildren(page.flow, chosen.split.current), height);
+  return [current, chosen.next] as const;
 });
 
 const paginate = Effect.fnUntraced(function* <E>(
@@ -425,10 +432,11 @@ const paginate = Effect.fnUntraced(function* <E>(
   pageNumber: number,
 ) {
   if (!sheet.wrap || sheet.height === undefined) {
-    return [{ sheet, flow: relayout(sheet, root, sheet.height) }];
+    const only = yield* layOut(sheet, root, sheet.height);
+    return [only];
   }
   const pages: Array<Laid> = [];
-  let next: Laid | undefined = { sheet, flow: relayout(sheet, root, undefined) };
+  let next: Laid | undefined = yield* layOut(sheet, root, undefined);
   while (next !== undefined) {
     const [current, rest]: readonly [Laid, Laid | undefined] = yield* splitPage(
       resolver,

@@ -1,5 +1,6 @@
 import type { Pdf } from '@broadside/pdf';
 import { describe, it } from '@effect/vitest';
+import * as Effect from 'effect/Effect';
 
 import { dies, fixed, matchesFixture, render } from './utils/render.ts';
 
@@ -335,5 +336,19 @@ describe('text', () => {
       ),
       'no hyphens here',
     ),
+  );
+
+  it.effect('renders on after a callback has thrown many times', () =>
+    Effect.gen(function* () {
+      const draw = (hyphenationCallback: (word: string) => ReadonlyArray<string>) =>
+        render((h) =>
+          h.document.children(h.page.children(h.text.props({ hyphenationCallback }).children('x'))),
+        );
+      const throwing = draw(() => {
+        throw new Error('no hyphens here');
+      });
+      yield* Effect.repeat(Effect.exit(throwing), { times: 1000 });
+      yield* draw((word) => [word]);
+    }),
   );
 });
