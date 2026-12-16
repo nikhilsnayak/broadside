@@ -146,29 +146,28 @@ const decode = (
   return Effect.mapError(decoded, (reason) => new AssetError({ source, reason }));
 };
 
-const dataUrl = (uri: string) =>
-  Effect.gen(function* () {
-    const source = AssetSource.DataUrl({ prefix: dataUrlPrefix(uri) });
-    const match = /^data:image\/([a-zA-Z+]*);base64,([^"]*)/.exec(uri);
-    if (match === null) {
-      return yield* new AssetError({
-        source,
-        reason: new UnsupportedError({ message: 'it is not a base64 image data URL' }),
-      });
-    }
-    const format = formats[(match[1] ?? '').toLowerCase()];
-    if (format === undefined || format === 'svg') {
-      return yield* new AssetError({
-        source,
-        reason: new UnsupportedError({ message: `${match[1] ?? ''} images aren't supported` }),
-      });
-    }
-    const bytes = yield* Effect.mapError(
-      Effect.fromResult(decodeBase64(match[2] ?? '')),
-      ({ message }) => new AssetError({ source, reason: new CorruptError({ message }) }),
-    );
-    return yield* decode(bytes, source, format);
-  });
+const dataUrl = Effect.fnUntraced(function* (uri: string) {
+  const source = AssetSource.DataUrl({ prefix: dataUrlPrefix(uri) });
+  const match = /^data:image\/([a-zA-Z+]*);base64,([^"]*)/.exec(uri);
+  if (match === null) {
+    return yield* new AssetError({
+      source,
+      reason: new UnsupportedError({ message: 'it is not a base64 image data URL' }),
+    });
+  }
+  const format = formats[(match[1] ?? '').toLowerCase()];
+  if (format === undefined || format === 'svg') {
+    return yield* new AssetError({
+      source,
+      reason: new UnsupportedError({ message: `${match[1] ?? ''} images aren't supported` }),
+    });
+  }
+  const bytes = yield* Effect.mapError(
+    Effect.fromResult(decodeBase64(match[2] ?? '')),
+    ({ message }) => new AssetError({ source, reason: new CorruptError({ message }) }),
+  );
+  return yield* decode(bytes, source, format);
+});
 
 const requestOf = (source: string | AssetRequest): AssetRequest => ({
   method: 'GET',
@@ -178,14 +177,13 @@ const requestOf = (source: string | AssetRequest): AssetRequest => ({
   ...(typeof source === 'string' ? { uri: source } : source),
 });
 
-const load = (request: AssetRequest) => {
-  return request.uri.startsWith('data:')
+const load = (request: AssetRequest) =>
+  request.uri.startsWith('data:')
     ? dataUrl(request.uri)
     : Effect.flatMap(
         Assets.use((assets) => assets.load(request)),
         (bytes) => decode(bytes, AssetSource.Location({ uri: request.uri })),
       );
-};
 
 const pageWidthOf = (page: Page<ImageSrc>) => pageSize(page.props, dpiOf(page.props)).width;
 
@@ -207,39 +205,41 @@ export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* 
     source instanceof Uint8Array
       ? decode(source, AssetSource.Bytes())
       : Cache.get(loads, requestOf(source));
-  const nodeOf = (node: Node<ImageSrc>, pageWidth: number): Effect.Effect<Node, AssetError> =>
-    Effect.gen(function* () {
-      switch (node._tag) {
-        case 'Text': {
-          if (node.content._tag === 'Render') {
-            return { ...node, content: node.content };
-          }
-          const children = yield* phrases(node.content.children, pageWidth);
-          return { ...node, content: { _tag: 'Children', children } satisfies Content<Phrase> };
+  const nodeOf = Effect.fnUntraced(function* (
+    node: Node<ImageSrc>,
+    pageWidth: number,
+  ): Effect.fn.Return<Node, AssetError> {
+    switch (node._tag) {
+      case 'Text': {
+        if (node.content._tag === 'Render') {
+          return { ...node, content: node.content };
         }
-        case 'Image': {
-          const image = yield* imageOf(sourceOf(node.image, pageWidth));
-          return { ...node, image };
-        }
-        case 'View': {
-          const [background, content] = yield* Effect.all(
-            [
-              node.background === undefined
-                ? Effect.undefined
-                : imageOf(sourceOf(node.background, pageWidth)),
-              node.content._tag === 'Render'
-                ? Effect.succeed(node.content)
-                : Effect.map(
-                    nodes(node.content.children, pageWidth),
-                    (children): Content<Node> => ({ _tag: 'Children', children }),
-                  ),
-            ],
-            { concurrency: 'unbounded' },
-          );
-          return { ...node, background, content };
-        }
+        const children = yield* phrases(node.content.children, pageWidth);
+        return { ...node, content: { _tag: 'Children', children } satisfies Content<Phrase> };
       }
-    });
+      case 'Image': {
+        const image = yield* imageOf(sourceOf(node.image, pageWidth));
+        return { ...node, image };
+      }
+      case 'View': {
+        const [background, content] = yield* Effect.all(
+          [
+            node.background === undefined
+              ? Effect.undefined
+              : imageOf(sourceOf(node.background, pageWidth)),
+            node.content._tag === 'Render'
+              ? Effect.succeed(node.content)
+              : Effect.map(nodes(node.content.children, pageWidth), (children): Content<Node> => ({
+                  _tag: 'Children',
+                  children,
+                })),
+          ],
+          { concurrency: 'unbounded' },
+        );
+        return { ...node, background, content };
+      }
+    }
+  });
   const phraseOf = (
     phrase: Phrase<ImageSrc>,
     pageWidth: number,

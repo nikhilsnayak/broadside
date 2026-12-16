@@ -356,14 +356,13 @@ const split = (png: WithAlpha, pixels: Uint8Array) => {
   return { data, alpha };
 };
 
-const splitAlphaChannel = (png: WithAlpha) =>
-  Effect.gen(function* () {
-    const pixels = yield* pixelsOf(png);
-    const channels = yield* attempt(() => split(png, pixels));
-    const data = yield* deflate(channels.data);
-    const alpha = yield* deflate(channels.alpha);
-    return { data, alpha } satisfies Streams;
-  });
+const splitAlphaChannel = Effect.fnUntraced(function* (png: WithAlpha) {
+  const pixels = yield* pixelsOf(png);
+  const channels = yield* attempt(() => split(png, pixels));
+  const data = yield* deflate(channels.data);
+  const alpha = yield* deflate(channels.alpha);
+  return { data, alpha } satisfies Streams;
+});
 
 const alphaOf = (png: Png, alphas: ReadonlyArray<number>, pixels: Uint8Array) => {
   const alpha = new Uint8Array(png.width * png.height);
@@ -373,14 +372,16 @@ const alphaOf = (png: Png, alphas: ReadonlyArray<number>, pixels: Uint8Array) =>
   return alpha;
 };
 
-const indexedAlphaChannel = (png: Indexed, alphas: ReadonlyArray<number>) =>
-  Effect.gen(function* () {
-    const pixels = yield* pixelsOf(png);
-    const alpha = yield* attempt(() => alphaOf(png, alphas, pixels));
-    const data = yield* png.interlaced ? deflate(pixels) : Effect.succeed(png.data);
-    const mask = yield* deflate(alpha);
-    return { data, alpha: mask } satisfies Streams;
-  });
+const indexedAlphaChannel = Effect.fnUntraced(function* (
+  png: Indexed,
+  alphas: ReadonlyArray<number>,
+) {
+  const pixels = yield* pixelsOf(png);
+  const alpha = yield* attempt(() => alphaOf(png, alphas, pixels));
+  const data = yield* png.interlaced ? deflate(pixels) : Effect.succeed(png.data);
+  const mask = yield* deflate(alpha);
+  return { data, alpha: mask } satisfies Streams;
+});
 
 const plain = (png: Png): Effect.Effect<Streams, DecodeError> =>
   png.interlaced

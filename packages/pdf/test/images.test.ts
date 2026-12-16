@@ -23,19 +23,16 @@ const edge = (name: string) =>
 const url = (name: string) => `https://img.test/${name}`;
 const base64 = (name: string) => Buffer.from(bytes(name)).toString('base64');
 
-const requested: Array<string> = [];
 const assets = Layer.succeed(PdfAssets.Assets, {
-  load: ({ uri }) => {
-    requested.push(uri);
-    return uri.startsWith('https://img.test/')
+  load: ({ uri }) =>
+    uri.startsWith('https://img.test/')
       ? Effect.sync(() => bytes(uri.slice('https://img.test/'.length)))
       : Effect.fail(
           new PdfAssets.AssetError({
             source: PdfAssets.AssetSource.Location({ uri }),
             reason: new PdfAssets.LoadError({ message: 'not found' }),
           }),
-        );
-  },
+        ),
 });
 
 const pngs = readdirSync(directory)
