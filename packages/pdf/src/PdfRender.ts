@@ -153,7 +153,7 @@ export const render = Effect.fn('PdfRender.render')(
     component: Component.Members<Name, Props, Model, Msg, Events, R, Pdf.Elements, any>,
     props: Component.PropsInput<Props, never, RP>,
     options?: Options,
-  ): Effect.fn.Return<Uint8Array, RenderError | AssetError, R | RP> {
+  ): Effect.fn.Return<Uint8Array<ArrayBuffer>, RenderError | AssetError, R | RP> {
     const nodes = yield* prerender(component, props);
     const images = yield* makeImageLoader;
     const document = yield* images.tree(tree(nodes));

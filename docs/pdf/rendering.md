@@ -7,7 +7,8 @@ The references are react-pdf's `render` package and the parts of pdfkit it drive
 (`vendor/react-pdf/packages/render`, `vendor/pdfkit/lib`).
 
 - `PdfRender.render(Template, props, options?)` returns
-  `Effect<Uint8Array, RenderError | PdfAssets.AssetError, R>`: the finished file. It waits for
+  `Effect<Uint8Array<ArrayBuffer>, RenderError | PdfAssets.AssetError, R>`: the finished file, in
+  the type `Response` and `Blob` take. It waits for
   everything and fails as [`EmailRender.render`](../email/rendering.md#waiting-and-failure) does.
   `compress`, on by default, compresses the content streams.
 - Each render is a `PdfRender.render` span. Email renders have
