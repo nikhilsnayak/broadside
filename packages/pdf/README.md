@@ -105,7 +105,9 @@ const program = Effect.gen(function* () {
 The fonts load each time `Fonts` is provided, so provide it once, around everything that renders.
 A font can also be a URL, a `data:` URL, or a path with `PdfAssets.layerPlatform`. `fontFamily` takes
 a list too, and each character uses the first family that has it. A PDF embeds only the characters
-it draws. The standard fonts cover Western European languages; for others, load a font that has them.
+it draws. The standard fonts cover Western European languages, and the symbols `₡₦₨₩₪₫₭₮₱₲₴₵₸₹₺₼₽₾₿` are
+built in. Any other character, such as `Ł` or an emoji, fails the render with
+`PdfRender.CharacterError` unless a loaded font has it.
 
 ## Credits
 
@@ -124,4 +126,5 @@ in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 | [hyphen](https://github.com/ytiurin/hyphen)                                    | American English hyphenation patterns               | ISC, Copyright (c) 2021 Yevhen Tiurin                                                |
 | [hyph-utf8](https://www.hyphenation.org/tex)                                   | The patterns themselves                             | Free to copy with the notice kept, Copyright (C) 1990, 2004, 2005 Gerard D.C. Kuiken |
 | [emoji-regex-xs](https://github.com/slevithan/emoji-regex-xs)                  | The emoji pattern                                   | MIT, Copyright (c) 2024 Steven Levithan                                              |
+| [Noto fonts](https://github.com/notofonts)                                     | Currency symbols                                    | OFL 1.1, Copyright 2015 Google LLC                                                   |
 | Adobe Core 14 AFM files                                                        | Standard font metrics                               | Free to use with the notice kept, Copyright (c) 1985-1997 Adobe Systems Incorporated |

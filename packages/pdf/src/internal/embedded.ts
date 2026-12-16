@@ -154,7 +154,7 @@ const glyphOf = ({ id, codePoints, advanceWidth }: fontkit.Glyph): Glyph => ({
   advanceWidth,
 });
 
-const embeddedFont = (font: EmbeddableFont, family: string): Font => {
+export const embeddedFont = (font: EmbeddableFont, family: string): Font => {
   const name = font.postscriptName || family;
   return {
     ascent: font.ascent,

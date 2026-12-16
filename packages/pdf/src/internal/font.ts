@@ -95,7 +95,21 @@ const winAnsi: Readonly<Record<number, number>> = {
   382: 158,
   8208: 45,
   8209: 45,
+  8192: 32,
+  8193: 32,
+  8194: 32,
+  8195: 32,
+  8196: 32,
+  8197: 32,
+  8198: 32,
+  8200: 32,
+  8201: 32,
+  8202: 32,
+  8287: 32,
+  12288: 32,
+  8199: 160,
   8239: 160,
+  8722: 150,
 };
 
 const outputCode = (codePoint: number) => winAnsi[codePoint] || codePoint;
@@ -221,11 +235,11 @@ const metrics = {
   'Times-BoldItalic': timesBoldItalic,
 } as const;
 
-type StandardFontName = keyof typeof metrics;
+export type StandardFontName = keyof typeof metrics;
 
 const built = new Map<StandardFontName, Font>();
 
-const standardFont = (name: StandardFontName): Font => {
+export const standardFont = (name: StandardFontName): Font => {
   let font = built.get(name);
   if (font === undefined) {
     font = standard(metrics[name]);

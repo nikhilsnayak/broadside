@@ -141,7 +141,10 @@ export type AssetErrorReason = LoadError | UnsupportedError | CorruptError;
  * import { PdfAssets, PdfRender } from "@broadside/pdf"
  * import { Effect } from "effect"
  *
- * declare const pdf: Effect.Effect<Uint8Array<ArrayBuffer>, PdfRender.RenderError | PdfAssets.AssetError>
+ * declare const pdf: Effect.Effect<
+ *   Uint8Array<ArrayBuffer>,
+ *   PdfRender.RenderError | PdfRender.CharacterError | PdfAssets.AssetError
+ * >
  *
  * const recovered = pdf.pipe(
  *   Effect.catchReason("AssetError", "LoadError", () => Effect.succeed(new Uint8Array()))

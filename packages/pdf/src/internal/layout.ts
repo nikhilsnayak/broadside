@@ -24,7 +24,7 @@ import type { MeasureFunction, Node as YogaNode, Yoga } from 'yoga-layout/load';
 
 import { resolveFloats } from './float.ts';
 import type { Flow, FlowText, FlowView } from './float.ts';
-import type { ResolveFont } from './font.ts';
+import type { FontStack } from './fonts.ts';
 import type { Hyphenate } from './hyphenation/hyphenate.ts';
 import type { LoadedImage } from './images.ts';
 import { dpiOf, pageSize } from './page.ts';
@@ -148,7 +148,7 @@ export interface Paragraph {
   readonly inline: Inline;
   readonly hyphenation: Hyphenation;
   readonly hyphenate: Hyphenate;
-  readonly resolveFont: ResolveFont;
+  readonly fontStack: FontStack;
   readonly bookmarks: ReadonlyArray<OutlineEntry>;
 }
 
@@ -265,11 +265,11 @@ const inline = (
 export interface Scope {
   readonly container: Container;
   readonly hyphenate: Hyphenate;
-  readonly resolveFont: ResolveFont;
+  readonly fontStack: FontStack;
 }
 
 export const paragraphOf = (
-  { container, hyphenate, resolveFont }: Scope,
+  { container, hyphenate, fontStack }: Scope,
   hyphenation: Hyphenation,
   children: ReadonlyArray<Phrase>,
   style: Resolved,
@@ -277,7 +277,7 @@ export const paragraphOf = (
   inline: inline(container, { link: undefined, children }, style, undefined),
   hyphenation,
   hyphenate,
-  resolveFont,
+  fontStack,
   bookmarks: bookmarksOf(children),
 });
 
@@ -513,7 +513,7 @@ const typeset = (
   exclusions: ReadonlyArray<Exclusion> = [],
 ) =>
   layoutText(
-    fromFragments(fragments(text.inline, text.resolveFont)),
+    fromFragments(fragments(text.inline, text.fontStack)),
     {
       width,
       height: height || Infinity,
@@ -955,7 +955,7 @@ export const relayout = (
 
 export const preparePage = (
   yoga: Yoga,
-  { hyphenate, resolveFont }: Pick<Scope, 'hyphenate' | 'resolveFont'>,
+  { hyphenate, fontStack }: Pick<Scope, 'hyphenate' | 'fontStack'>,
   page: Page,
 ): { readonly sheet: Sheet; readonly root: StyledView } => {
   const dpi = dpiOf(page.props);
@@ -974,7 +974,7 @@ export const preparePage = (
     paddingBottom: fixedPercent(resolved.paddingBottom, container.height),
     paddingLeft: fixedPercent(resolved.paddingLeft, size.width),
   };
-  const scope: Scope = { container, hyphenate, resolveFont };
+  const scope: Scope = { container, hyphenate, fontStack };
   const children = page.children.map((child) => {
     const node = styled(scope, child, style);
     if (size.height === undefined) {

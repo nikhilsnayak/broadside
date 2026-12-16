@@ -31,7 +31,8 @@ import type { Component, View } from 'effect/ui';
 import * as Renderer from 'effect/ui/Renderer';
 
 import { drawPages } from './internal/draw.ts';
-import { Fonts } from './internal/fonts.ts';
+import { makeFontLoader } from './internal/fonts.ts';
+import type { FontLoader } from './internal/fonts.ts';
 import { hyphenator } from './internal/hyphenation/hyphenate.ts';
 import { makeImageLoader } from './internal/images.ts';
 import type { ImageLoader } from './internal/images.ts';
@@ -59,6 +60,26 @@ export class RenderError extends Data.TaggedError('RenderError')<{
     return this.failures
       .map((failure) => `${failure.path} failed in ${failure.in}: ${Cause.pretty(failure.cause)}`)
       .join('\n');
+  }
+}
+
+/**
+ * A render with a character that no font can draw: not the text's
+ * `fontFamily`, Helvetica or the built-in currency symbols. `text` is the
+ * paragraph the character is in, and `message` names its word.
+ *
+ * @stability experimental
+ * @category errors
+ * @since 0.1.0
+ */
+export class CharacterError extends Data.TaggedError('CharacterError')<{
+  readonly character: string;
+  readonly text: string;
+}> {
+  override get message(): string {
+    const code = (this.character.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0');
+    const word = this.text.split(/\s/u).find((each) => each.includes(this.character));
+    return `No font has "${this.character}" (U+${code}) in "${word ?? this.character}". Load one that does with PdfAssets.layerFonts and name it in fontFamily`;
   }
 }
 
@@ -91,10 +112,11 @@ const prerender = <Name extends string, Props, Model, Msg, Events, R, RP = never
 const rendered = (view: (h: Pdf.H<never>) => View.Content<never>) =>
   Effect.map(prerender(Pdf.template({ name: 'Render' }).make({ view }), {}), inner);
 
-const resolver = (images: ImageLoader): Resolver<RenderError | AssetError> => ({
+const resolver = (images: ImageLoader, fonts: FontLoader): Resolver<RenderError | AssetError> => ({
   view: Effect.fnUntraced(function* (dynamic, page, sheet) {
     const output = yield* Effect.sync(() => dynamic.render(page));
     const nodes = yield* rendered((h) => h.view.children(output as Pdf.NoTextInput<never>));
+    yield* fonts.loadFor(nodes);
     return yield* images.nodes(
       children(nodes, 'view', dynamic.parent),
       sheet.scope.container.width,
@@ -103,6 +125,7 @@ const resolver = (images: ImageLoader): Resolver<RenderError | AssetError> => ({
   text: Effect.fnUntraced(function* (dynamic, page, sheet) {
     const output = yield* Effect.sync(() => dynamic.render(page));
     const nodes = yield* rendered((h) => h.text.children(output as View.Input<never>));
+    yield* fonts.loadFor(nodes);
     return yield* images.phrases(
       content(nodes, 'text', dynamic.parent),
       sheet.scope.container.width,
@@ -133,6 +156,12 @@ const resolver = (images: ImageLoader): Resolver<RenderError | AssetError> => ({
  * rather than drawing nothing. So does a font file with damage that shows
  * only once its glyphs are drawn.
  *
+ * The standard fonts cover Western European languages, and the symbols
+ * `₡₦₨₩₪₫₭₮₱₲₴₵₸₹₺₼₽₾₿` are built in. Any other character, such as `Ł` or an
+ * emoji, fails the render with `CharacterError` unless `PdfAssets.layerFonts`
+ * loads a font for it. Invisible characters, such as a zero-width space, draw
+ * nothing.
+ *
  * **Gotchas**
  *
  * A template that doesn't have that shape, a length that doesn't parse, such
@@ -153,16 +182,17 @@ export const render = Effect.fn('PdfRender.render')(
     component: Component.Members<Name, Props, Model, Msg, Events, R, Pdf.Elements, any>,
     props: Component.PropsInput<Props, never, RP>,
     options?: Options,
-  ): Effect.fn.Return<Uint8Array<ArrayBuffer>, RenderError | AssetError, R | RP> {
+  ): Effect.fn.Return<Uint8Array<ArrayBuffer>, RenderError | AssetError | CharacterError, R | RP> {
     const nodes = yield* prerender(component, props);
     const images = yield* makeImageLoader;
+    const fonts = yield* makeFontLoader;
+    yield* fonts.loadFor(nodes);
     const document = yield* images.tree(tree(nodes));
     const engine = yield* loadEngine;
-    const resolveFont = yield* Fonts;
-    const scope = { hyphenate: hyphenator(), resolveFont };
+    const scope = { hyphenate: hyphenator(), fontStack: fonts.stack };
     const now = yield* Clock.currentTimeMillis;
     const laid = yield* paginateDocument(
-      resolver(images),
+      resolver(images, fonts),
       document.pages.map((page) => preparePage(engine, scope, page)),
     );
     const { props: info } = document;
@@ -188,6 +218,8 @@ export const render = Effect.fn('PdfRender.render')(
     );
   },
   Effect.catchDefect((defect) =>
-    defect instanceof AssetError ? Effect.fail(defect) : Effect.die(defect),
+    defect instanceof AssetError || defect instanceof CharacterError
+      ? Effect.fail(defect)
+      : Effect.die(defect),
   ),
 );

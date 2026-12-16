@@ -4,7 +4,7 @@
 // emoji-regex-xs, MIT License, Copyright (c) 2024 Steven Levithan.
 
 import { black } from '../color.ts';
-import type { ResolveFont } from '../font.ts';
+import type { FontStack } from '../fonts.ts';
 import type { LoadedImage } from '../images.ts';
 import type { Resolved } from '../style.ts';
 import { objectReplacement } from './run.ts';
@@ -40,15 +40,15 @@ const transformText = (text: string, transformation: string | undefined) => {
   }
 };
 
-const ignorable = ['\u2028', '\u2029', '\u2060'];
+const ignorable = /(?!\u00ad)[\u2028\u2029\p{Default_Ignorable_Code_Point}]/gu;
 
 const ignoreChars = (fragments: ReadonlyArray<Fragment>): ReadonlyArray<Fragment> =>
-  fragments.map((fragment) => {
-    const font = fragment.attributes.font?.[0];
-    const subset = ignorable.filter((char) => !font?.hasGlyph(char.codePointAt(0) ?? 0));
-    const pattern = new RegExp(subset.join('|'));
-    return { ...fragment, string: fragment.string.replace(pattern, '') };
-  });
+  fragments.map(({ string, attributes }) => ({
+    attributes,
+    string: string.replace(ignorable, (char) =>
+      attributes.font?.some((font) => font.hasGlyph(char.codePointAt(0) ?? 0)) ? char : '',
+    ),
+  }));
 
 const sequence = String.raw`(?:\p{Emoji}\uFE0F\u20E3?|\p{Emoji_Modifier_Base}\p{Emoji_Modifier}?|\p{Emoji_Presentation})`;
 const tags = String.raw`\u{E0061}-\u{E007A}`;
@@ -72,11 +72,6 @@ const splitEmojis = (fragments: ReadonlyArray<Fragment>): ReadonlyArray<Fragment
     return parts;
   });
 
-const families = (family: Resolved['fontFamily']): ReadonlyArray<string> => [
-  ...(family === undefined ? ['Helvetica'] : typeof family === 'string' ? [family] : family),
-  'Helvetica',
-];
-
 const points = (value: number | string | undefined) =>
   typeof value === 'number' ? value : undefined;
 
@@ -87,7 +82,7 @@ const decorated = (decoration: string | undefined, line: string) =>
 
 const fragmentsOf = (
   inline: Inline,
-  resolveFont: ResolveFont,
+  fontStack: FontStack,
   level: number,
 ): ReadonlyArray<Fragment> => {
   const { style } = inline;
@@ -96,7 +91,7 @@ const fragmentsOf = (
   const fontStyle = style.fontStyle;
   const fontSize = points(style.fontSize) ?? 18;
   const attributes: Attributes = {
-    font: families(style.fontFamily).map((family) => resolveFont(family, weight, fontStyle)),
+    font: fontStack(style.fontFamily, weight, fontStyle),
     color,
     opacity: style.opacity,
     fontSize,
@@ -133,10 +128,10 @@ const fragmentsOf = (
         },
       ];
     }
-    return fragmentsOf(child, resolveFont, level + 1);
+    return fragmentsOf(child, fontStack, level + 1);
   });
   return splitEmojis(ignoreChars(fragments));
 };
 
-export const fragments = (inline: Inline, resolveFont: ResolveFont): ReadonlyArray<Fragment> =>
-  fragmentsOf(inline, resolveFont, 0);
+export const fragments = (inline: Inline, fontStack: FontStack): ReadonlyArray<Fragment> =>
+  fragmentsOf(inline, fontStack, 0);

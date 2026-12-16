@@ -2,6 +2,7 @@
 // engines/textDecoration, paragraph), MIT License, Copyright (c) 2017-present Diego Muracciole.
 
 import type { TextProps } from '../../Pdf.ts';
+import { CharacterError } from '../../PdfRender.ts';
 import { black } from '../color.ts';
 import type { Font, Position } from '../font.ts';
 import type { Hyphenate } from '../hyphenation/hyphenate.ts';
@@ -73,10 +74,13 @@ const splitParagraphs = (target: Paragraph): ReadonlyArray<Paragraph> => {
   return paragraphs;
 };
 
+const control = /\p{Cc}/u;
+
 const pickFont = (
   codePoint: number,
-  stack: ReadonlyArray<Font>,
+  { font: stack = [], attachment }: Run.Attributes,
   last: Font | undefined,
+  text: string,
 ): Font | undefined => {
   if (codePoint === 0xad) {
     return last;
@@ -89,7 +93,12 @@ const pickFont = (
   if (variation && last !== undefined) {
     return last;
   }
-  return [...stack, last].find((font) => font?.hasGlyph(codePoint)) ?? stack.at(-1);
+  const found = [...stack, last].find((font) => font?.hasGlyph(codePoint));
+  const character = String.fromCodePoint(codePoint);
+  if (found === undefined && !attachment && !control.test(character)) {
+    throw new CharacterError({ character, text: text.trim() });
+  }
+  return found ?? stack.at(-1);
 };
 
 const substituteFonts = ({ string, runs }: Paragraph): ReadonlyArray<Run.Run> => {
@@ -108,7 +117,7 @@ const substituteFonts = ({ string, runs }: Paragraph): ReadonlyArray<Run.Run> =>
     while (at < chars.length) {
       const codePoint = chars.codePointAt(at) ?? 0;
       const width = codePoint > 0xffff ? 2 : 1;
-      const font = pickFont(codePoint, target.attributes.font ?? [], lastFont);
+      const font = pickFont(codePoint, target.attributes, lastFont, string);
       const size = target.attributes.fontSize || 12;
       if (at === 0 || font !== lastFont || size !== lastSize) {
         if (lastFont !== undefined) {
@@ -353,13 +362,16 @@ const blockHeight = (lines: ReadonlyArray<Placed>) =>
 
 const truncate = (lines: ReadonlyArray<Placed>): ReadonlyArray<Placed> => {
   const last = lines.at(-1);
-  const font = last?.runs.at(-1)?.attributes.font?.[0];
-  if (last === undefined || font === undefined) {
+  if (last === undefined) {
+    return lines;
+  }
+  const trimmed = AttributedString.trim(last);
+  const font = trimmed.runs.at(-1)?.attributes.font?.[0];
+  if (font === undefined) {
     return lines;
   }
   const glyph = font.glyph(font.code(0x2026));
-  const truncated = AttributedString.appendGlyph(glyph, AttributedString.trim(last));
-  return [...lines.slice(0, -1), truncated];
+  return [...lines.slice(0, -1), AttributedString.appendGlyph(glyph, trimmed)];
 };
 
 const sliceAtHeight = (height: number, lines: ReadonlyArray<Placed>) => {

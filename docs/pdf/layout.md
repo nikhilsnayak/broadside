@@ -37,9 +37,16 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
 - Fonts are font files, loaded by [`PdfAssets.layerFonts`](assets.md#fonts), and the 12 standard fonts
   react-pdf can use: Helvetica, Times and Courier, each regular, bold, italic and bold italic. Both
   are a `Font`, so layout doesn't tell them apart. The standard fonts' metrics and kerning are pdfkit's pre-converted tables, ported
-  as data. A character outside the WinAnsi encoding has no glyph, as in react-pdf.
+  as data. They cover only the
+  WinAnsi encoding. Spaces outside it are drawn as a space and a minus sign as an en dash, since
+  `Intl` writes both; react-pdf draws a wrong character or nothing.
+- A text that holds a currency symbol outside WinAnsi, such as `₹`, also gets symbols trimmed from
+  Noto Sans, Serif and Mono. Each standard font has a matching one, with its line height; Courier's
+  italics share the upright ones. They are ordinary fonts in the text's list, just before Helvetica,
+  and are imported only for a render with such a text.
 - Each character takes the first font in the text's `fontFamily`, then Helvetica, that has it, as in
-  react-pdf. Where that changes the font inside a word, the line never breaks between the two fonts;
+  react-pdf. A character none has fails the render with `CharacterError`, where react-pdf draws a
+  wrong character or nothing; invisible ones draw nothing. Where that changes the font inside a word, the line never breaks between the two fonts;
   react-pdf hyphenates there, splitting `₹500` into `₹-` and `500`. A nested text with families of
   its own uses them from its first character, where react-pdf can draw that character with the
   wrong font.
