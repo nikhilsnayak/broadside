@@ -60,6 +60,7 @@
     "test": "vp test"
   },
   "dependencies": {
+    "fontkit": "catalog:",
     "yoga-layout": "catalog:"
   },
   "devDependencies": {

@@ -25,9 +25,9 @@ precedent the owning topic names and follow it; say which one a change follows.
   snippets may use barrels, as effect's own docs do.
 - Tests live in `test/` and import the package by its name, as effect's packages do.
 - `@broadside/email` has no third-party runtime dependencies, as effect/ui has none.
-  `@broadside/pdf` has one, `yoga-layout`: matching react-pdf's layout needs react-pdf's flexbox
-  engine, which has no dependencies of its own and runs in browsers. Everything else it needs is
-  ported.
+  `@broadside/pdf` has two, both react-pdf's own: `yoga-layout`, its flexbox engine, since matching
+  its layout needs it, and `fontkit`, which reads, shapes and subsets font files. Everything else
+  it needs is ported.
 - Packages use web-standard APIs only. Anything platform-specific goes through an effect service the
   user provides, such as `FileSystem` or `HttpClient`.
 - Code shared by packages moves into a package of its own once a second copy exists, not before.

@@ -1,7 +1,6 @@
 # PDF assets
 
-Owns how images are loaded, for `h.image` and `h.imageBackground`, and fonts once custom fonts
-exist.
+Owns how images are loaded, for `h.image` and `h.imageBackground`, and how font files are.
 
 The precedent is effect/ui's `HtmlImages` and `HtmlFiles`: services with a default that a layer
 replaces (`vendor/effect/packages/effect/src/ui/html`).
@@ -14,6 +13,8 @@ replaces (`vendor/effect/packages/effect/src/ui/html`).
 - `PdfAssets.layerPlatform` loads URLs through effect's `HttpClient` and paths through its
   `FileSystem`. The user provides those, for instance with `NodeServices.layer` and
   `FetchHttpClient.layer`, or the browser and Bun equivalents.
+- `data:` URLs are decoded with effect's `Base64`, allowing spaces and missing padding as browsers
+  do.
 - Tests replace `PdfAssets` with an in-memory map.
 - Images are PNG and JPEG, decoded as react-pdf's image package and pdfkit do, with
   `DecompressionStream("deflate")` and `CompressionStream("deflate")` where pdfkit inflates and
@@ -41,3 +42,21 @@ replaces (`vendor/effect/packages/effect/src/ui/html`).
   because the platform's `DecompressionStream` rejects them and zlib ignores them. Only PNGs that
   need their pixels split or decoded are affected: those with alpha, a palette with transparency,
   or interlacing.
+
+## Fonts
+
+- `PdfAssets.layerFonts` takes font files keyed by family, style and weight, where react-pdf has a
+  global `Font.register`. A face can't be given twice, and every family has a normal style. It loads
+  them all when it is built, through `PdfAssets.Assets`, and parses them with fontkit, so a font
+  that can't be read fails there with `AssetError`, and renders that share the layer share the
+  fonts. react-pdf loads a font when a document first uses it and fails that render.
+- fontkit reads a font's tables only when they're needed, so loading checks that every table is
+  whole, shapes a text and writes a subset, to find damage then rather than during a render. Damage
+  inside one glyph can still be a defect in the render that draws it.
+- fontkit is imported when fonts load, so a bundle that draws only standard fonts doesn't start with
+  it.
+- It replaces `Fonts`, an internal `Context.Reference` whose default knows the standard fonts. A
+  family that is neither is a defect, since the template names something that doesn't exist.
+- A font needs TrueType or CFF outlines, so CFF2, as in a variable OpenType font, and bitmap fonts
+  are refused. Formats are known by their signature. WOFF2 is refused too: fontkit crashes writing a subset of one
+  that holds a composite glyph, such as an accented letter.

@@ -73,7 +73,8 @@ declares its own `text` element. The reference is react-pdf's primitives and the
 - `h.image` takes `src`: bytes, a `data:` URL, a URL or path, a request with react-pdf's `method`,
   `headers`, `body` and `credentials`, or an image set. The image set holds react-pdf's `srcSet`
   as a non-empty list of `{ src, width }` and its `sizes`, so `sizes` can't be given without a
-  set. An image takes `id` and `debug` as a view does.
+  set. A `GET` request can't have a body, and `HEAD`, which never returns a file, is left out. An
+  image takes `id` and `debug` as a view does.
 - An image inside a text sits in its line as one character as wide as the image, its bottom on
   the baseline, as in react-pdf. It reads only `width` and `height` from its style, each the font
   size when unset, `0` or a percentage, and fits the image inside that box, keeping its

@@ -7,6 +7,7 @@ import * as Digest from 'effect/crypto/Digest';
 import * as Effect from 'effect/Effect';
 
 import type { PageLayout, PageMode } from '../Pdf.ts';
+import type { FontProgram } from './font.ts';
 import { convert, latin1, NameTree, number, PdfRef, PdfString } from './object.ts';
 import type { Dictionary, Value } from './object.ts';
 import { deflate } from './zlib.ts';
@@ -24,7 +25,12 @@ export interface Info {
 
 export type Resource =
   | { readonly category: 'ExtGState'; readonly name: string; readonly value: Dictionary }
-  | { readonly category: 'Font'; readonly baseFont: string; readonly order: number };
+  | {
+      readonly category: 'Font';
+      readonly name: string;
+      readonly order: number;
+      readonly program: FontProgram;
+    };
 
 export interface Annotation {
   readonly category: 'Annotation';
@@ -63,19 +69,6 @@ export interface Destination {
   readonly left: number;
   readonly top: number;
 }
-
-const named = (resource: Resource) =>
-  resource.category === 'Font'
-    ? {
-        name: `F${resource.order}`,
-        value: {
-          Type: 'Font',
-          BaseFont: resource.baseFont,
-          Subtype: 'Type1',
-          Encoding: 'WinAnsiEncoding',
-        },
-      }
-    : resource;
 
 export interface Page {
   readonly size: readonly [width: number, height: number];
@@ -235,7 +228,11 @@ const objects = (document: Document) => {
   const kids: Array<PdfRef> = [];
   const destinations = new Map<string, Value>();
   const shared = new Map<string, PdfRef>();
-  const fonts: Array<{ readonly object: IndirectObject; readonly order: number }> = [];
+  const fonts: Array<{
+    readonly ref: PdfRef;
+    readonly order: number;
+    readonly program: FontProgram;
+  }> = [];
   for (const {
     size: [width, height],
     userUnit = 1,
@@ -291,17 +288,16 @@ const objects = (document: Document) => {
         (categories['XObject'] ??= {})[object.name] = target;
         continue;
       }
-      const { category } = object;
-      const { name, value } = named(object);
+      const { category, name } = object;
       const key = `${category}/${name}`;
       let target = shared.get(key);
       if (target === undefined) {
         target = ref();
         shared.set(key, target);
         if (object.category === 'Font') {
-          fonts.push({ object: { ref: target, value }, order: object.order });
+          fonts.push({ ref: target, order: object.order, program: object.program });
         } else {
-          written.push({ ref: target, value });
+          written.push({ ref: target, value: object.value });
         }
       }
       (categories[category] ??= {})[name] = target;
@@ -351,7 +347,9 @@ const objects = (document: Document) => {
 
   written.push(
     { ref: info, value: infoDictionary },
-    ...fonts.toSorted((a, b) => a.order - b.order).map(({ object }) => object),
+    ...fonts
+      .toSorted((a, b) => a.order - b.order)
+      .flatMap((font) => font.program.objects(ref, font.ref)),
     ...outlineItems.written,
     { ref: outline, value: outlineItems.root },
     {

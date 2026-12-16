@@ -12,9 +12,9 @@ as private workspace packages, so the root checks type-check and lint them.
   copy a real brand's emails, which rules out react-email's community templates; react-email's
   demo templates all need Tailwind, which is left out: [Product](../product.md).
 - PDF examples port react-pdf's own examples that stay in scope, credited in each file, plus an
-  invoice and one per kit component. Custom fonts become standard ones, a left-out feature is rewritten with what's in scope,
+  invoice, one for font files and one per kit component. Other custom fonts become standard ones, a left-out feature is rewritten with what's in scope,
   such as media queries as explicit layout variants, and real names and URLs become made-up ones.
-  Images are committed files, passed to both sides as the same `data:` URLs, which both embed once
+  Images and fonts are committed files, passed to both sides as the same `data:` URLs, which both embed once
   however often they're drawn.
 - A parity test renders every example with both and asserts the same output. It runs with the
   package's tests, so the examples also check parity against the published projects, not only the

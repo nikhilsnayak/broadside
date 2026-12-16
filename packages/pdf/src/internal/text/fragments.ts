@@ -4,7 +4,7 @@
 // emoji-regex-xs, MIT License, Copyright (c) 2024 Steven Levithan.
 
 import { black } from '../color.ts';
-import { resolveFont } from '../font.ts';
+import type { ResolveFont } from '../font.ts';
 import type { LoadedImage } from '../images.ts';
 import type { Resolved } from '../style.ts';
 import { objectReplacement } from './run.ts';
@@ -85,7 +85,11 @@ const decorated = (decoration: string | undefined, line: string) =>
   decoration === 'underline line-through' ||
   decoration === 'line-through underline';
 
-const fragmentsOf = (inline: Inline, level: number): ReadonlyArray<Fragment> => {
+const fragmentsOf = (
+  inline: Inline,
+  resolveFont: ResolveFont,
+  level: number,
+): ReadonlyArray<Fragment> => {
   const { style } = inline;
   const color = style.color ?? black;
   const weight = style.fontWeight;
@@ -129,9 +133,10 @@ const fragmentsOf = (inline: Inline, level: number): ReadonlyArray<Fragment> => 
         },
       ];
     }
-    return fragmentsOf(child, level + 1);
+    return fragmentsOf(child, resolveFont, level + 1);
   });
   return splitEmojis(ignoreChars(fragments));
 };
 
-export const fragments = (inline: Inline): ReadonlyArray<Fragment> => fragmentsOf(inline, 0);
+export const fragments = (inline: Inline, resolveFont: ResolveFont): ReadonlyArray<Fragment> =>
+  fragmentsOf(inline, resolveFont, 0);

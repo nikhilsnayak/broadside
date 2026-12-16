@@ -1,7 +1,7 @@
 # Third-party notices
 
 `@broadside/pdf` is a port of react-pdf to `effect/ui`: its elements, props, styles, layout, text
-and rendering are ported from react-pdf, its PDF writer, standard fonts and image embedding from
+and rendering are ported from react-pdf, its PDF writer, fonts and image embedding from
 pdfkit, and its PNG decoding from png-js. Its color parsing follows the packages react-pdf parses colors with: color-string, color-name,
 hsl-to-hex and hsl-to-rgb-for-reals. Its hyphenation uses the hyph-utf8 American English patterns
 as the hyphen package distributes them, its emoji pattern is emoji-regex-xs's, and its font metrics

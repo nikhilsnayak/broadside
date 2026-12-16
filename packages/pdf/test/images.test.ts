@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { inspect } from 'node:util';
 
 import { PdfAssets } from '@broadside/pdf';
 import type { Pdf } from '@broadside/pdf';
@@ -245,7 +246,7 @@ describe("react-pdf 4.9.2's images", () => {
 describe('PdfAssets', () => {
   it.effect('loads each request once per render', () =>
     Effect.gen(function* () {
-      const seen: Array<PdfAssets.ImageRequest> = [];
+      const seen: Array<PdfAssets.AssetRequest> = [];
       const recording = Layer.succeed(PdfAssets.Assets, {
         load: (request) => {
           seen.push(request);
@@ -319,17 +320,17 @@ describe('PdfAssets', () => {
           components,
         ],
         [
-          "LoadError: Can't load the image https://elsewhere.test/a.png: not found",
-          "CorruptError: Can't load the image given as bytes: the JPEG ends inside its frame header",
+          "LoadError: Can't load https://elsewhere.test/a.png: not found",
+          "CorruptError: Can't load the given bytes: the JPEG ends inside its frame header",
           'CorruptError',
-          "UnsupportedError: Can't load the image given as bytes: it is not a PNG or JPEG image",
-          "UnsupportedError: Can't load the image data:image/svg+xml;base64,…: svg+xml images aren't supported",
-          "CorruptError: Can't load the image data:image/jpeg;base64,…: SOI not found in JPEG",
-          "CorruptError: Can't load the image given as bytes: Invalid filter algorithm: 9",
-          "CorruptError: Can't load the image given as bytes: its compressed PNG data is corrupt",
-          "UnsupportedError: Can't load the image given as bytes: a PNG with color type 5 isn't supported",
-          "CorruptError: Can't load the image given as bytes: A palette PNG needs a PLTE chunk",
-          "UnsupportedError: Can't load the image given as bytes: a JPEG with 2 color components isn't supported",
+          "UnsupportedError: Can't load the given bytes: it is not a PNG or JPEG image",
+          "UnsupportedError: Can't load data:image/svg+xml;base64,…: svg+xml images aren't supported",
+          "CorruptError: Can't load data:image/jpeg;base64,…: SOI not found in JPEG",
+          "CorruptError: Can't load the given bytes: Invalid filter algorithm: 9",
+          "CorruptError: Can't load the given bytes: its compressed PNG data is corrupt",
+          "UnsupportedError: Can't load the given bytes: a PNG with color type 5 isn't supported",
+          "CorruptError: Can't load the given bytes: A palette PNG needs a PLTE chunk",
+          "UnsupportedError: Can't load the given bytes: a JPEG with 2 color components isn't supported",
         ],
       );
     }),
@@ -352,8 +353,37 @@ describe('PdfAssets', () => {
       ).pipe(Effect.flip);
       assert.strictEqual(
         error.message,
-        "Can't load the image ./logo.png: the default PdfAssets loads http and https URLs; provide PdfAssets.layerPlatform to read files",
+        "Can't load ./logo.png: the default PdfAssets loads http and https URLs; provide PdfAssets.layerPlatform to read files",
       );
+    }),
+  );
+});
+
+describe('a data URL', () => {
+  it.effect('is left out of the error when it is damaged', () =>
+    Effect.gen(function* () {
+      const src = `data:image/png;base64,${'A'.repeat(500)}=A`;
+      const error = yield* Effect.flip(
+        render((h) => h.document.children(h.page.children(h.image.props({ src })))),
+      );
+      assert.notInclude(inspect(error, { depth: null }), 'AAAA');
+    }),
+  );
+
+  it.effect('may leave out its padding and hold spaces', () =>
+    Effect.gen(function* () {
+      const base64 = Buffer.from(bytes('rgb8.png')).toString('base64');
+      const draw = (text: string) =>
+        render((h) =>
+          h.document
+            .props({ creationDate: new Date(0) })
+            .children(h.page.children(h.image.props({ src: `data:image/png;base64,${text}` }))),
+        );
+      const expected = yield* draw(base64);
+      const loose = yield* draw(
+        ` ${base64.slice(0, 20)} \n${base64.slice(20).replaceAll('=', '')}`,
+      );
+      assert.deepStrictEqual(loose, expected);
     }),
   );
 });
@@ -361,7 +391,7 @@ describe('PdfAssets', () => {
 describe('AssetError', () => {
   it.effect('is recovered from by reason', () =>
     Effect.gen(function* () {
-      const recovered = (src: PdfAssets.ImageSource) =>
+      const recovered = (src: PdfAssets.AssetInput) =>
         render((h) => h.document.children(h.page.children(h.image.props({ src })))).pipe(
           Effect.provide(assets),
           Effect.as('rendered'),
@@ -430,7 +460,7 @@ describe('PdfAssets.layerPlatform', () => {
       ).pipe(Effect.provide(platform), Effect.flip);
       assert(error._tag === 'AssetError');
       assert.strictEqual(error.reason._tag, 'LoadError');
-      assert.match(error.message, /^Can't load the image https:\/\/img\.test\/missing\.png: /);
+      assert.match(error.message, /^Can't load https:\/\/img\.test\/missing\.png: /);
     }),
   );
 });
@@ -474,7 +504,7 @@ describe('the default PdfAssets', () => {
       ).pipe(Effect.flip, Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())));
       assert.strictEqual(
         error.message,
-        "Can't load the image https://img.test/a.png: the server answered 404",
+        "Can't load https://img.test/a.png: the server answered 404",
       );
       assert(error._tag === 'AssetError');
       assert.strictEqual(error.reason._tag, 'LoadError');

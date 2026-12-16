@@ -31,6 +31,7 @@ import type { Component, View } from 'effect/ui';
 import * as Renderer from 'effect/ui/Renderer';
 
 import { drawPages } from './internal/draw.ts';
+import { Fonts } from './internal/fonts.ts';
 import { hyphenator } from './internal/hyphenation/hyphenate.ts';
 import { makeImageLoader } from './internal/images.ts';
 import type { ImageLoader } from './internal/images.ts';
@@ -135,7 +136,8 @@ const resolver = (images: ImageLoader): Resolver<RenderError | AssetError> => ({
  *
  * A template that doesn't have that shape, a length that doesn't parse, such
  * as `width: "wide"`, a percentage border width, a `matrix()` transform with
- * fewer than six values, a font family other than the standard ones, a
+ * fewer than six values, a font family that is neither a standard one nor
+ * loaded with `PdfAssets.layerFonts`, a
  * `hyphenationCallback` or `render` that throws, an image without a source,
  * a fixed element with `break`, `wrap` or `minPresenceAhead`, an element
  * with both `render` and children, or a bookmark without a title or with
@@ -162,11 +164,12 @@ export const render = Effect.fn('PdfRender.render')(function* <
   const images = yield* makeImageLoader;
   const document = yield* images.tree(tree(nodes));
   const engine = yield* loadEngine;
-  const hyphenate = hyphenator();
+  const resolveFont = yield* Fonts;
+  const scope = { hyphenate: hyphenator(), resolveFont };
   const now = yield* Clock.currentTimeMillis;
   const laid = yield* paginateDocument(
     resolver(images),
-    document.pages.map((page) => preparePage(engine, hyphenate, page)),
+    document.pages.map((page) => preparePage(engine, scope, page)),
   );
   const { props: info } = document;
   return yield* write(

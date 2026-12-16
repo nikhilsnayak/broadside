@@ -56,6 +56,7 @@ It runs on servers and in browsers alike, under the platform rule in
   with their props: [Vocabulary](pdf/vocabulary.md).
 - Flexbox layout, borders, backgrounds, units, the 12 standard PDF fonts, English hyphenation and
   page breaking: [Layout](pdf/layout.md).
+- Font files, TrueType, OpenType and WOFF: [Assets](pdf/assets.md#fonts).
 - Rendering a template with its props to the PDF react-pdf produces: [Rendering](pdf/rendering.md).
 - Loading images from bytes, URLs or files: [Assets](pdf/assets.md).
 
@@ -63,8 +64,7 @@ It runs on servers and in browsers alike, under the platform rule in
 
 - Viewing PDFs in a browser: react-pdf's `PDFViewer`, `PDFDownloadLink`, `BlobProvider` and `usePDF`.
   The library produces bytes; a page shows or downloads them as it likes.
-- Custom fonts. They need a font parser and subsetter, which the standard fonts don't; added when
-  someone needs them.
+- WOFF2 fonts: fontkit can't write a subset of one with accented letters.
 - The SVG elements and SVG images, which react-pdf draws with the same SVG engine, `Canvas`,
   `Note` and form fields.
 - Emoji, right-to-left text and hyphenation in languages other than English.

@@ -1,6 +1,6 @@
 /**
- * Loads the images a PDF template draws: the `Assets` service, its default
- * and a layer that reads files.
+ * Loads the images and fonts a PDF template draws: the `Assets` service, its default,
+ * a layer that reads files and a layer of font files.
  *
  * @stability experimental
  * @since 0.1.0
@@ -13,35 +13,43 @@ import type { HttpClient } from 'effect/http';
 import * as Layer from 'effect/Layer';
 import * as Path from 'effect/Path';
 
-import { owned, reasonOf } from './internal/bytes.ts';
+import { dataUrlPrefix, decodeBase64, owned, reasonOf } from './internal/bytes.ts';
+import { fontResolver } from './internal/font.ts';
+import type { Face } from './internal/font.ts';
+import { fontParser, Fonts } from './internal/fonts.ts';
+import type { ParseFont } from './internal/fonts.ts';
 
 /**
- * An image fetched by URL or path, with the options of a `fetch` request.
+ * An image or a font file fetched by URL or path, with the options of a `fetch` request.
  *
  * @stability experimental
  * @category models
  * @since 0.1.0
  */
-export interface ImageRequest {
+export type AssetRequest = {
   readonly uri: string;
-  readonly method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | undefined;
   readonly headers?: Readonly<Record<string, string>> | undefined;
-  readonly body?: string | Uint8Array | undefined;
   readonly credentials?: 'omit' | 'same-origin' | 'include' | undefined;
-}
+} & (
+  | { readonly method?: 'GET' | undefined; readonly body?: undefined }
+  | {
+      readonly method: 'POST' | 'PUT' | 'DELETE' | 'PATCH';
+      readonly body?: string | Uint8Array | undefined;
+    }
+);
 
 /**
- * An image's source: its bytes, a `data:` URL, or a URL or path to load,
+ * An image's or a font's `src`: its bytes, a `data:` URL, or a URL or path to load,
  * alone or as a request.
  *
  * @stability experimental
  * @category models
  * @since 0.1.0
  */
-export type ImageSource = string | Uint8Array | ImageRequest;
+export type AssetInput = string | Uint8Array | AssetRequest;
 
 /**
- * Where an image that failed came from: a URL or path, bytes, or a `data:`
+ * Where an image or font that failed came from: a URL or path, bytes, or a `data:`
  * URL, kept as its media type and encoding.
  *
  * @stability experimental
@@ -65,12 +73,12 @@ export const AssetSource: Data.TaggedEnum.Constructor<AssetSource> = Data.tagged
 
 const describe = AssetSource.$match({
   Location: ({ uri }) => uri,
-  Bytes: () => 'given as bytes',
+  Bytes: () => 'the given bytes',
   DataUrl: ({ prefix }) => `${prefix}…`,
 });
 
 /**
- * The image's bytes couldn't be fetched or read.
+ * The bytes couldn't be fetched or read.
  *
  * @stability experimental
  * @category errors
@@ -82,9 +90,9 @@ export class LoadError extends Data.TaggedError('LoadError')<{
 }> {}
 
 /**
- * The image isn't one the renderer draws: it isn't a PNG or a JPEG, or a
- * base64 `data:` URL of one, or it uses a color model the renderer can't
- * draw.
+ * The format isn't one the renderer reads. An image must be a PNG or a JPEG,
+ * or a base64 `data:` URL of one, in a color model the renderer can draw. A
+ * font must be a single TrueType, OpenType or WOFF font.
  *
  * @stability experimental
  * @category errors
@@ -96,7 +104,7 @@ export class UnsupportedError extends Data.TaggedError('UnsupportedError')<{
 }> {}
 
 /**
- * The image claims a supported format but can't be read as one.
+ * The image or font claims a supported format but can't be read as one.
  *
  * **Details**
  *
@@ -113,7 +121,7 @@ export class CorruptError extends Data.TaggedError('CorruptError')<{
 }> {}
 
 /**
- * Why an image failed: it couldn't be loaded, its format isn't supported, or
+ * Why an image or font failed: it couldn't be loaded, its format isn't supported, or
  * it can't be read.
  *
  * @stability experimental
@@ -123,7 +131,7 @@ export class CorruptError extends Data.TaggedError('CorruptError')<{
 export type AssetErrorReason = LoadError | UnsupportedError | CorruptError;
 
 /**
- * An image that couldn't be loaded or decoded, with where it came from and
+ * An image or font that couldn't be loaded or decoded, with where it came from and
  * why. Recover from one reason with `Effect.catchReason`.
  *
  * **Example** (An empty file when an image can't be loaded)
@@ -148,7 +156,7 @@ export class AssetError extends Data.TaggedError('AssetError')<{
   readonly reason: AssetErrorReason;
 }> {
   override get message(): string {
-    return `Can't load the image ${describe(this.source)}: ${this.reason.message}`;
+    return `Can't load ${describe(this.source)}: ${this.reason.message}`;
   }
   override get cause(): unknown {
     return this.reason.cause;
@@ -156,14 +164,14 @@ export class AssetError extends Data.TaggedError('AssetError')<{
 }
 
 /**
- * Loads an image's bytes. Bytes and `data:` URLs don't go through it.
+ * Loads an image's or a font's bytes. Bytes and `data:` URLs don't go through it.
  *
  * @stability experimental
  * @category services
  * @since 0.1.0
  */
 export interface Assets {
-  readonly load: (request: ImageRequest) => Effect.Effect<Uint8Array, AssetError>;
+  readonly load: (request: AssetRequest) => Effect.Effect<Uint8Array, AssetError>;
 }
 
 const failed = (uri: string, cause: unknown) =>
@@ -205,13 +213,13 @@ const fetched: Assets = {
 };
 
 /**
- * The service that loads images. Its default fetches `http:` and `https:`
+ * The service that loads images and fonts. Its default fetches `http:` and `https:`
  * URLs with the global `fetch`, and fails on anything else.
  *
  * **Details**
  *
  * Replace it with a layer, as `layerPlatform` does, to read files or to
- * load images some other way.
+ * load them some other way.
  *
  * @stability experimental
  * @category references
@@ -265,7 +273,7 @@ export const layerPlatform: Layer.Layer<
       }
       return Effect.succeed(uri === '' || scheme.test(uri) ? undefined : path.resolve(uri));
     };
-    const remote = ({ uri, method, headers, body }: ImageRequest) =>
+    const remote = ({ uri, method, headers, body }: AssetRequest) =>
       client
         .execute(
           HttpClientRequest.make(method ?? 'GET')(uri, {
@@ -293,3 +301,171 @@ export const layerPlatform: Layer.Layer<
     return assets;
   }),
 );
+
+type FaceWeight = 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900;
+
+/**
+ * A style's font files by weight, at least one.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
+export type FontWeights = {
+  readonly [Weight in FaceWeight]: { readonly [Key in Weight]: AssetInput } & {
+    readonly [Key in FaceWeight]?: AssetInput;
+  };
+}[FaceWeight];
+
+/**
+ * A family's font files by style and weight. Every family has a normal
+ * style.
+ *
+ * @stability experimental
+ * @category models
+ * @since 0.1.0
+ */
+export interface FontFaces {
+  readonly normal: FontWeights;
+  readonly italic?: FontWeights;
+}
+
+const decodeUrl = (uri: string): Effect.Effect<Uint8Array, AssetErrorReason> => {
+  const [, data] = /^data:[^,]*;base64,(.*)$/s.exec(uri) ?? [];
+  return data === undefined
+    ? Effect.fail(new UnsupportedError({ message: 'it is not a base64 data URL' }))
+    : Effect.mapError(
+        Effect.fromResult(decodeBase64(data)),
+        ({ message }) => new CorruptError({ message }),
+      );
+};
+
+const readFont = (
+  src: AssetInput,
+): Effect.Effect<readonly [bytes: Uint8Array, source: AssetSource], AssetError> => {
+  if (src instanceof Uint8Array) {
+    return Effect.succeed([src, AssetSource.Bytes()]);
+  }
+  const request = typeof src === 'string' ? { uri: src } : src;
+  if (request.uri.startsWith('data:')) {
+    const source = AssetSource.DataUrl({ prefix: dataUrlPrefix(request.uri) });
+    return Effect.mapBoth(decodeUrl(request.uri), {
+      onSuccess: (bytes) => [bytes, source] as const,
+      onFailure: (reason) => new AssetError({ source, reason }),
+    });
+  }
+  return Effect.map(
+    Assets.use((assets) => assets.load(request)),
+    (bytes) => [bytes, AssetSource.Location({ uri: request.uri })],
+  );
+};
+
+const fontError = (family: string, cause: unknown): AssetErrorReason =>
+  cause instanceof UnsupportedError
+    ? cause
+    : new CorruptError({
+        message: `the font for "${family}" can't be read: ${reasonOf(cause)}`,
+        cause,
+      });
+
+const loadFace = Effect.fnUntraced(function* (
+  parse: ParseFont,
+  family: string,
+  style: Face['style'],
+  weight: number,
+  src: AssetInput,
+): Effect.fn.Return<Face, AssetError> {
+  const [bytes, source] = yield* readFont(src);
+  const font = yield* Effect.try({
+    try: () => parse(bytes, family),
+    catch: (cause) => new AssetError({ source, reason: fontError(family, cause) }),
+  });
+  return { font: () => font, style, weight };
+});
+
+const loadFamily = (parse: ParseFont, family: string, { normal, italic }: FontFaces) =>
+  Effect.forEach(
+    [
+      ...Object.entries(normal).map(([weight, src]) => ['normal', weight, src] as const),
+      ...Object.entries(italic ?? {}).map(([weight, src]) => ['italic', weight, src] as const),
+    ],
+    ([style, weight, src]) => loadFace(parse, family, style, Number(weight), src),
+    { concurrency: 'unbounded' },
+  ).pipe(Effect.map((faces) => [family, faces] as const));
+
+/**
+ * Loads font files for the renders it is provided to.
+ *
+ * **Details**
+ *
+ * The fonts load through `Assets` each time the layer is built, so provide
+ * it once, around every render that uses them. A file that can't be loaded,
+ * is damaged, or isn't a single TrueType, OpenType or WOFF font fails the
+ * layer with `AssetError`.
+ *
+ * A text uses the first family in its `fontFamily` that has each character,
+ * then Helvetica. A weight a family lacks uses its nearest one. A PDF holds
+ * only the characters it draws.
+ *
+ * **Gotchas**
+ *
+ * WOFF2, variable OpenType (CFF2) and bitmap fonts, such as color emoji,
+ * aren't supported.
+ *
+ * A family named as a standard one, such as `"Helvetica"`, replaces it. A
+ * style a family lacks, such as an italic, is a defect: it isn't slanted or
+ * thickened from another. Two of these layers don't combine, so list every
+ * font in one.
+ *
+ * **Example** (Text in a font file)
+ *
+ * ```ts
+ * import { NodeServices } from "@effect/platform-node"
+ * import { Pdf, PdfAssets, PdfRender } from "@broadside/pdf"
+ * import { Effect, Layer } from "effect"
+ * import { FetchHttpClient } from "effect/http"
+ *
+ * const Greeting = Pdf.template({ name: "Greeting" }).make({
+ *   view: (h) =>
+ *     h.document.children(
+ *       h.page.children(h.text.style({ fontFamily: "Noto Sans Devanagari" }).children("नमस्ते"))
+ *     )
+ * })
+ *
+ * const Fonts = PdfAssets.layerFonts({
+ *   "Noto Sans Devanagari": {
+ *     normal: {
+ *       400: "./fonts/NotoSansDevanagari-Regular.ttf",
+ *       700: "./fonts/NotoSansDevanagari-Bold.ttf"
+ *     }
+ *   }
+ * }).pipe(
+ *   Layer.provide(PdfAssets.layerPlatform),
+ *   Layer.provide([NodeServices.layer, FetchHttpClient.layer])
+ * )
+ *
+ * const program = Effect.gen(function* () {
+ *   const pdf = yield* PdfRender.render(Greeting, {})
+ *   return pdf.length
+ * }).pipe(Effect.provide(Fonts))
+ * ```
+ *
+ * @stability experimental
+ * @category layers
+ * @since 0.1.0
+ */
+export const layerFonts = (
+  families: Readonly<Record<string, FontFaces>>,
+): Layer.Layer<never, AssetError> =>
+  Layer.effect(
+    Fonts,
+    Effect.gen(function* () {
+      const parse = yield* fontParser;
+      const loaded = yield* Effect.forEach(
+        Object.entries(families),
+        ([family, faces]) => loadFamily(parse, family, faces),
+        { concurrency: 'unbounded' },
+      );
+      return fontResolver(new Map(loaded));
+    }),
+  );

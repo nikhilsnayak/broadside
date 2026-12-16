@@ -7,7 +7,7 @@ import { metrics as courier } from './fonts/Courier.ts';
 import { metrics as courierBold } from './fonts/CourierBold.ts';
 import { metrics as courierBoldOblique } from './fonts/CourierBoldOblique.ts';
 import { metrics as courierOblique } from './fonts/CourierOblique.ts';
-import { metrics as helvetica } from './fonts/Helvetica.ts';
+import { metrics as helveticaRegular } from './fonts/Helvetica.ts';
 import { metrics as helveticaBold } from './fonts/HelveticaBold.ts';
 import { metrics as helveticaBoldOblique } from './fonts/HelveticaBoldOblique.ts';
 import { metrics as helveticaOblique } from './fonts/HelveticaOblique.ts';
@@ -15,6 +15,8 @@ import { metrics as timesBold } from './fonts/TimesBold.ts';
 import { metrics as timesBoldItalic } from './fonts/TimesBoldItalic.ts';
 import { metrics as timesItalic } from './fonts/TimesItalic.ts';
 import { metrics as timesRoman } from './fonts/TimesRoman.ts';
+import type { PdfRef } from './object.ts';
+import type { IndirectObject } from './writer.ts';
 
 export interface Metrics {
   readonly name: string;
@@ -31,7 +33,6 @@ export interface Metrics {
 export interface Glyph {
   readonly id: number;
   readonly codePoints: ReadonlyArray<number>;
-  readonly name: string;
   readonly advanceWidth: number;
 }
 
@@ -43,8 +44,12 @@ export interface Position {
   readonly advanceWidth: number;
 }
 
+export interface FontProgram {
+  readonly encode: (glyph: Glyph) => string;
+  readonly objects: (ref: () => PdfRef, font: PdfRef) => ReadonlyArray<IndirectObject>;
+}
+
 export interface Font {
-  readonly name: string;
   readonly ascent: number;
   readonly ascender: number;
   readonly descent: number;
@@ -57,6 +62,7 @@ export interface Font {
     readonly glyphs: ReadonlyArray<Glyph>;
     readonly positions: ReadonlyArray<Position>;
   };
+  readonly program: (id: string) => FontProgram;
 }
 
 const winAnsi: Readonly<Record<number, number>> = {
@@ -145,11 +151,9 @@ const standard = (metrics: Metrics): Font => {
   const make = (code: number, advanceWidth: number): Glyph => ({
     id: code,
     codePoints: [code],
-    name: characters[code] ?? '.notdef',
     advanceWidth,
   });
   return {
-    name: metrics.name,
     ascent: 900,
     ascender: metrics.ascender,
     descent: descents[family(metrics.name)],
@@ -185,6 +189,20 @@ const standard = (metrics: Metrics): Font => {
         })),
       };
     },
+    program: () => ({
+      encode: ({ id }) => `00${id.toString(16)}`.slice(-2),
+      objects: (_, font) => [
+        {
+          ref: font,
+          value: {
+            Type: 'Font',
+            BaseFont: metrics.name,
+            Subtype: 'Type1',
+            Encoding: 'WinAnsiEncoding',
+          },
+        },
+      ],
+    }),
   };
 };
 
@@ -193,7 +211,7 @@ const metrics = {
   'Courier-Bold': courierBold,
   'Courier-Oblique': courierOblique,
   'Courier-BoldOblique': courierBoldOblique,
-  Helvetica: helvetica,
+  Helvetica: helveticaRegular,
   'Helvetica-Bold': helveticaBold,
   'Helvetica-Oblique': helveticaOblique,
   'Helvetica-BoldOblique': helveticaBoldOblique,
@@ -216,8 +234,8 @@ const standardFont = (name: StandardFontName): Font => {
   return font;
 };
 
-interface Source {
-  readonly name: StandardFontName;
+export interface Face {
+  readonly font: () => Font;
   readonly style: 'normal' | 'italic';
   readonly weight: number;
 }
@@ -227,18 +245,18 @@ const variants = (
   bold: StandardFontName,
   italic: StandardFontName,
   boldItalic: StandardFontName,
-): ReadonlyArray<Source> => [
-  { name: regular, style: 'normal', weight: 400 },
-  { name: bold, style: 'normal', weight: 700 },
-  { name: italic, style: 'italic', weight: 400 },
-  { name: boldItalic, style: 'italic', weight: 700 },
+): ReadonlyArray<Face> => [
+  { font: () => standardFont(regular), style: 'normal', weight: 400 },
+  { font: () => standardFont(bold), style: 'normal', weight: 700 },
+  { font: () => standardFont(italic), style: 'italic', weight: 400 },
+  { font: () => standardFont(boldItalic), style: 'italic', weight: 700 },
 ];
 
-const single = (name: StandardFontName): ReadonlyArray<Source> => [
-  { name, style: 'normal', weight: 400 },
+const single = (name: StandardFontName): ReadonlyArray<Face> => [
+  { font: () => standardFont(name), style: 'normal', weight: 400 },
 ];
 
-const families: Readonly<Record<string, ReadonlyArray<Source>>> = {
+const standardFamilies: Readonly<Record<string, ReadonlyArray<Face>>> = {
   Helvetica: variants('Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'Helvetica-BoldOblique'),
   Courier: variants('Courier', 'Courier-Bold', 'Courier-Oblique', 'Courier-BoldOblique'),
   'Times-Roman': variants('Times-Roman', 'Times-Bold', 'Times-Italic', 'Times-BoldItalic'),
@@ -253,39 +271,46 @@ const families: Readonly<Record<string, ReadonlyArray<Source>>> = {
   'Times-BoldItalic': single('Times-BoldItalic'),
 };
 
-const byWeight = (a: Source, b: Source) => a.weight - b.weight;
+const byWeight = (a: Face, b: Face) => a.weight - b.weight;
 
-export const resolveFont = (
-  familyName: string,
+export type ResolveFont = (
+  family: string,
   weight: number | undefined,
   style: string | undefined,
-): Font => {
-  const sources = Object.hasOwn(families, familyName) ? families[familyName] : undefined;
-  if (sources === undefined) {
-    throw new Error(
-      `Unknown font family: ${familyName}. The standard families are ${Object.keys(families).join(', ')}`,
-    );
-  }
-  const target = weight ?? 400;
-  const styled = sources.filter((source) => source.style === (style ?? 'normal'));
-  const exact = styled.find((source) => source.weight === target);
-  if (exact !== undefined) {
-    return standardFont(exact.name);
-  }
-  const lighter = styled.filter((source) => source.weight < target).toSorted(byWeight);
-  const heavier = styled.filter((source) => source.weight > target).toSorted(byWeight);
-  const found =
-    target < 400
-      ? (lighter.at(-1) ?? heavier[0])
-      : target > 500
-        ? (heavier[0] ?? lighter.at(-1))
-        : (styled.find((source) => source.weight >= target && source.weight <= 500) ??
-          styled.filter((source) => source.weight <= target).at(-1) ??
-          styled.find((source) => source.weight > 500));
-  if (found === undefined) {
-    throw new Error(
-      `Could not resolve font for ${familyName}, fontWeight ${weight}, fontStyle ${style}`,
-    );
-  }
-  return standardFont(found.name);
-};
+) => Font;
+
+export const fontResolver =
+  (registered: ReadonlyMap<string, ReadonlyArray<Face>>): ResolveFont =>
+  (family, weight, style) => {
+    const faces =
+      registered.get(family) ??
+      (Object.hasOwn(standardFamilies, family) ? standardFamilies[family] : undefined);
+    if (faces === undefined) {
+      const known = new Set([...registered.keys(), ...Object.keys(standardFamilies)]);
+      throw new Error(
+        `Unknown font family: ${family}. Load it with PdfAssets.layerFonts, or use one of ${[...known].join(', ')}`,
+      );
+    }
+    const target = weight ?? 400;
+    const styled = faces.filter((face) => face.style === (style ?? 'normal'));
+    const exact = styled.find((face) => face.weight === target);
+    if (exact !== undefined) {
+      return exact.font();
+    }
+    const lighter = styled.filter((face) => face.weight < target).toSorted(byWeight);
+    const heavier = styled.filter((face) => face.weight > target).toSorted(byWeight);
+    const found =
+      target < 400
+        ? (lighter.at(-1) ?? heavier[0])
+        : target > 500
+          ? (heavier[0] ?? lighter.at(-1))
+          : (heavier.find((face) => face.weight <= 500) ?? lighter.at(-1) ?? heavier[0]);
+    if (found === undefined) {
+      throw new Error(
+        `Could not resolve font for ${family}, fontWeight ${weight}, fontStyle ${style}`,
+      );
+    }
+    return found.font();
+  };
+
+export const helvetica: Font = standardFont('Helvetica');

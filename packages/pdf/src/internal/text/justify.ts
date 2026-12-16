@@ -30,6 +30,16 @@ const factorsOf = (gap: number, line: AttributedString.Placed): ReadonlyArray<Fa
           }
         }
         factors.push(factor);
+      } else if (
+        Run.isMarkGlyph(glyph) &&
+        index > 0 &&
+        !Run.isWhiteSpaceGlyph(run.glyphs[index - 1])
+      ) {
+        const previous = factors[start + index - 1];
+        factors.push({ before: 0, after: previous?.after ?? 0, priority: priorities.letter });
+        if (previous !== undefined) {
+          previous.after = 0;
+        }
       } else {
         factors.push({ before: char, after: char, priority: priorities.letter });
       }

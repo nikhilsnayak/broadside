@@ -12,8 +12,8 @@
 import type { HitSlop } from '../Pdf.ts';
 import { black, parseColor } from './color.ts';
 import type { Color } from './color.ts';
-import { resolveFont } from './font.ts';
-import type { Font, Glyph, Position } from './font.ts';
+import { helvetica } from './font.ts';
+import type { Font, FontProgram, Glyph, Position } from './font.ts';
 import { objectFit } from './image/fit.ts';
 import type { Orientation } from './image/jpeg.ts';
 import type { LoadedImage } from './images.ts';
@@ -29,9 +29,15 @@ const kappa = 4 * ((Math.sqrt(2) - 1) / 3);
 
 const points = (...values: ReadonlyArray<number>) => values.map(number).join(' ');
 
+interface NamedFont {
+  readonly name: string;
+  readonly order: number;
+  readonly program: FontProgram;
+}
+
 interface Shared {
   readonly opacities: Map<string, string>;
-  readonly fonts: Map<string, number>;
+  readonly fonts: Map<Font, NamedFont>;
   readonly images: Map<ImageObjects, ImageName>;
   embedded: number;
   current: Font;
@@ -49,6 +55,11 @@ const multiply = ([m0, m1, m2, m3, m4, m5]: Matrix, [a, b, c, d, e, f]: Matrix):
   m0 * e + m2 * f + m4,
   m1 * e + m3 * f + m5,
 ];
+
+const namedFont = (font: Font, order: number): NamedFont => {
+  const name = `F${order}`;
+  return { name, order, program: font.program(name) };
+};
 
 const canvas = (shared: Shared, pageHeight: number) => {
   const { opacities, fonts } = shared;
@@ -138,19 +149,14 @@ const canvas = (shared: Shared, pageHeight: number) => {
     raw: (line: string) => content.push(line),
     currentFont: () => shared.current,
     font: (font: Font) => {
-      const { name } = font;
       shared.current = font;
-      let order = fonts.get(name);
-      if (order === undefined) {
-        order = fonts.size + 1;
-        fonts.set(name, order);
+      const named = fonts.get(font) ?? namedFont(font, fonts.size + 1);
+      fonts.set(font, named);
+      if (!used.has(named.name)) {
+        used.add(named.name);
+        objects.push({ category: 'Font', ...named });
       }
-      const id = `F${order}`;
-      if (!used.has(id)) {
-        used.add(id);
-        objects.push({ category: 'Font', baseFont: name, order });
-      }
-      return id;
+      return named;
     },
     save: () => {
       stack.push(ctm);
@@ -660,12 +666,14 @@ const borders = (ctx: Canvas, { style, box, radii }: Laid) => {
 
 const glyphs = (
   ctx: Canvas,
-  font: { readonly id: string; readonly size: number },
-  encoded: ReadonlyArray<string>,
+  font: Font,
+  size: number,
+  drawn: ReadonlyArray<Glyph>,
   positions: ReadonlyArray<Position>,
   at: { readonly x: number; readonly y: number } = { x: 0, y: ctx.pageHeight },
 ) => {
-  const { id, size } = font;
+  const { name, program } = ctx.font(font);
+  const encoded = drawn.map(program.encode);
   const scale = size / 1000;
   const commands: Array<string> = [];
   let { x } = at;
@@ -676,7 +684,7 @@ const glyphs = (
   ctx.transform(1, 0, 0, -1, 0, ctx.pageHeight);
   ctx.raw('BT');
   ctx.raw(`1 0 0 1 ${points(x, y)} Tm`);
-  ctx.raw(`/${id} ${points(size)} Tf`);
+  ctx.raw(`/${name} ${points(size)} Tf`);
   const segment = (current: number) => {
     const position = positions[current - 1];
     if (last < current && position !== undefined) {
@@ -713,8 +721,6 @@ const glyphs = (
   ctx.raw('ET');
   ctx.restore();
 };
-
-const encode = (glyph: Glyph) => `00${glyph.id.toString(16)}`.slice(-2);
 
 const attachment = (ctx: Canvas, { width, height, image: loaded }: Attachment) => {
   ctx.translate(-width, -height);
@@ -762,12 +768,12 @@ const run = (ctx: Canvas, target: MeasuredRun) => {
     ctx.link(0, -target.height - target.descent, target.xAdvance, target.height, link);
   }
   const drawn = attachments(ctx, target, font);
-  const id = ctx.font(font);
   const scale = 1000 / size;
   glyphs(
     ctx,
-    { id, size },
-    drawn.map(encode),
+    font,
+    size,
+    drawn,
     target.positions.map((position, index) => ({
       xAdvance: position.xAdvance * scale,
       yAdvance: position.yAdvance * scale,
@@ -899,10 +905,21 @@ const label = (ctx: Canvas, value: string, x: number, top: number) => {
   const size = 6;
   const { glyphs: shaped, positions } = font.layout(value);
   const dy = (font.ascender / 1000) * size;
-  glyphs(ctx, { id: ctx.font(font), size }, shaped.map(encode), positions, {
-    x,
-    y: ctx.pageHeight - top - dy,
-  });
+  const scale = 1000 / font.unitsPerEm;
+  glyphs(
+    ctx,
+    font,
+    size,
+    shaped,
+    positions.map((position) => ({
+      xAdvance: position.xAdvance * scale,
+      yAdvance: position.yAdvance * scale,
+      xOffset: position.xOffset * scale,
+      yOffset: position.yOffset * scale,
+      advanceWidth: position.advanceWidth * scale,
+    })),
+    { x, y: ctx.pageHeight - top - dy },
+  );
 };
 
 const slopOf = (hitSlop: HitSlop | undefined) => {
@@ -1123,10 +1140,10 @@ const node = (ctx: Canvas, laid: Laid) => {
 export const drawPages = (pages: ReadonlyArray<LaidPage>): ReadonlyArray<Page> => {
   const shared: Shared = {
     opacities: new Map(),
-    fonts: new Map([['Helvetica', 1]]),
+    fonts: new Map([[helvetica, namedFont(helvetica, 1)]]),
     images: new Map(),
     embedded: 0,
-    current: resolveFont('Helvetica', undefined, undefined),
+    current: helvetica,
   };
   return pages.map((page) => {
     const ctx = canvas(shared, page.box.height);

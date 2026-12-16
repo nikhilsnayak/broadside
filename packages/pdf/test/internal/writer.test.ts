@@ -1,3 +1,4 @@
+import { convert } from '@broadside/pdf/internal/object';
 import { write } from '@broadside/pdf/internal/writer';
 import type { Document, Info, Page } from '@broadside/pdf/internal/writer';
 import { assert, describe, it } from '@effect/vitest';
@@ -745,4 +746,10 @@ describe('compression', () => {
       assert.strictEqual(pdf.slice(start + length, start + length + 11), '\nendstream\n');
     }),
   );
+});
+
+describe('names', () => {
+  it('escape what would end or break them', () => {
+    assert.strictEqual(convert('Ünï/Sans #1'), '/#c3#9cn#c3#af#2fSans#20#231');
+  });
 });

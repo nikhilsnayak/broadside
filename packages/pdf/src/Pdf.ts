@@ -36,7 +36,7 @@ import type * as Command from 'effect/ui/Command';
 import * as Component from 'effect/ui/Component';
 import * as View from 'effect/ui/View';
 
-import type { ImageRequest, ImageSource } from './PdfAssets.ts';
+import type { AssetRequest, AssetInput } from './PdfAssets.ts';
 
 /**
  * The PDF host marker. A document is rendered, never mounted, so the marker
@@ -263,8 +263,13 @@ export interface Style {
 }
 
 /**
- * A standard PDF font family. Each has a regular, bold, italic and bold
- * italic face; the faces are also families of their own.
+ * A font family: a standard PDF one, or one loaded with `PdfAssets.layerFonts`.
+ *
+ * **Details**
+ *
+ * Each standard family has a regular, bold, italic and bold italic face; the
+ * faces are also families of their own. They draw Western European
+ * characters.
  *
  * @stability experimental
  * @category styles
@@ -282,7 +287,8 @@ export type FontFamily =
   | 'Times-Roman'
   | 'Times-Bold'
   | 'Times-Italic'
-  | 'Times-BoldItalic';
+  | 'Times-BoldItalic'
+  | (string & {});
 
 /**
  * A font weight: a number from 100 to 900, or a keyword such as `"bold"`.
@@ -879,7 +885,7 @@ export interface LinkProps extends PlacementProps {
  * @since 0.1.0
  */
 export interface ImageCandidate {
-  readonly src: string | ImageRequest;
+  readonly src: string | AssetRequest;
   readonly width: number;
 }
 
@@ -927,7 +933,7 @@ export interface ImageSet {
  * @since 0.1.0
  */
 export interface ImageProps extends Omit<PlacementProps, 'wrap'> {
-  readonly src?: ImageSource | ImageSet | undefined;
+  readonly src?: AssetInput | ImageSet | undefined;
   readonly id?: string | undefined;
   readonly bookmark?: Bookmark | undefined;
   readonly debug?: boolean | undefined;
@@ -950,7 +956,7 @@ export interface ImageProps extends Omit<PlacementProps, 'wrap'> {
  * @since 0.1.0
  */
 export interface ImageBackgroundProps extends ViewProps {
-  readonly src?: ImageSource | ImageSet | undefined;
+  readonly src?: AssetInput | ImageSet | undefined;
 }
 
 /**

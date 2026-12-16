@@ -294,6 +294,11 @@ export const advanceWidthBetween = (start: number, end: number, target: Run) => 
 export const isWhiteSpaceGlyph = (glyph: Glyph | undefined) =>
   glyph?.codePoints.includes(32) ?? false;
 
+const nonSpacing = /^[\p{Mn}\p{Me}]+$/u;
+
+export const isMarkGlyph = (glyph: Glyph | undefined) =>
+  glyph !== undefined && nonSpacing.test(String.fromCodePoint(...glyph.codePoints));
+
 export const isWhiteSpace = (target: Run) =>
   target.glyphs.length > 0 && target.glyphs.every(isWhiteSpaceGlyph);
 

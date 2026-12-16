@@ -17,6 +17,6 @@ First release.
   - `Pdf`: the PDF vocabulary on `h` (`document`, `page`, `view`, `text`, `link`, `image` and
     `imageBackground`), and `Pdf.template`.
   - `PdfRender`: `render` to the bytes of a PDF file.
-  - `PdfAssets`: the `Assets` service images load through, over HTTP by default, and
-    `layerPlatform` to read files too.
+  - `PdfAssets`: the `Assets` service images and fonts load through, over HTTP by default, and
+    `layerPlatform` to read files too, and `layerFonts` to draw text in font files.
   - `@broadside/pdf/kit`: `Table`, `List`, `PageNumber` and `Watermark`.

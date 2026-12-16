@@ -3,7 +3,7 @@
 PDF documents written with `@broadside/pdf`, each beside its twin written with react-pdf. Both
 render the same bytes, and `parity.test.ts` checks it.
 
-All but `invoice` and the kit's `table`, `list` and `watermark` are ports of react-pdf's own examples, with standard fonts in place of custom
+All but `invoice`, `fonts` and the kit's `table`, `list` and `watermark` are ports of react-pdf's own examples, with standard fonts in place of custom
 ones and generated images in [`shared/images`](shared/images).
 
 | Example                                    | What it shows                                                    |
@@ -16,6 +16,7 @@ ones and generated images in [`shared/images`](shared/images).
 | [`multiline-text`](multiline-text)         | Long text wrapping across lines, with bold and italic runs       |
 | [`ellipsis`](ellipsis)                     | Text cut to a number of lines with an ellipsis                   |
 | [`soft-hyphens`](soft-hyphens)             | Soft hyphens breaking words at several column widths             |
+| [`fonts`](fonts)                           | Font files: Polish, Hindi and a fallback for `₹`                 |
 | [`knobs`](knobs)                           | Sliders drawn with absolute positioning and percentages          |
 | [`transform-origin`](transform-origin)     | Boxes with each `transformOrigin`, drawn with `debug`            |
 | [`link`](link)                             | Links on text, nested text and views, with hit slop              |

@@ -107,9 +107,19 @@ const nameTree = (tree: NameTree) => {
   return ['<<', ...limits, '  /Names [', ...names, ']', '>>'].join('\n');
 };
 
+const special = /[^!-~]|[#%()<>[\]{}/]/gu;
+
+const name = (value: string) =>
+  `/${value.replace(special, (char) =>
+    Array.from(
+      new TextEncoder().encode(char),
+      (byte) => `#${byte.toString(16).padStart(2, '0')}`,
+    ).join(''),
+  )}`;
+
 export const convert = (value: Value): string => {
   if (typeof value === 'string') {
-    return `/${value}`;
+    return name(value);
   }
   if (typeof value === 'number') {
     return String(number(value));

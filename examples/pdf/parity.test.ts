@@ -6,6 +6,7 @@ import type { ReactElement } from 'react';
 import { DuplicatedImages } from './duplicated-images/react-pdf.tsx';
 import { Ellipsis } from './ellipsis/react-pdf.tsx';
 import { examples } from './examples.ts';
+import { FontsExample } from './fonts/react-pdf.tsx';
 import { GoTo } from './go-to/react-pdf.tsx';
 import { ImageBackgroundExample } from './image-background/react-pdf.tsx';
 import { Invoice } from './invoice/react-pdf.tsx';
@@ -36,6 +37,7 @@ const twins: Record<(typeof examples)[number]['name'], () => ReactElement<Docume
   'multiline-text': MultilineText,
   ellipsis: Ellipsis,
   'soft-hyphens': SoftHyphens,
+  fonts: FontsExample,
   knobs: Knobs,
   'transform-origin': TransformOrigin,
   link: LinkExample,

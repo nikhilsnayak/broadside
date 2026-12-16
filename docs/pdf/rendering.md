@@ -1,7 +1,7 @@
 # PDF rendering
 
 Owns what `PdfRender.render` produces, what it matches and how that is proven. `PdfRender` and the
-writer are built; what they draw grows with each slice in [Status](../status.md).
+writer are built.
 
 The references are react-pdf's `render` package and the parts of pdfkit it drives
 (`vendor/react-pdf/packages/render`, `vendor/pdfkit/lib`).
@@ -26,6 +26,12 @@ The references are react-pdf's `render` package and the parts of pdfkit it drive
   the page that uses it; drawing keeps the same numbering, and the writer writes each state before
   the first page that names it. Fonts are numbered in the order they are first used, Helvetica
   always `F1`, and written once, after the metadata, as pdfkit writes them when the document ends.
+- A font knows its own PDF objects, through `Font.program`: a standard font is named, and a font
+  file is embedded as pdfkit embeds one, a subset of the glyphs drawn with a `ToUnicode` map. The
+  width of its missing glyph is scaled to the em, which pdfkit forgets, so the bytes differ there
+  when the em isn't 1000 units.
+- Names are escaped as the PDF format asks, where pdfkit writes them as they are, so a font or family
+  with any name makes a valid file.
 - Images are drawn as react-pdf's `renderImage` and pdfkit's `image()` draw them: clipped to the
   box's rounded corners, sized by `objectFit`, and turned by a JPEG's EXIF orientation. pdfkit
   writes an image's objects when it is first embedded, before the opacity state set for it, and
@@ -38,7 +44,7 @@ The references are react-pdf's `render` package and the parts of pdfkit it drive
   Destinations are written in the document's `Dests` name tree, the last of a repeated name
   winning.
 - The writer ports the parts of pdfkit that react-pdf drives: objects, pages, the cross-reference
-  table, metadata, standard fonts, images, links and vector drawing. It uses web APIs only:
+  table, metadata, fonts, images, links and vector drawing. It uses web APIs only:
   `CompressionStream("deflate")` compresses, so writing is asynchronous.
 - The document ID is pdfkit's: an MD5 of the creation date and the metadata. The MD5 is
   `Digest.md5.implementation` from `effect/crypto`, a plain function; its type allows `undefined`, so

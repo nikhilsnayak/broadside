@@ -1,7 +1,9 @@
 import { PdfRender } from '@broadside/pdf';
+import * as Effect from 'effect/Effect';
 
 import { DuplicatedImages } from './duplicated-images/broadside.ts';
 import { Ellipsis } from './ellipsis/broadside.ts';
+import { FontsExample, FontsLayer } from './fonts/broadside.ts';
 import { GoTo } from './go-to/broadside.ts';
 import { ImageBackgroundExample } from './image-background/broadside.ts';
 import { Invoice } from './invoice/broadside.ts';
@@ -29,6 +31,10 @@ export const examples = [
   { name: 'multiline-text', pdf: PdfRender.render(MultilineText, {}) },
   { name: 'ellipsis', pdf: PdfRender.render(Ellipsis, {}) },
   { name: 'soft-hyphens', pdf: PdfRender.render(SoftHyphens, {}) },
+  {
+    name: 'fonts',
+    pdf: PdfRender.render(FontsExample, {}).pipe(Effect.provide(FontsLayer)),
+  },
   { name: 'knobs', pdf: PdfRender.render(Knobs, {}) },
   { name: 'transform-origin', pdf: PdfRender.render(TransformOrigin, {}) },
   { name: 'link', pdf: PdfRender.render(LinkExample, {}) },

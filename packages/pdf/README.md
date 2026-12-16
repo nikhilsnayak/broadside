@@ -45,8 +45,9 @@ export const Invoice = Pdf.template({
   `image` and `imageBackground`), their props and styles, `Pdf.Host`, and `Pdf.vocabulary`, for a
   template that needs effect/ui's `Component.define`, such as one that runs a query
 - `PdfRender`: `render`, from a template and its props to a PDF file, and `RenderError`
-- `PdfAssets`: the `Assets` service images load through, which fetches `http:` and `https:` URLs by
-  default, `layerPlatform` to read files and use the platform's `HttpClient`, and `AssetError` with
+- `PdfAssets`: the `Assets` service images and fonts load through, which fetches `http:` and `https:` URLs by
+  default, `layerPlatform` to read files and use the platform's `HttpClient`, `layerFonts` to load
+  font files for a template's text, and `AssetError` with
   its reasons
 - `@broadside/pdf/kit`: components called with the template's `h`:
   - `Table`: columns and rows, the header repeated on each page the table spans, and rows
@@ -68,6 +69,44 @@ import { Invoice } from './Invoice.ts';
 writeFileSync('invoice.pdf', await Effect.runPromise(PdfRender.render(Invoice, { number: 42 })));
 ```
 
+## Fonts
+
+Text is drawn in Helvetica, Times or Courier, which every PDF viewer has, or in your own TrueType,
+OpenType and WOFF files:
+
+```ts
+import { readFileSync, writeFileSync } from 'node:fs';
+
+import { Pdf, PdfAssets, PdfRender } from '@broadside/pdf';
+import { Effect } from 'effect';
+
+const Fonts = PdfAssets.layerFonts({
+  Inter: {
+    normal: {
+      400: new Uint8Array(readFileSync('./Inter-Regular.ttf')),
+      700: new Uint8Array(readFileSync('./Inter-Bold.ttf')),
+    },
+  },
+});
+
+const Letter = Pdf.template({ name: 'Letter' }).make({
+  view: (h) =>
+    h.document.children(
+      h.page.children(h.text.style({ fontFamily: 'Inter', fontWeight: 'bold' }).children('Łódź')),
+    ),
+});
+
+const program = Effect.gen(function* () {
+  const letter = yield* PdfRender.render(Letter, {});
+  writeFileSync('letter.pdf', letter);
+}).pipe(Effect.provide(Fonts));
+```
+
+The fonts load each time `Fonts` is provided, so provide it once, around everything that renders.
+A font can also be a URL, a `data:` URL, or a path with `PdfAssets.layerPlatform`. `fontFamily` takes
+a list too, and each character uses the first family that has it. A PDF embeds only the characters
+it draws. The standard fonts cover Western European languages; for others, load a font that has them.
+
 ## Credits
 
 `@broadside/pdf` is a port. Each ported module credits its source, and the full license texts are
@@ -76,7 +115,7 @@ in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 | Ported from                                                                    | What                                                | License                                                                              |
 | ------------------------------------------------------------------------------ | --------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | [react-pdf](https://github.com/diegomura/react-pdf)                            | Elements, props, styles, layout, text and rendering | MIT, Copyright (c) 2017-present Diego Muracciole                                     |
-| [pdfkit](https://github.com/foliojs/pdfkit)                                    | The PDF writer, standard fonts and image embedding  | MIT, Copyright (c) 2014 Devon Govett                                                 |
+| [pdfkit](https://github.com/foliojs/pdfkit)                                    | The PDF writer, fonts and image embedding           | MIT, Copyright (c) 2014 Devon Govett                                                 |
 | [png-js](https://github.com/foliojs/png.js)                                    | PNG decoding                                        | MIT, Copyright (c) 2017 Devon Govett                                                 |
 | [color-string](https://github.com/Qix-/color-string)                           | Color parsing                                       | MIT, Copyright (c) 2011 Heather Arthur                                               |
 | [color-name](https://github.com/colorjs/color-name)                            | Named colors                                        | MIT, Copyright (c) 2015 Dmitry Ivanov                                                |

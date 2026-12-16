@@ -6,9 +6,9 @@ import * as Cache from 'effect/Cache';
 import * as Effect from 'effect/Effect';
 
 import type { ImageCandidate, ImageSet } from '../Pdf.ts';
-import type { ImageRequest, ImageSource } from '../PdfAssets.ts';
+import type { AssetRequest, AssetInput } from '../PdfAssets.ts';
 import { AssetError, AssetSource, Assets, CorruptError, UnsupportedError } from '../PdfAssets.ts';
-import { owned, reasonOf } from './bytes.ts';
+import { dataUrlPrefix, decodeBase64, owned } from './bytes.ts';
 import { decodeError } from './image/error.ts';
 import type { DecodeError } from './image/error.ts';
 import { embedJpeg, isJpeg, parseJpeg } from './image/jpeg.ts';
@@ -89,7 +89,7 @@ const parseSizes = (sizes: string | number | undefined, container: number) => {
 
 const isSet = (src: ImageSrc): src is ImageSet => typeof src === 'object' && 'srcSet' in src;
 
-const sourceOf = (src: ImageSrc, pageWidth: number): ImageSource =>
+const sourceOf = (src: ImageSrc, pageWidth: number): AssetInput =>
   isSet(src) ? select(src.srcSet, parseSizes(src.sizes, pageWidth) || pageWidth).src : src;
 
 type Format = 'png' | 'jpeg';
@@ -149,9 +149,7 @@ const decode = (
 
 const dataUrl = (uri: string) =>
   Effect.gen(function* () {
-    const source = AssetSource.DataUrl({
-      prefix: uri.slice(0, uri.indexOf(',') + 1 || 32).slice(0, 48),
-    });
+    const source = AssetSource.DataUrl({ prefix: dataUrlPrefix(uri) });
     const match = /^data:image\/([a-zA-Z+]*);base64,([^"]*)/.exec(uri);
     if (match === null) {
       return yield* new AssetError({
@@ -166,30 +164,22 @@ const dataUrl = (uri: string) =>
         reason: new UnsupportedError({ message: `${match[1] ?? ''} images aren't supported` }),
       });
     }
-    const binary = yield* Effect.try({
-      try: () => atob(match[2] ?? ''),
-      catch: (cause) =>
-        new AssetError({ source, reason: new CorruptError({ message: reasonOf(cause), cause }) }),
-    });
-    return yield* decode(
-      Uint8Array.from(binary, (char) => char.charCodeAt(0)),
-      source,
-      format,
+    const bytes = yield* Effect.mapError(
+      Effect.fromResult(decodeBase64(match[2] ?? '')),
+      ({ message }) => new AssetError({ source, reason: new CorruptError({ message }) }),
     );
+    return yield* decode(bytes, source, format);
   });
 
-const requestOf = (source: string | ImageRequest): ImageRequest => {
-  const {
-    uri,
-    method = 'GET',
-    headers = {},
-    body,
-    credentials,
-  } = typeof source === 'string' ? { uri: source } : source;
-  return { uri, method, headers, body, credentials };
-};
+const requestOf = (source: string | AssetRequest): AssetRequest => ({
+  method: 'GET',
+  headers: {},
+  body: undefined,
+  credentials: undefined,
+  ...(typeof source === 'string' ? { uri: source } : source),
+});
 
-const load = (request: ImageRequest) => {
+const load = (request: AssetRequest) => {
   return request.uri.startsWith('data:')
     ? dataUrl(request.uri)
     : Effect.flatMap(
@@ -214,7 +204,7 @@ export interface ImageLoader {
 
 export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* () {
   const loads = yield* Cache.make({ lookup: load, capacity: Number.MAX_SAFE_INTEGER });
-  const imageOf = (source: ImageSource) =>
+  const imageOf = (source: AssetInput) =>
     source instanceof Uint8Array
       ? decode(source, AssetSource.Bytes())
       : Cache.get(loads, requestOf(source));

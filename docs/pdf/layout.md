@@ -34,9 +34,20 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   shares one list of them. `shapeOutside` resolves against the float's box, and `clear` moves a
   box and the siblings after it down, growing the parent, a page included, by as much. An empty
   text after a float, which react-pdf hangs on, is laid out empty.
-- Fonts are the 12 standard fonts react-pdf can use: Helvetica, Times and Courier, each regular,
-  bold, italic and bold italic. Their metrics and kerning are pdfkit's pre-converted tables, ported
+- Fonts are font files, loaded by [`PdfAssets.layerFonts`](assets.md#fonts), and the 12 standard fonts
+  react-pdf can use: Helvetica, Times and Courier, each regular, bold, italic and bold italic. Both
+  are a `Font`, so layout doesn't tell them apart. The standard fonts' metrics and kerning are pdfkit's pre-converted tables, ported
   as data. A character outside the WinAnsi encoding has no glyph, as in react-pdf.
+- Each character takes the first font in the text's `fontFamily`, then Helvetica, that has it, as in
+  react-pdf. Where that changes the font inside a word, the line never breaks between the two fonts;
+  react-pdf hyphenates there, splitting `₹500` into `₹-` and `500`. A nested text with families of
+  its own uses them from its first character, where react-pdf can draw that character with the
+  wrong font.
+- Marks are placed where the font says. react-pdf drops a mark's height and scales its horizontal
+  offset twice, so it draws marks over the wrong part of a letter. Justifying and letter spacing add
+  no room between a letter and a mark with no width of its own; react-pdf's letter spacing does.
+- Everything measured in a font's units is scaled by its em: react-pdf raises a `super` text too
+  far, and lowers a `sub` one, in a font whose em isn't 1000 units.
 - Text ports react-pdf's text engine for left-to-right text: Knuth–Plass line breaking,
   justification, decoration and truncation. Built-ins replace its Unicode libraries:
   - text direction is always left to right, so right-to-left text renders left to right;
