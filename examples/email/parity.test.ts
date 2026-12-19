@@ -24,6 +24,13 @@ const twins: Record<keyof typeof props, ReactElement> = {
   digest: createElement(Digest, props.digest),
 };
 
+const headingsAsWritten = {
+  selectors: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map((selector) => ({
+    selector,
+    options: { uppercase: false },
+  })),
+};
+
 const comparable = (html: string) =>
   html
     .replaceAll(/<!--(?:\$|\/\$|html|head|body| )-->/gu, '')
@@ -49,7 +56,10 @@ describe('the examples render as their react-email twins do', () => {
       Effect.gen(function* () {
         const text = yield* example.text;
         const expected = yield* Effect.promise(() =>
-          render(twins[example.name], { plainText: true }),
+          render(twins[example.name], {
+            plainText: true,
+            htmlToTextOptions: headingsAsWritten,
+          }),
         );
         assert.strictEqual(text, expected);
       }),

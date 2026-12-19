@@ -110,15 +110,16 @@ export const render = Effect.fnUntraced(function* <
  * client does:
  *
  * - Paragraphs, headings, lists, tables and block quotes are a blank line
- *   apart, with two blank lines before an `h1`, `h2` or `h3`. Headings are
- *   in capitals. Each table cell starts a line.
+ *   apart, with two blank lines before an `h1`, `h2` or `h3`. Each table
+ *   cell starts a line.
  * - `div`, `section`, `article`, `aside`, `header`, `footer`, `main`, `nav`
  *   and `form` have one line break before and after.
  * - A list item starts with ` * `, or with its number in an ordered list.
  *   A block quote's lines start with `> `.
  * - A link is its text, then its URL unless the URL is the text. A
- *   `mailto:` URL is written without `mailto:`, and a URL that starts with
- *   `#` is left out.
+ *   `mailto:` URL is written without `mailto:`. A `tel:` URL is left out
+ *   when the text shows the same number, however it is spaced, and no other
+ *   digits. A URL that starts with `#` is left out.
  * - `<hr>` is 40 dashes, and `<br>` a line break. Whitespace in `<pre>` is
  *   kept.
  * - Images, Outlook-only markup from `h.mso`, and any element with

@@ -36,6 +36,12 @@ each email, so a cache would fill without ever hitting.
 ## Differences from react-email
 
 - An email has one `<title>`: see [Head](head.md#preview-and-title).
+- Headings in the plain text keep their case, where react-email writes them in capitals. Capitals lose
+  how the heading was written, and a caller can't restore it from the text.
+- The plain text leaves out a `tel:` URL when it adds nothing to the link's words, as any URL equal to its
+  words is left out. Only what is dialed is compared, the digits, `*` and `#`, since people space
+  numbers differently. Words that show less than the URL, such as "Call us" or a number without its
+  country code, keep it, and so do words with other digits.
 - A root that isn't `<body>` is put in a `<body>`, where react-email writes none.
 - `Column` writes no `data-id="__react-email-column"`: nothing reads it.
 - A `<style>`, `<script>`, `<title>` or `<textarea>` is written with only its text, children's text
@@ -101,14 +107,14 @@ two parts can disagree when what they read changes in between. `render` and `pla
 callers that want one part.
 
 For ordinary templates, the text is what react-email's default `toPlainText` (html-to-text with
-react-email's selectors) gives for the HTML `render` writes. `src/internal/plainText.ts` is a
-line-by-line port of react-email's in-house `unstableToPlainText` in
+react-email's selectors) gives for the HTML `render` writes, apart from headings and phone links:
+[Differences](#differences-from-react-email). `src/internal/plainText.ts` is a line-by-line port of react-email's in-house `unstableToPlainText` in
 `packages/render/src/shared/utils/`, which approximates html-to-text, walking the rendered tree in
 place of parsed HTML. It puts right where that port differs from html-to-text:
 
-- Headings are in capitals, and `h4` to `h6` have one blank line before them, not two.
-- A link's URL is left out when it equals the link's words joined without spaces, before capitals.
-  The URL is trimmed.
+- `h4` to `h6` have one blank line before them, not two.
+- A link's URL is left out when it equals the link's words joined without spaces. The URL is
+  trimmed.
 - An empty list writes nothing.
 - `div`, `section`, `article`, `aside`, `header`, `footer`, `main`, `nav` and `form` have one line
   break before and after, not two.
@@ -127,4 +133,5 @@ between inline elements. Run a formatter over the string to read it.
 
 Tests take their expected output from react-email's spec snapshots, or from rendering the same email
 with the react-email version in the workspace catalog, and remove React's markers. Plain-text tests
-take theirs from react-email's `toPlainText` run on the HTML `render` writes for the same template.
+take theirs from react-email's `toPlainText`, with capitals turned off for headings, run on the HTML
+`render` writes for the same template.

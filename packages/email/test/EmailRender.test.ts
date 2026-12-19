@@ -552,7 +552,7 @@ describe('plainText', () => {
       );
       assert.strictEqual(
         plain,
-        'WELCOME, ADA\n\nThanks for signing up. Really.\n\nConfirm https://example.com/confirm\n\n----------------------------------------\n\nOr visit https://example.com or mail us a@b.c.',
+        'Welcome, Ada\n\nThanks for signing up. Really.\n\nConfirm https://example.com/confirm\n\n----------------------------------------\n\nOr visit https://example.com or mail us a@b.c.',
       );
     }),
   );
@@ -677,11 +677,11 @@ describe('plainText', () => {
           h.table(h.tbody(h.tr(h.td('a'), h.td('b')), h.tr(h.th('c')))),
         ),
       );
-      assert.strictEqual(plain, 'ONE\n\n\nTWO\n\npara\n\na\nb\nc');
+      assert.strictEqual(plain, 'One\n\n\nTwo\n\npara\n\na\nb\nc');
     }),
   );
 
-  it.effect('writes headings in capitals, but not their link URLs', () =>
+  it.effect('writes headings as they are, with their link URLs', () =>
     Effect.gen(function* () {
       const plain = yield* text((h) =>
         h.body(
@@ -699,7 +699,7 @@ describe('plainText', () => {
       );
       assert.strictEqual(
         plain,
-        'HI THERE LINK TEXT https://x.y/Path\n\nSTRASSE É\n\n\nHTTPS://X.Y\n\n\nA\nB\n\nafter',
+        'Hi there Link Text https://x.y/Path\n\nstraße é\n\n\nhttps://x.y\n\n\na\nb\n\nafter',
       );
     }),
   );
@@ -730,7 +730,39 @@ describe('plainText', () => {
           h.h2(h.a.attr('href', 'https://x.y/A').children('https://x.y/A')),
         ),
       );
-      assert.strictEqual(plain, 'a b lead https://x.y\n\n\nHTTPS://X.Y/A');
+      assert.strictEqual(plain, 'a b lead https://x.y\n\n\nhttps://x.y/A');
+    }),
+  );
+
+  it.effect("leaves out a phone URL that adds nothing to the link's words", () =>
+    Effect.gen(function* () {
+      for (const [href, words] of [
+        ['tel:+12025550143', '+1 (202) 555-0143'],
+        ['tel:+44-20-7946-0958', 'Call +44 20 7946 0958'],
+        ['TEL:112', '112'],
+        ['tel:*100#', 'Dial *100#'],
+      ] as const) {
+        const plain = yield* text((h) => h.body(h.p(h.a.attr('href', href).children(words))));
+        assert.strictEqual(plain, words);
+      }
+    }),
+  );
+
+  it.effect("keeps a phone URL that says more than the link's words", () =>
+    Effect.gen(function* () {
+      for (const [href, words] of [
+        ['tel:+12025550143', 'Call us'],
+        ['tel:+12025550143', '(202) 555-0143'],
+        ['tel:+12025550143', '+1 202 555 0144'],
+        ['tel:+12025550143;ext=42', '+1 202 555 0143'],
+        ['tel:+442079460958', '020 7946 0958'],
+        ['tel:*100#', 'Dial 100'],
+        ['tel:+112', 'Press 0'],
+        ['https://x.y/112', '112'],
+      ] as const) {
+        const plain = yield* text((h) => h.body(h.p(h.a.attr('href', href).children(words))));
+        assert.strictEqual(plain, `${words} ${href}`);
+      }
     }),
   );
 

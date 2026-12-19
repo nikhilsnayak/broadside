@@ -2,6 +2,15 @@
 
 Every package shares one version. Each section lists what changed for users, by package.
 
+## 0.2.0
+
+- `@broadside/email`:
+  - **Breaking:** `EmailRender.plainText` and `renderParts` write headings as they are in the template,
+    not in capitals.
+  - **Breaking:** the plain text leaves out a `tel:` URL when the link's text shows the same number, so
+    `+1 (202) 555-0143` linked to `tel:+12025550143` is written once. A link such as "Call us" keeps
+    it.
+
 ## 0.1.0
 
 First release.

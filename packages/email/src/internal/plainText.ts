@@ -56,8 +56,6 @@ const TAG_BLOCKS: Readonly<Record<string, Block>> = {
   th: { open: 1, close: 1 },
 };
 
-const UPPERCASE_TAGS: ReadonlySet<string> = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
-
 interface OpenBlock {
   readonly block: Block;
   readonly text: Array<string>;
@@ -77,7 +75,6 @@ interface WalkFrame {
   readonly children: ReadonlyArray<INode>;
   index: number;
   readonly pre: boolean;
-  readonly uppercase: boolean;
   readonly opened: boolean;
   readonly anchor: Array<string> | undefined;
   readonly orderedList: OrderedList | undefined;
@@ -85,6 +82,13 @@ interface WalkFrame {
 
 const attribute = (node: ITag, name: string): string | undefined =>
   Object.entries(node.attrs).find(([key]) => key.toLowerCase() === name)?.[1];
+
+const dialed = (value: string): string => value.replaceAll(/[^\d*#]/gu, '');
+
+const showsNumber = (text: string, href: string): boolean => {
+  const number = dialed(href);
+  return /^tel:/iu.test(href) && number.length > 0 && dialed(text) === number;
+};
 
 export const plainText = (tree: ReadonlyArray<Renderer.ServerNode>): string => {
   const blocks: Array<OpenBlock> = [
@@ -97,7 +101,6 @@ export const plainText = (tree: ReadonlyArray<Renderer.ServerNode>): string => {
       children: roots(tree),
       index: 0,
       pre: false,
-      uppercase: false,
       opened: false,
       anchor: undefined,
       orderedList: undefined,
@@ -106,7 +109,7 @@ export const plainText = (tree: ReadonlyArray<Renderer.ServerNode>): string => {
 
   const top = (): OpenBlock => blocks.at(-1)!;
 
-  const writeWord = (value: string, uppercase: boolean): void => {
+  const writeWord = (value: string): void => {
     const block = top();
     if (block.stash > 0) {
       block.text.push('\n'.repeat(block.stash));
@@ -115,7 +118,7 @@ export const plainText = (tree: ReadonlyArray<Renderer.ServerNode>): string => {
     }
     block.stash = 0;
     block.space = false;
-    block.text.push(uppercase ? value.toUpperCase() : value);
+    block.text.push(value);
   };
 
   const enterNode = (node: INode, frame: WalkFrame): void => {
@@ -123,7 +126,7 @@ export const plainText = (tree: ReadonlyArray<Renderer.ServerNode>): string => {
       if (frame.pre) {
         if (node.text.length > 0) {
           anchors.forEach((anchor) => anchor.push(node.text));
-          writeWord(node.text, frame.uppercase);
+          writeWord(node.text);
         }
       } else {
         node.text.split(WHITESPACE_RUN).forEach((segment, index) => {
@@ -134,7 +137,7 @@ export const plainText = (tree: ReadonlyArray<Renderer.ServerNode>): string => {
             top().space = true;
           } else {
             anchors.forEach((anchor) => anchor.push(segment));
-            writeWord(segment, frame.uppercase);
+            writeWord(segment);
           }
         });
       }
@@ -196,7 +199,7 @@ export const plainText = (tree: ReadonlyArray<Renderer.ServerNode>): string => {
     }
 
     if (node.tag === 'hr') {
-      writeWord('-'.repeat(40), false);
+      writeWord('-'.repeat(40));
     } else if (node.tag === 'br') {
       top().space = false;
       top().text.push('\n');
@@ -212,7 +215,6 @@ export const plainText = (tree: ReadonlyArray<Renderer.ServerNode>): string => {
       children,
       index: 0,
       pre: frame.pre || node.tag === 'pre',
-      uppercase: frame.uppercase || UPPERCASE_TAGS.has(node.tag),
       opened: block !== undefined,
       anchor,
       orderedList,
@@ -257,11 +259,11 @@ export const plainText = (tree: ReadonlyArray<Renderer.ServerNode>): string => {
       const href = written('a', 'href', raw) ? raw.replace(/^mailto:/u, '') : '';
       if (href.length > 0 && !href.startsWith('#')) {
         const anchorText = frame.anchor.join('');
-        if (anchorText !== href) {
+        if (anchorText !== href && !showsNumber(anchorText, href)) {
           if (anchorText.length > 0) {
             top().space = true;
           }
-          writeWord(href, false);
+          writeWord(href);
         }
       }
     }
