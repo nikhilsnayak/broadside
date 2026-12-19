@@ -1,6 +1,6 @@
 {
   "name": "@broadside/email",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Email templates for effect/ui: an email vocabulary, head entries and a renderer to HTML and plain text",
   "keywords": [
     "effect",
