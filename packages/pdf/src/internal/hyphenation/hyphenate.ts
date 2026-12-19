@@ -161,6 +161,8 @@ const afterDash = /(?<=[^-]-)(?=[^-])/;
 
 export type Hyphenate = (word: string) => ReadonlyArray<string>;
 
+export const splitAtDashes: Hyphenate = (word) => word.replaceAll(softHyphen, '').split(afterDash);
+
 export const hyphenator = (): Hyphenate => {
   const cache = new Map<string, ReadonlyArray<string>>();
   const syllables = (word: string): ReadonlyArray<string> => {

@@ -109,6 +109,19 @@ it draws. The standard fonts cover Western European languages, and the symbols `
 built in. Any other character, such as `Ł` or an emoji, fails the render with
 `PdfRender.CharacterError` unless a loaded font has it.
 
+Load fonts for the languages your text is in. For text you can't predict, such as customers' names,
+`missingCharacter` draws a replacement instead of failing:
+
+```ts
+PdfRender.render(Invoice, { number: 42 }, { missingCharacter: '?' });
+```
+
+## Hyphenation
+
+Text is hyphenated in English. `hyphens: 'none'` keeps words whole in every text inside the element it
+is set on, such as a page: `h.page.style({ hyphens: 'none' })`. A text's `hyphenationCallback` prop
+splits its words your own way.
+
 ## Cloudflare Workers
 
 `PdfRender.render` works in a Worker as it does elsewhere, with no setup:

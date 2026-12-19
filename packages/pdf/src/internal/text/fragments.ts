@@ -7,6 +7,7 @@ import { black } from '../color.ts';
 import type { FontStack } from '../fonts.ts';
 import type { LoadedImage } from '../images.ts';
 import type { Resolved } from '../style.ts';
+import { coverFragments } from './coverage.ts';
 import { objectReplacement } from './run.ts';
 import type { Attributes } from './run.ts';
 import type { Fragment } from './string.ts';
@@ -109,7 +110,7 @@ const fragmentsOf = (
     link: inline.link,
     align: style.textAlign || 'left',
   };
-  const fragments = inline.children.flatMap((child): ReadonlyArray<Fragment> => {
+  return inline.children.flatMap((child): ReadonlyArray<Fragment> => {
     if (typeof child === 'string') {
       return [{ string: transformText(child, style.textTransform), attributes }];
     }
@@ -130,8 +131,11 @@ const fragmentsOf = (
     }
     return fragmentsOf(child, fontStack, level + 1);
   });
-  return splitEmojis(ignoreChars(fragments));
 };
 
-export const fragments = (inline: Inline, fontStack: FontStack): ReadonlyArray<Fragment> =>
-  fragmentsOf(inline, fontStack, 0);
+export const fragments = (
+  inline: Inline,
+  fontStack: FontStack,
+  missingCharacter: string | undefined,
+): ReadonlyArray<Fragment> =>
+  splitEmojis(ignoreChars(coverFragments(fragmentsOf(inline, fontStack, 0), missingCharacter)));

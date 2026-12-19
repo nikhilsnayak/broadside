@@ -1,11 +1,13 @@
 // Ported from react-pdf's textkit (packages/textkit/src: layout, engines/fontSubstitution,
 // engines/textDecoration, paragraph), MIT License, Copyright (c) 2017-present Diego Muracciole.
 
-import type { TextProps } from '../../Pdf.ts';
+import type { Style, TextProps } from '../../Pdf.ts';
 import { CharacterError } from '../../PdfRender.ts';
 import { black } from '../color.ts';
 import type { Font, Position } from '../font.ts';
+import { splitAtDashes } from '../hyphenation/hyphenate.ts';
 import type { Hyphenate } from '../hyphenation/hyphenate.ts';
+import { control, findFont, keepsFont } from './coverage.ts';
 import { lineRects } from './exclusion.ts';
 import type { Exclusion } from './exclusion.ts';
 import { justify } from './justify.ts';
@@ -29,6 +31,7 @@ export interface Container {
 
 export interface Options {
   readonly hyphenate: Hyphenate;
+  readonly hyphens?: Style['hyphens'];
   readonly hyphenationCallback?: TextProps['hyphenationCallback'];
   readonly hyphenationPenalty?: TextProps['hyphenationPenalty'];
 }
@@ -74,26 +77,16 @@ const splitParagraphs = (target: Paragraph): ReadonlyArray<Paragraph> => {
   return paragraphs;
 };
 
-const control = /\p{Cc}/u;
-
 const pickFont = (
   codePoint: number,
   { font: stack = [], attachment }: Run.Attributes,
   last: Font | undefined,
   text: string,
 ): Font | undefined => {
-  if (codePoint === 0xad) {
+  if (keepsFont(codePoint, last)) {
     return last;
   }
-  const variation =
-    (codePoint >= 0x180b && codePoint <= 0x180d) ||
-    codePoint === 0x180f ||
-    (codePoint >= 0xfe00 && codePoint <= 0xfe0f) ||
-    (codePoint >= 0xe0100 && codePoint <= 0xe01ef);
-  if (variation && last !== undefined) {
-    return last;
-  }
-  const found = [...stack, last].find((font) => font?.hasGlyph(codePoint));
+  const found = findFont(codePoint, stack, last);
   const character = String.fromCodePoint(codePoint);
   if (found === undefined && !attachment && !control.test(character)) {
     throw new CharacterError({ character, text: text.trim() });
@@ -198,12 +191,14 @@ const continuesWord = (
   first: AttributedString.Syllable,
   around: ReadonlyArray<Run.Run | undefined>,
   source: Paragraph,
+  whole: boolean,
 ) => {
   return (
     last.string.trim() !== '' &&
     first.string.trim() !== '' &&
-    around.some((run) => run !== undefined && usesFallback(run, source)) &&
-    !around.some(isUnhyphenated)
+    !around.some(isUnhyphenated) &&
+    (around.some((run) => run !== undefined && usesFallback(run, source)) ||
+      (whole && !around.some((run) => run?.attributes.attachment)))
   );
 };
 
@@ -213,33 +208,40 @@ const wrapWords =
     const syllables: Array<AttributedString.Syllable> = [];
     const fragments: Array<Run.Run & { readonly string: string }> = [];
     let offset = 0;
+    const whole = options.hyphens === 'none' && options.hyphenationCallback === undefined;
     for (const [index, run] of target.runs.entries()) {
       const unhyphenated = isUnhyphenated(run);
       const fallback = unhyphenated ? splitIdeographs : options.hyphenate;
-      const hyphenate = options.hyphenationCallback ?? fallback;
-      const defaultHyphen = unhyphenated ? null : '-';
+      const hyphenate =
+        options.hyphenationCallback ?? (whole && !unhyphenated ? splitAtDashes : fallback);
+      const defaultHyphen = unhyphenated || whole ? null : '-';
       const words = target.string
         .slice(run.start, run.end)
         .split(/([ ]+)/g)
         .filter(Boolean);
       let string = '';
       for (const word of words) {
-        const parts = hyphenate(word, fallback).map((part): AttributedString.Syllable => {
+        const split = hyphenate(word, fallback).map((part): AttributedString.Syllable => {
           const { string: text, hyphen } = typeof part === 'string' ? { string: part } : part;
           return {
             string: text.replaceAll('\u00ad', ''),
             hyphen: hyphenOf(text, hyphen, defaultHyphen),
           };
         });
+        const parts = whole ? split.filter((part) => part.string !== '') : split;
         const [first, ...rest] = parts;
         const last = syllables.at(-1);
         if (
           string === '' &&
           first &&
           last &&
-          continuesWord(last, first, [target.runs[index - 1], run], source)
+          continuesWord(last, first, [target.runs[index - 1], run], source, whole)
         ) {
-          syllables.splice(-1, 1, { ...first, string: last.string + first.string }, ...rest);
+          const joint = last.string + first.string;
+          const joined = whole
+            ? splitAtDashes(joint).map((part) => ({ string: part, hyphen: null }))
+            : [{ ...first, string: joint }];
+          syllables.splice(-1, 1, ...joined, ...rest);
         } else {
           syllables.push(...parts);
         }

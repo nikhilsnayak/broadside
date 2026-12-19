@@ -5,7 +5,8 @@ import type { Pdf } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 
-import { render } from './utils/render.ts';
+import { drawsTheSame, render } from './utils/render.ts';
+import type { Template } from './utils/render.ts';
 
 const draw = (style: Pdf.Style, text: string) =>
   render((h) => h.document.children(h.page.children(h.text.style(style).children(text))));
@@ -136,6 +137,142 @@ describe('characters outside WinAnsi that Intl writes', () => {
   );
 });
 
+describe('the missingCharacter option', () => {
+  const replacing = (view: Template, missingCharacter = '?') =>
+    render(view, { compress: false, missingCharacter });
+  const sentence =
+    (text: string): Template =>
+    (h) =>
+      h.document.children(h.page.children(h.text(text)));
+
+  it.effect('is drawn once for each character as a reader sees it', () =>
+    Effect.gen(function* () {
+      for (const [written, drawn] of [
+        ['東京 Kraków–Łódź ☀', '?? Kraków–?ód? ?'],
+        ['क्षि', '?'],
+        ['👨‍👩‍👧', '?'],
+        ['Łukasz', '?ukasz'],
+      ] as const) {
+        yield* drawsTheSame(replacing(sentence(written)), render(sentence(drawn)));
+      }
+    }),
+  );
+
+  it.effect('leaves characters the fonts have, and invisible ones, as they are', () =>
+    Effect.gen(function* () {
+      for (const text of [
+        'Zoë paid ₹500 – 5\u{2009}€',
+        '\u{2066}©\u{fe0f}\u{2069}a\u{200b}b\tc\nd',
+        'co\u{ad}op',
+      ]) {
+        yield* drawsTheSame(replacing(sentence(text)), render(sentence(text)));
+      }
+    }),
+  );
+
+  it.effect('leaves a letter and its mark that a loaded font has', () =>
+    Effect.gen(function* () {
+      const bytes = yield* notoSans;
+      const fonts = PdfAssets.layerFonts({ Sans: { normal: { 400: bytes } } });
+      const marked: Template = (h) =>
+        h.document.children(h.page.style({ fontFamily: 'Sans' }).children(h.text('X\u{302} pay')));
+      yield* drawsTheSame(
+        replacing(marked).pipe(Effect.provide(fonts)),
+        render(marked).pipe(Effect.provide(fonts)),
+      );
+    }),
+  );
+
+  it.effect('leaves a character drawn in the font of the text before it', () =>
+    Effect.gen(function* () {
+      const bytes = yield* notoSans;
+      const fonts = PdfAssets.layerFonts({ Sans: { normal: { 400: bytes } } });
+      const nested =
+        (first: string, second: string): Template =>
+        (h) =>
+          h.document.children(
+            h.page
+              .style({ fontFamily: 'Sans' })
+              .children(
+                h.text.children(first, h.text.style({ fontFamily: 'Helvetica' }).children(second)),
+              ),
+          );
+      const draws = (actual: Template, expected: Template) =>
+        drawsTheSame(replacing(actual), render(expected)).pipe(Effect.provide(fonts));
+      yield* draws(nested('Ł ', 'Ły'), nested('Ł ', 'Ły'));
+      yield* draws(nested('Ł\n', 'Ły'), nested('Ł\n', '?y'));
+    }),
+  );
+
+  it.effect('replaces a letter and its mark together when no font has them', () =>
+    drawsTheSame(replacing(sentence('Zoe\u{308} x\u{308}')), render(sentence('Zoë ?'))),
+  );
+
+  it.effect('keeps the styles of nested texts when its length differs', () =>
+    Effect.gen(function* () {
+      const nested =
+        (first: string, second: string): Template =>
+        (h) =>
+          h.document.children(
+            h.page.children(
+              h.text.children(
+                `${first} and `,
+                h.text.style({ fontWeight: 'bold', color: 'red' }).children(second),
+                ' after',
+              ),
+            ),
+          );
+      yield* drawsTheSame(replacing(nested('☀', '東京'), '[?]'), render(nested('[?]', '[?][?]')));
+    }),
+  );
+
+  it.effect('is drawn in a dynamic text and a dynamic view', () =>
+    Effect.gen(function* () {
+      const dynamic =
+        (text: string): Template =>
+        (h) =>
+          h.document.children(
+            h.page.children(
+              h.text.props({ render: () => text }),
+              h.view.props({ render: () => h.text(text) }),
+            ),
+          );
+      yield* drawsTheSame(replacing(dynamic('東京')), render(dynamic('??')));
+    }),
+  );
+
+  it.effect('can be a built-in currency symbol', () =>
+    drawsTheSame(replacing(sentence('東'), '₹'), render(sentence('₹'))),
+  );
+
+  it.effect('fails the render when no font has it', () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(replacing(sentence('東京'), '☃'));
+      assert.instanceOf(error, PdfRender.CharacterError);
+      assert.strictEqual(error.character, '☃');
+    }),
+  );
+});
+
+describe('a letter stored apart from its mark', () => {
+  const sentence =
+    (text: string): Template =>
+    (h) =>
+      h.document.children(h.page.children(h.text(text)));
+
+  it.effect('is drawn as one character when only that is in a font', () =>
+    drawsTheSame(render(sentence('Zoe\u{308} A\u{30a}s')), render(sentence('Zoë Ås'))),
+  );
+
+  it.effect('fails the render when no font has either form', () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(render(sentence('x\u{308}')));
+      assert.instanceOf(error, PdfRender.CharacterError);
+      assert.strictEqual(error.character, '\u{308}');
+    }),
+  );
+});
+
 describe('characters no font has', () => {
   it.effect('fail the render, naming the character and its text', () =>
     Effect.gen(function* () {
@@ -153,7 +290,7 @@ describe('characters no font has', () => {
   it.effect('draw nothing when they are invisible', () =>
     Effect.gen(function* () {
       const plain = yield* draw({}, '©ab');
-      const marked = yield* draw({}, '⁦©️a ​b﻿ ');
+      const marked = yield* draw({}, '\u{2066}©\u{fe0f}a\u{2028}\u{200b}b\u{feff}\u{2028}');
       assert.strictEqual(codes(marked), codes(plain));
     }),
   );

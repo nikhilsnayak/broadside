@@ -116,11 +116,17 @@ export type Length = number | string;
  * `maxLines` drops the lines after it, and `textOverflow: "ellipsis"` ends a
  * cut text with an ellipsis.
  *
- * Children inherit `color`, the font, `letterSpacing`, `lineHeight`,
- * `opacity`, `textAlign`, `textDecoration` and `textTransform` unless they
- * set their own, and a nested `text` inherits `backgroundColor` too. A
- * `link` passes on all but `backgroundColor`, so text in a link has no
- * background unless a `text` inside the link sets one.
+ * `hyphens: "none"` keeps words whole: a line breaks only at spaces, after a
+ * hyphen the text has and between Chinese or Japanese characters, and soft
+ * hyphens are ignored. It is `"auto"` by default, which hyphenates English.
+ * A `text`'s `hyphenationCallback` is used whatever `hyphens` is, and a nested
+ * `text` follows the `text` it is in.
+ *
+ * Children inherit `color`, the font, `hyphens`, `letterSpacing`,
+ * `lineHeight`, `opacity`, `textAlign`, `textDecoration` and
+ * `textTransform` unless they set their own, and a nested `text` inherits
+ * `backgroundColor` too. A `link` passes on all but `backgroundColor`, so
+ * text in a link has no background unless a `text` inside the link sets one.
  *
  * @stability experimental
  * @category styles
@@ -243,6 +249,7 @@ export interface Style {
   readonly fontSize?: Length | undefined;
   readonly fontStyle?: 'normal' | 'italic' | undefined;
   readonly fontWeight?: FontWeight | undefined;
+  readonly hyphens?: 'auto' | 'none' | undefined;
   readonly letterSpacing?: Length | undefined;
   readonly lineHeight?: Length | undefined;
   readonly maxLines?: number | undefined;
@@ -798,7 +805,8 @@ export class DocumentElement<out Msg, out R = never> extends PropsElement<
  *
  * `hyphenationCallback` splits a word into the parts a line may break
  * between. It receives the word and the built-in hyphenation, which splits
- * with American English patterns and is used when the prop isn't set. A part
+ * with American English patterns and is used when the prop isn't set, unless
+ * the `hyphens` style is `"none"`. A part
  * is a string, followed by a hyphen when a line breaks after it unless it ends
  * in `-`, or `{ string, hyphen }`, where `hyphen: null` breaks without one.
  *

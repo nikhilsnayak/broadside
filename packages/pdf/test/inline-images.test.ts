@@ -6,7 +6,8 @@ import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 
-import { fixed, matchesFixture, render } from './utils/render.ts';
+import { drawsTheSame, fixed, matchesFixture, render } from './utils/render.ts';
+import type { Template } from './utils/render.ts';
 
 const assets = Layer.succeed(PdfAssets.Assets, {
   load: ({ uri }) =>
@@ -210,4 +211,20 @@ describe('images inside text', () => {
       assert.match(pdf, /\/Dest \[\d+ 0 R \/XYZ 20 230 0\]\n\/Parent \d+ 0 R\n\/Title \(Icon\)/);
     }).pipe(Effect.provide(assets)),
   );
+});
+
+describe('images inside text with missingCharacter', () => {
+  it.effect('are drawn, in static and dynamic texts', () => {
+    const view: Template = (h) =>
+      h.document.children(
+        page(h).children(
+          h.text.children('before ', img(h, 'rgb8.png'), ' after'),
+          h.text.props({ render: () => h.text.children(img(h, 'rgb8.png'), ' after') }),
+        ),
+      );
+    return drawsTheSame(
+      render(view, { compress: false, missingCharacter: '?' }),
+      render(view),
+    ).pipe(Effect.provide(assets));
+  });
 });

@@ -87,6 +87,7 @@ const keywordKeys = [
   'justifyContent',
   'fontFamily',
   'fontStyle',
+  'hyphens',
   'textAlign',
   'textDecorationStyle',
   'textOverflow',

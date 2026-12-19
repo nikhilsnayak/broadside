@@ -10,7 +10,8 @@ The references are react-pdf's `render` package and the parts of pdfkit it drive
   `Effect<Uint8Array<ArrayBuffer>, RenderError | PdfAssets.AssetError | CharacterError, R>`: the
   finished file, in the type `Response` and `Blob` take. It waits for everything and fails as
   [`EmailRender.render`](../email/rendering.md#waiting-and-failure) does.
-  `compress`, on by default, compresses the content streams.
+  `compress`, on by default, compresses the content streams. `missingCharacter` is in
+  [Layout](layout.md).
 - Each render is a `PdfRender.render` span. Email renders have
   [none](../email/rendering.md#tracing): there a span is a measurable part of the time, while a PDF
   takes tens of milliseconds.

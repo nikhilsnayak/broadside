@@ -150,6 +150,7 @@ export interface Paragraph {
   readonly hyphenation: Hyphenation;
   readonly hyphenate: Hyphenate;
   readonly fontStack: FontStack;
+  readonly missingCharacter: string | undefined;
   readonly bookmarks: ReadonlyArray<OutlineEntry>;
 }
 
@@ -196,6 +197,7 @@ const inheritable = [
   'fontSize',
   'fontStyle',
   'fontWeight',
+  'hyphens',
   'letterSpacing',
   'opacity',
   'textDecoration',
@@ -267,10 +269,11 @@ export interface Scope {
   readonly container: Container;
   readonly hyphenate: Hyphenate;
   readonly fontStack: FontStack;
+  readonly missingCharacter: string | undefined;
 }
 
 export const paragraphOf = (
-  { container, hyphenate, fontStack }: Scope,
+  { container, hyphenate, fontStack, missingCharacter }: Scope,
   hyphenation: Hyphenation,
   children: ReadonlyArray<Phrase>,
   style: Resolved,
@@ -279,6 +282,7 @@ export const paragraphOf = (
   hyphenation,
   hyphenate,
   fontStack,
+  missingCharacter,
   bookmarks: bookmarksOf(children),
 });
 
@@ -514,7 +518,7 @@ const typeset = (
   exclusions: ReadonlyArray<Exclusion> = [],
 ) =>
   layoutText(
-    fromFragments(fragments(text.inline, text.fontStack)),
+    fromFragments(fragments(text.inline, text.fontStack, text.missingCharacter)),
     {
       width,
       height: height || Infinity,
@@ -524,6 +528,7 @@ const typeset = (
     },
     {
       hyphenate: text.hyphenate,
+      hyphens: style.hyphens,
       hyphenationCallback: text.hyphenation.hyphenationCallback,
       hyphenationPenalty: text.hyphenation.hyphenationPenalty,
     },
@@ -956,7 +961,7 @@ export const relayout = (
 
 export const preparePage = (
   yoga: Yoga,
-  { hyphenate, fontStack }: Pick<Scope, 'hyphenate' | 'fontStack'>,
+  resources: Omit<Scope, 'container'>,
   page: Page,
 ): { readonly sheet: Sheet; readonly root: StyledView } => {
   const dpi = dpiOf(page.props);
@@ -975,7 +980,7 @@ export const preparePage = (
     paddingBottom: fixedPercent(resolved.paddingBottom, container.height),
     paddingLeft: fixedPercent(resolved.paddingLeft, size.width),
   };
-  const scope: Scope = { container, hyphenate, fontStack };
+  const scope: Scope = { ...resources, container };
   const children = page.children.map((child) => {
     const node = styled(scope, child, style);
     if (size.height === undefined) {

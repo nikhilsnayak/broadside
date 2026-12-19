@@ -28,8 +28,8 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   stylesheet and renderer parse them between them with `color-string`. That package and its
   named colors are ported rather than depended on.
 - After layout, percentage radii resolve against the box's shorter side and transform origins
-  against its size, and children inherit react-pdf's inheritable styles: `color`, the font,
-  `letterSpacing`, `lineHeight`, `opacity`, `textAlign`, `textDecoration` and `textTransform`, and,
+  against its size, and children inherit react-pdf's inheritable styles and `hyphens`: `color`, the
+  font, `letterSpacing`, `lineHeight`, `opacity`, `textAlign`, `textDecoration` and `textTransform`, and,
   within text, `backgroundColor`. Nested decorations combine, as in react-pdf. A border width is set
   on the yoga node, so it takes room; a percentage border width is a defect.
 - Floats port react-pdf's: a floated box is absolutely positioned, then moved to its parent's
@@ -50,10 +50,19 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   and are imported only for a render with such a text.
 - Each character takes the first font in the text's `fontFamily`, then Helvetica, that has it, as in
   react-pdf. A character none has fails the render with `CharacterError`, where react-pdf draws a
-  wrong character or nothing; invisible ones draw nothing. Where that changes the font inside a word, the line never breaks between the two fonts;
-  react-pdf hyphenates there, splitting `₹500` into `₹-` and `500`. A nested text with families of
+  wrong character or nothing; invisible ones draw nothing. Where a fallback changes the font
+  inside a word, the line never breaks between the two fonts; react-pdf hyphenates there, splitting `₹500` into `₹-` and `500`. A nested text with families of
   its own uses them from its first character, where react-pdf can draw that character with the
   wrong font.
+- A grapheme with a character no font has is drawn composed (NFC) when a font has that: text often
+  stores a letter apart from its accent, and the standard fonts have only the two together. One the
+  fonts have as stored isn't changed, so the output stays react-pdf's.
+- `PdfRender`'s `missingCharacter` option draws a text instead of failing, for documents that hold text
+  the template's author doesn't control, such as customers' names. It is off by default and a last
+  resort: loading a font that has the characters is the fix. It looks for a font exactly as drawing
+  does, so it never changes a text that renders without it. Each grapheme with a character no font
+  has becomes one replacement, which `textTransform` doesn't change. A letter and a mark in different nested texts are two graphemes. It
+  doesn't log, since the text can hold personal data.
 - Marks are placed where the font says. react-pdf drops a mark's height and scales its horizontal
   offset twice, so it draws marks over the wrong part of a letter. Justifying and letter spacing add
   no room between a letter and a mark with no width of its own; react-pdf's letter spacing does.
@@ -67,7 +76,11 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   - emoji detection ports emoji-regex-xs's pattern, the one react-pdf uses, only so text splits
     into react-pdf's runs; drawing emoji is left out.
 - Hyphenation is English, on by default, as in react-pdf: Liang's algorithm with react-pdf's
-  English patterns, ported as data. A text's `hyphenationCallback` replaces it. Hyphenated words
+  English patterns, ported as data. A text's `hyphenationCallback` replaces it. The `hyphens` style,
+  which react-pdf lacks, turns it off with `"none"` for everything below an element: it's a style
+  because it belongs to the template and inherits as the font does, where react-pdf registers a
+  callback for the whole process. As in CSS, a line still breaks after a hyphen the text has, but
+  not at a soft hyphen, and between ideographs. A text's own callback wins over it. Hyphenated words
   are cached for one render, where react-pdf caches them for the process, so the cache can't grow
   with every document a server renders.
 - A text is measured by yoga with react-pdf's measure function, so its lines are those of the

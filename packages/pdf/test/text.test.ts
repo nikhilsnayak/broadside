@@ -1,8 +1,9 @@
 import type { Pdf } from '@broadside/pdf';
-import { describe, it } from '@effect/vitest';
+import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 
-import { dies, fixed, matchesFixture, render } from './utils/render.ts';
+import { dies, drawsTheSame, fixed, matchesFixture, render } from './utils/render.ts';
+import type { Template } from './utils/render.ts';
 
 const lorem =
   'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.';
@@ -302,6 +303,122 @@ describe("react-pdf 4.9.2's text", () => {
             ),
         ),
     ),
+  );
+});
+
+describe('hyphens', () => {
+  const words = 'Internationalization characteristically accommodates incomprehensibilities.';
+  const whole = (word: string) => [word];
+  const drawn = (pdf: string) =>
+    Array.from(pdf.matchAll(/<([0-9a-f]*)>/gu), ([, hex]) => hex).join('');
+  const hyphen = '2d';
+
+  it.effect('none keeps words whole in every text below it', () =>
+    Effect.gen(function* () {
+      const column = (
+        style: Pdf.Style,
+        props: Pick<Pdf.TextProps, 'hyphenationCallback'>,
+      ): Template => {
+        const narrow = { width: 80, fontSize: 12 };
+        return (h) =>
+          h.document.children(
+            page(h, style).children(
+              h.text.style(narrow).props(props).children(words),
+              h.text.style(narrow).props({ ...props, render: () => words }),
+              h.view.props({ render: () => h.text.style(narrow).props(props).children(words) }),
+            ),
+          );
+      };
+      const inherited = yield* render(column({ hyphens: 'none' }, {}));
+      const each = yield* render(column({}, { hyphenationCallback: whole }));
+      const unset = yield* render(column({}, {}));
+      const auto = yield* render(column({ hyphens: 'auto' }, {}));
+      assert.strictEqual(inherited, each);
+      assert.notInclude(drawn(inherited), hyphen);
+      assert.include(drawn(unset), hyphen);
+      assert.strictEqual(auto, unset);
+    }),
+  );
+
+  it.effect("gives way to a text's own hyphens and callback", () =>
+    Effect.gen(function* () {
+      const column =
+        (outer: Pdf.Style, own: Pdf.Style, props: Pdf.TextProps): Template =>
+        (h) =>
+          h.document.children(
+            page(h, { ...outer, fontSize: 12 }).children(
+              h.text
+                .style({ width: 80, ...own })
+                .props(props)
+                .children(words),
+            ),
+          );
+      const auto = render(column({}, {}, {}));
+      const letters = { hyphenationCallback: (word: string) => Array.from(word) };
+      yield* drawsTheSame(render(column({ hyphens: 'none' }, { hyphens: 'auto' }, {})), auto);
+      yield* drawsTheSame(
+        render(
+          column(
+            { hyphens: 'none' },
+            {},
+            { hyphenationCallback: (word, fallback) => fallback(word) },
+          ),
+        ),
+        auto,
+      );
+      yield* drawsTheSame(
+        render(column({ hyphens: 'none' }, {}, letters)),
+        render(column({}, {}, letters)),
+      );
+    }),
+  );
+
+  it.effect('none breaks after a hyphen the text has, and never draws one', () =>
+    Effect.gen(function* () {
+      const narrow =
+        (style: Pdf.Style, text: string): Template =>
+        (h) =>
+          h.document.children(
+            page(h, { ...style, fontSize: 12 }).children(
+              h.text.style({ width: 40 }).children(text),
+            ),
+          );
+      yield* drawsTheSame(
+        render(narrow({ hyphens: 'none' }, 'well-known')),
+        render(narrow({}, 'well-known')),
+      );
+      yield* drawsTheSame(
+        render(narrow({ hyphens: 'none' }, 'fragi\u{ad}listic')),
+        render(narrow({ hyphens: 'none' }, 'fragilistic')),
+      );
+    }),
+  );
+
+  it.effect('none keeps a word whole across nested texts, breaking after its own hyphen', () =>
+    Effect.gen(function* () {
+      const below = (start: string, bold: string, end: string) =>
+        render((h) =>
+          h.document.children(
+            page(h, { hyphens: 'none', fontSize: 12 }).children(
+              h.text
+                .style({ width: 40 })
+                .children(start, h.text.style({ fontWeight: 'bold' }).children(bold), end),
+              h.view.props({ bookmark: { title: 'Below' } }).children(),
+            ),
+          ),
+        ).pipe(Effect.map((pdf) => pdf.match(/\/XYZ [^\]]+/u)?.[0]));
+      const oneLine = yield* below('a', 'b', 'c');
+      const twoLines = yield* below('a', '\n', 'c');
+      const word = yield* below('Inter', 'nation', 'alization');
+      const before = yield* below('well', '-known', '');
+      const after = yield* below('well-', 'known', '');
+      const minus = yield* below('-', '5000000000', '');
+      const soft = yield* below('fragi', '\u{ad}', 'listic');
+      assert.isDefined(oneLine);
+      assert.notStrictEqual(oneLine, twoLines);
+      assert.deepStrictEqual([word, minus, soft], [oneLine, oneLine, oneLine]);
+      assert.deepStrictEqual([before, after], [twoLines, twoLines]);
+    }),
   );
 });
 

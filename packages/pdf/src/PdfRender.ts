@@ -95,6 +95,13 @@ export interface Options {
    * Compresses the content streams. On by default.
    */
   readonly compress?: boolean | undefined;
+  /**
+   * Draws this text in place of a character that no font can draw, rather than
+   * failing with `CharacterError`. A letter with its marks, or an emoji of
+   * several characters, is replaced once. The render still fails when the
+   * replacement is needed and no font can draw it. Unset by default.
+   */
+  readonly missingCharacter?: string | undefined;
 }
 
 const prerender = <Name extends string, Props, Model, Msg, Events, R, RP = never>(
@@ -159,8 +166,10 @@ const resolver = (images: ImageLoader, fonts: FontLoader): Resolver<RenderError 
  * The standard fonts cover Western European languages, and the symbols
  * `₡₦₨₩₪₫₭₮₱₲₴₵₸₹₺₼₽₾₿` are built in. Any other character, such as `Ł` or an
  * emoji, fails the render with `CharacterError` unless `PdfAssets.layerFonts`
- * loads a font for it. Invisible characters, such as a zero-width space, draw
- * nothing.
+ * loads a font for it, or the `missingCharacter` option says what to draw
+ * instead. A letter stored apart from its accent is drawn as one character
+ * when a font has only that. Invisible characters, such as a zero-width
+ * space, draw nothing.
  *
  * **Gotchas**
  *
@@ -186,10 +195,13 @@ export const render = Effect.fn('PdfRender.render')(
     const nodes = yield* prerender(component, props);
     const images = yield* makeImageLoader;
     const fonts = yield* makeFontLoader;
-    yield* fonts.loadFor(nodes);
+    const missingCharacter = options?.missingCharacter;
+    yield* fonts.loadFor(
+      missingCharacter === undefined ? nodes : [...nodes, { _tag: 'Text', text: missingCharacter }],
+    );
     const document = yield* images.tree(tree(nodes));
     const engine = yield* loadEngine;
-    const scope = { hyphenate: hyphenator(), fontStack: fonts.stack };
+    const scope = { hyphenate: hyphenator(), fontStack: fonts.stack, missingCharacter };
     const now = yield* Clock.currentTimeMillis;
     const laid = yield* paginateDocument(
       resolver(images, fonts),

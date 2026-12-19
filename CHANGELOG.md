@@ -10,6 +10,13 @@ Every package shares one version. Each section lists what changed for users, by 
   - **Breaking:** the plain text leaves out a `tel:` URL when the link's text shows the same number, so
     `+1 (202) 555-0143` linked to `tel:+12025550143` is written once. A link such as "Call us" keeps
     it.
+- `@broadside/pdf`:
+  - `Pdf.Style` has `hyphens`: `"none"` on a page, view or text keeps the words of every text in it
+    whole. The default, `"auto"`, hyphenates as before.
+  - `PdfRender.render` takes `missingCharacter`, a text such as `"?"` to draw in place of a character no
+    font has. Without it, the render fails with `CharacterError` as before.
+  - A letter stored apart from its accent, such as `e` and U+0308, is drawn as one character when no
+    font has the accent but one has the letter with it. It failed the render before.
 
 ## 0.1.0
 
