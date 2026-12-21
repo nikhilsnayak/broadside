@@ -12,7 +12,7 @@ catalog:
   '@effect/vitest': 4.2.1
   '@react-pdf/renderer': 4.9.2
   '@types/node': 26.6.12
-  '@types/react': 19.3.3
+  '@types/react': 19.3.4
   effect: ^4.2.1
   fontkit: ^3.1.1
   react: 19.3.1
