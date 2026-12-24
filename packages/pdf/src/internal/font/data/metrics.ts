@@ -1,7 +1,5 @@
-// Ported from pdfkit's standard fonts (lib/font/afm.js, lib/font/standard.js), MIT License,
-// Copyright (c) 2014 Devon Govett, and react-pdf's standard font and font store
-// (packages/font/src: standard-font.ts, font-family.ts, index.ts), MIT License, Copyright (c)
-// 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - pdfkit: lib/font/afm.js
 
 export interface Metrics {
   readonly name: string;

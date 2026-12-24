@@ -1,7 +1,6 @@
-// Ported from pdfkit's standard fonts (lib/font/afm.js, lib/font/standard.js), MIT License,
-// Copyright (c) 2014 Devon Govett, and react-pdf's standard font and font store
-// (packages/font/src: standard-font.ts, font-family.ts, index.ts), MIT License, Copyright (c)
-// 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - pdfkit: lib/font/afm.js, lib/font/standard.js
+// - react-pdf: packages/font/src/standard-font.ts, packages/render/src/operations/encodeGlyphs.ts
 
 import { metrics as courier } from './data/Courier.ts';
 import { metrics as courierBold } from './data/CourierBold.ts';
@@ -17,73 +16,65 @@ import { metrics as timesBoldItalic } from './data/TimesBoldItalic.ts';
 import { metrics as timesItalic } from './data/TimesItalic.ts';
 import { metrics as timesRoman } from './data/TimesRoman.ts';
 import type { Font, Glyph } from './font.ts';
-import { characters, outputCode } from './winAnsi.ts';
+import { glyphNameOf, outputCode } from './winAnsi.ts';
 
-const descents = { Times: -220, Courier: -230, Helvetica: -200 } as const;
+const softHyphen = 0xad;
 
-export function family(name: string) {
-  return name.startsWith('Times') ? 'Times' : name.startsWith('Courier') ? 'Courier' : 'Helvetica';
+function descentOf(name: string) {
+  if (name.startsWith('Times')) {
+    return -220;
+  }
+  return name.startsWith('Courier') ? -230 : -200;
 }
 
-function codePointsOf(text: string) {
-  return Array.from(text, (char) => char.codePointAt(0) ?? 0);
-}
-
-function standard(metrics: Metrics): Font {
-  const names = metrics.glyphNames.split(' ');
-  const widths = new Map(names.map((name, index) => [name, metrics.glyphWidths[index] ?? 0]));
+function kerningOf({ kernPairs }: Metrics, names: ReadonlyArray<string>) {
   const kerning = new Map<string, number>();
-  for (let index = 0; index < metrics.kernPairs.length; index += 2) {
-    const amount = metrics.kernPairs[index] as number;
+  for (let index = 0; index < kernPairs.length; index += 2) {
+    const amount = kernPairs[index] as number;
     let pair = 0;
-    for (const delta of metrics.kernPairs[index + 1] as ReadonlyArray<number>) {
+    for (const delta of kernPairs[index + 1] as ReadonlyArray<number>) {
       pair += delta;
-      kerning.set(
-        `${names[Math.floor(pair / names.length)]}\0${names[pair % names.length]}`,
-        amount,
-      );
+      const left = names[Math.floor(pair / names.length)];
+      const right = names[pair % names.length];
+      kerning.set(`${left}\0${right}`, amount);
     }
   }
-  const glyphName = (codePoint: number) => characters[outputCode(codePoint)] ?? '.notdef';
-  const width = (name: string) => widths.get(name) || 0;
-  const make = (code: number, advanceWidth: number): Glyph => ({
-    id: code,
-    codePoints: [code],
-    advanceWidth,
-  });
+  return kerning;
+}
+
+function glyphOf(code: number, advanceWidth: number): Glyph {
+  return { id: code, codePoints: [code], advanceWidth };
+}
+
+function fontOf(metrics: Metrics): Font {
+  const names = metrics.glyphNames.split(' ');
+  const widths = new Map(names.map((name, index) => [name, metrics.glyphWidths[index] ?? 0]));
+  const kerning = kerningOf(metrics, names);
+  const widthOf = (name: string) => widths.get(name) ?? 0;
+
   return {
     ascent: 900,
     ascender: metrics.ascender,
-    descent: descents[family(metrics.name)],
+    descent: descentOf(metrics.name),
     lineGap: 0,
     unitsPerEm: 1000,
-    hasGlyph: (codePoint) => glyphName(codePoint) !== '.notdef',
+    hasGlyph: (codePoint) => glyphNameOf(outputCode(codePoint)) !== '.notdef',
     code: outputCode,
-    glyph: (codePoint) => make(codePoint, 400),
+    glyph: (codePoint) => glyphOf(codePoint, 400),
     layout: (text) => {
-      const codes = codePointsOf(text).map(outputCode);
-      const glyphNames = codes.map((code) => characters[code] ?? '.notdef');
-      const advances = glyphNames.map((name, index) => {
-        const next = glyphNames[index + 1];
-        return {
-          width: width(name),
-          kerned: width(name) + (next === undefined ? 0 : kerning.get(`${name}\0${next}`) || 0),
-        };
-      });
-      for (let index = 0; index < text.length; index += 1) {
-        const advance = advances[index];
-        if (text.charCodeAt(index) === 0xad && advance !== undefined) {
-          advances[index] = { ...advance, width: 0 };
-        }
-      }
+      const codes = Array.from(text, (char) => outputCode(char.codePointAt(0) ?? 0));
+      const glyphNames = codes.map(glyphNameOf);
+      const advanceWidths = glyphNames.map((name, index) =>
+        text.charCodeAt(index) === softHyphen ? 0 : widthOf(name),
+      );
       return {
-        glyphs: codes.map((code, index) => make(code, advances[index]?.width ?? 0)),
-        positions: advances.map(({ width: advanceWidth, kerned }) => ({
-          xAdvance: kerned,
+        glyphs: codes.map((code, index) => glyphOf(code, advanceWidths[index] ?? 0)),
+        positions: glyphNames.map((name, index) => ({
+          xAdvance: widthOf(name) + (kerning.get(`${name}\0${glyphNames[index + 1]}`) ?? 0),
           yAdvance: 0,
           xOffset: 0,
           yOffset: 0,
-          advanceWidth,
+          advanceWidth: advanceWidths[index] ?? 0,
         })),
       };
     },
@@ -104,7 +95,7 @@ function standard(metrics: Metrics): Font {
   };
 }
 
-const metrics = {
+const metricsByName = {
   Courier: courier,
   'Courier-Bold': courierBold,
   'Courier-Oblique': courierOblique,
@@ -119,16 +110,17 @@ const metrics = {
   'Times-BoldItalic': timesBoldItalic,
 } as const;
 
-export type StandardFontName = keyof typeof metrics;
+export type StandardFontName = keyof typeof metricsByName;
 
-const built = new Map<StandardFontName, Font>();
+const fonts = new Map<StandardFontName, Font>();
 
 export function standardFont(name: StandardFontName): Font {
-  let font = built.get(name);
-  if (font === undefined) {
-    font = standard(metrics[name]);
-    built.set(name, font);
+  const known = fonts.get(name);
+  if (known !== undefined) {
+    return known;
   }
+  const font = fontOf(metricsByName[name]);
+  fonts.set(name, font);
   return font;
 }
 

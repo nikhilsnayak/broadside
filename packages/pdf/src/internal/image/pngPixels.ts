@@ -1,120 +1,140 @@
-// Ported from png-js (lib/png-js.js), MIT License, Copyright (c) 2017 Devon Govett, and
-// pdfkit's `PNGImage` (lib/image/png.js), MIT License, Copyright (c) 2014 Devon Govett.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - png-js: lib/png-js.js
 
 import { byteAt } from '../bytes.ts';
-import { type Png, pixelBitlength } from './png.ts';
+import { type Png, colorsOf, hasAlphaChannel } from './png.ts';
+
+type Unfilter = (row: Uint8Array, above: Uint8Array, bytesPerPixel: number) => void;
+
+const none: Unfilter = () => {};
+
+const sub: Unfilter = (row, _, bytesPerPixel) => {
+  for (let i = bytesPerPixel; i < row.length; i++) {
+    row[i] = byteAt(row, i) + byteAt(row, i - bytesPerPixel);
+  }
+};
+
+const up: Unfilter = (row, above) => {
+  for (let i = 0; i < row.length; i++) {
+    row[i] = byteAt(row, i) + byteAt(above, i);
+  }
+};
+
+const average: Unfilter = (row, above, bytesPerPixel) => {
+  for (let i = 0; i < row.length; i++) {
+    const left = i < bytesPerPixel ? 0 : byteAt(row, i - bytesPerPixel);
+    row[i] = byteAt(row, i) + ((left + byteAt(above, i)) >> 1);
+  }
+};
+
+function closestNeighbour(left: number, upper: number, upperLeft: number) {
+  const estimate = left + upper - upperLeft;
+  const leftDistance = Math.abs(estimate - left);
+  const upperDistance = Math.abs(estimate - upper);
+  const upperLeftDistance = Math.abs(estimate - upperLeft);
+  if (leftDistance <= upperDistance && leftDistance <= upperLeftDistance) {
+    return left;
+  }
+  return upperDistance <= upperLeftDistance ? upper : upperLeft;
+}
+
+const paeth: Unfilter = (row, above, bytesPerPixel) => {
+  for (let i = 0; i < row.length; i++) {
+    const left = i < bytesPerPixel ? 0 : byteAt(row, i - bytesPerPixel);
+    const upperLeft = i < bytesPerPixel ? 0 : byteAt(above, i - bytesPerPixel);
+    row[i] = byteAt(row, i) + closestNeighbour(left, byteAt(above, i), upperLeft);
+  }
+};
+
+const unfilters = [none, sub, up, average, paeth];
+
+interface Scanlines {
+  readonly rowBytes: number;
+  readonly rowCount: number;
+  readonly bytesPerPixel: number;
+}
+
+function unfilterRows(data: Uint8Array, { rowBytes, rowCount, bytesPerPixel }: Scanlines) {
+  const rows = new Uint8Array(rowCount * rowBytes);
+  let above = new Uint8Array(rowBytes);
+  for (let index = 0; index < rowCount; index++) {
+    const start = index * (1 + rowBytes);
+    if (start >= data.length) {
+      break;
+    }
+    const filter = byteAt(data, start);
+    const unfilter = unfilters[filter];
+    if (unfilter === undefined) {
+      throw new Error(`Invalid filter algorithm: ${filter}`);
+    }
+    const row = rows.subarray(index * rowBytes, (index + 1) * rowBytes);
+    row.set(data.subarray(start + 1, start + 1 + rowBytes));
+    unfilter(row, above, bytesPerPixel);
+    above = row;
+  }
+  return rows;
+}
 
 const adam7 = [
-  [0, 0, 8, 8],
-  [4, 0, 8, 8],
-  [0, 4, 4, 8],
-  [2, 0, 4, 4],
-  [0, 2, 2, 4],
-  [1, 0, 2, 2],
-  [0, 1, 1, 2],
+  { x: 0, y: 0, columnStep: 8, rowStep: 8 },
+  { x: 4, y: 0, columnStep: 8, rowStep: 8 },
+  { x: 0, y: 4, columnStep: 4, rowStep: 8 },
+  { x: 2, y: 0, columnStep: 4, rowStep: 4 },
+  { x: 0, y: 2, columnStep: 2, rowStep: 4 },
+  { x: 1, y: 0, columnStep: 2, rowStep: 2 },
+  { x: 0, y: 1, columnStep: 1, rowStep: 2 },
 ] as const;
+
+interface RowPlacement {
+  readonly start: number;
+  readonly columns: number;
+  readonly columnStep: number;
+  readonly pixelBytes: number;
+}
+
+function placeRow(
+  pixels: Uint8Array,
+  row: Uint8Array,
+  { start, columns, columnStep, pixelBytes }: RowPlacement,
+) {
+  if (columnStep === 1 && Number.isInteger(start)) {
+    pixels.set(row, start);
+    return;
+  }
+  let from = 0;
+  let to = start;
+  for (let column = 0; column < columns; column++) {
+    for (let byte = 0; byte < pixelBytes; byte++) {
+      pixels[to++] = byteAt(row, from++);
+    }
+    to += (columnStep - 1) * pixelBytes;
+  }
+}
 
 export function decodePixels(png: Png, data: Uint8Array): Uint8Array<ArrayBuffer> {
   const { width, height } = png;
-  const pixelBytes = pixelBitlength(png) / 8;
+  const channels = colorsOf(png) + (hasAlphaChannel(png) ? 1 : 0);
+  const pixelBytes = (png.bits * channels) / 8;
   const bytesPerPixel = Math.max(1, pixelBytes);
   const fullRowBytes = Math.ceil(pixelBytes * width);
-  const pixels = new Uint8Array(height * fullRowBytes);
-  const { length } = data;
-  let pos = 0;
-
-  const unfilterRow = (
-    filter: number,
-    rowBytes: number,
-    row: Uint8Array,
-    prev: Uint8Array | undefined,
-  ) => {
-    switch (filter) {
-      case 0:
-        if (pos + rowBytes <= length) {
-          row.set(data.subarray(pos, pos + rowBytes));
-        } else {
-          row.fill(0);
-          row.set(data.subarray(pos, length));
-        }
-        break;
-      case 1:
-        for (let i = 0; i < rowBytes; i++) {
-          const left = i < bytesPerPixel ? 0 : byteAt(row, i - bytesPerPixel);
-          row[i] = (byteAt(data, pos + i) + left) & 0xff;
-        }
-        break;
-      case 2:
-        for (let i = 0; i < rowBytes; i++) {
-          const upper = prev ? byteAt(prev, i) : 0;
-          row[i] = (byteAt(data, pos + i) + upper) & 0xff;
-        }
-        break;
-      case 3:
-        for (let i = 0; i < rowBytes; i++) {
-          const left = i < bytesPerPixel ? 0 : byteAt(row, i - bytesPerPixel);
-          const upper = prev ? byteAt(prev, i) : 0;
-          row[i] = (byteAt(data, pos + i) + ((left + upper) >> 1)) & 0xff;
-        }
-        break;
-      case 4:
-        for (let i = 0; i < rowBytes; i++) {
-          const left = i < bytesPerPixel ? 0 : byteAt(row, i - bytesPerPixel);
-          const upper = prev ? byteAt(prev, i) : 0;
-          const upperLeft = prev && i >= bytesPerPixel ? byteAt(prev, i - bytesPerPixel) : 0;
-          const p = left + upper - upperLeft;
-          const pa = Math.abs(p - left);
-          const pb = Math.abs(p - upper);
-          const pc = Math.abs(p - upperLeft);
-          const paeth = pa <= pb && pa <= pc ? left : pb <= pc ? upper : upperLeft;
-          row[i] = (byteAt(data, pos + i) + paeth) & 0xff;
-        }
-        break;
-      default:
-        throw new Error(`Invalid filter algorithm: ${filter}`);
-    }
-    pos += rowBytes;
-  };
-
   if (!png.interlaced) {
-    let offset = 0;
-    for (let row = 0; row < height && pos < length; row++) {
-      const filter = byteAt(data, pos++);
-      const current = pixels.subarray(offset, offset + fullRowBytes);
-      const prev = row === 0 ? undefined : pixels.subarray(offset - fullRowBytes, offset);
-      unfilterRow(filter, fullRowBytes, current, prev);
-      offset += fullRowBytes;
-    }
-    return pixels;
+    return unfilterRows(data, { rowBytes: fullRowBytes, rowCount: height, bytesPerPixel });
   }
 
-  const ringA = new Uint8Array(fullRowBytes);
-  const ringB = new Uint8Array(fullRowBytes);
-  for (const [x0, y0, dx, dy] of adam7) {
-    const w = Math.ceil((width - x0) / dx);
-    const h = Math.ceil((height - y0) / dy);
-    const rowBytes = Math.ceil(pixelBytes * w);
-    let current = ringA.subarray(0, rowBytes);
-    const spare = ringB.subarray(0, rowBytes);
-    let prev: Uint8Array<ArrayBuffer> | undefined;
-    for (let row = 0; row < h && pos < length; row++) {
-      unfilterRow(byteAt(data, pos++), rowBytes, current, prev);
-      let pixelsPos = ((y0 + row * dy) * width + x0) * pixelBytes;
-      if (dx === 1 && Number.isInteger(pixelsPos) && pixelsPos + rowBytes <= pixels.length) {
-        pixels.set(current, pixelsPos);
-      } else {
-        let bufferPos = 0;
-        for (let i = 0; i < w; i++) {
-          for (let j = 0; j < pixelBytes; j++) {
-            pixels[pixelsPos++] = byteAt(current, bufferPos++);
-          }
-          pixelsPos += (dx - 1) * pixelBytes;
-        }
-      }
-      const next = prev ?? spare;
-      prev = current;
-      current = next;
+  const pixels = new Uint8Array(height * fullRowBytes);
+  let remaining = data;
+  for (const { x, y, columnStep, rowStep } of adam7) {
+    const columns = Math.ceil((width - x) / columnStep);
+    const rowBytes = Math.ceil(pixelBytes * columns);
+    const passRows = Math.ceil((height - y) / rowStep);
+    const rowCount = Math.min(passRows, Math.ceil(remaining.length / (1 + rowBytes)));
+    const rows = unfilterRows(remaining, { rowBytes, rowCount, bytesPerPixel });
+    for (let index = 0; index < rowCount; index++) {
+      const row = rows.subarray(index * rowBytes, (index + 1) * rowBytes);
+      const start = ((y + index * rowStep) * width + x) * pixelBytes;
+      placeRow(pixels, row, { start, columns, columnStep, pixelBytes });
     }
+    remaining = remaining.subarray(passRows * (1 + rowBytes));
   }
   return pixels;
 }

@@ -6,18 +6,18 @@ import type { ResolvedStyle } from '../style/resolvedStyle.ts';
 import type { Font } from './font.ts';
 import { type ResolveFont, fontResolver } from './resolveFont.ts';
 
+const builtIn = fontResolver(new Map());
+
 export const Fonts: Context.Reference<ResolveFont> = Context.Reference<ResolveFont>(
   '@broadside/pdf/PdfAssets/Fonts',
-  { defaultValue: () => fontResolver(new Map()) },
+  { defaultValue: () => builtIn },
 );
 
 export type FontStack = (
   family: ResolvedStyle['fontFamily'],
   weight: number | undefined,
   style: string | undefined,
-) => ReadonlyArray<Font>;
-
-const builtIn = fontResolver(new Map());
+) => readonly [...Array<Font>, Font];
 
 const currency = /(?![$¢-¥€])\p{Sc}/u;
 
@@ -45,13 +45,10 @@ export const makeFontLoader: Effect.Effect<FontLoader> = Fonts.pipe(
         const named = typeof family === 'string' ? [family] : family;
         const fonts = named.map((name) => resolveFont(name, weight, style));
         const helvetica = resolveFont('Helvetica', weight, style);
-        return [
-          ...fonts,
-          ...[...fonts, builtIn('Helvetica', weight, style)].flatMap(
-            (font) => symbols.get(font) ?? [],
-          ),
-          helvetica,
-        ];
+        const symbolFonts = [...fonts, builtIn('Helvetica', weight, style)].flatMap(
+          (font) => symbols.get(font) ?? [],
+        );
+        return [...fonts, ...symbolFonts, helvetica];
       },
       loadFor: (nodes) => (hasCurrency(nodes) ? load : Effect.void),
     };

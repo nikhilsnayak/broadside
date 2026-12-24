@@ -1,96 +1,73 @@
-// Ported from react-pdf's image package (packages/image/src/resolve) and layout
-// (packages/layout/src/image/getSource, image/fetchImage), MIT License,
-// Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/image/src/jpeg.ts, packages/image/src/resolve.ts
 
 import * as Effect from 'effect/Effect';
-import * as Result from 'effect/Result';
 
-import { AssetSource, AssetError, UnsupportedError, CorruptError } from '../../PdfAssets.ts';
-import { owned, dataUrlPrefix, decodeBase64 } from '../bytes.ts';
+import { UnsupportedError, CorruptError } from '../../PdfAssets.ts';
+import { owned, decodeBase64 } from '../bytes.ts';
 import type { DecodeError } from './decodeError.ts';
 import { embedPng } from './embedPng.ts';
-import { type Jpeg, embedJpeg, isJpeg, parseJpeg } from './jpeg.ts';
+import { embedJpeg, isJpeg, parseJpeg } from './jpeg.ts';
 import type { LoadedImage } from './loadedImage.ts';
 import { parsePng, isPng } from './png.ts';
 
-type Format = 'png' | 'jpeg';
+type DecodedImage = Effect.Effect<LoadedImage, DecodeError>;
 
-const formats: Readonly<Record<string, Format | 'svg'>> = {
+function decodeJpeg(bytes: Uint8Array<ArrayBuffer>): DecodedImage {
+  return Effect.fromResult(parseJpeg(bytes)).pipe(
+    Effect.map((jpeg) => {
+      const { width, height, orientation } = jpeg;
+      const isTurned = orientation > 4;
+      return {
+        width: isTurned ? height : width,
+        height: isTurned ? width : height,
+        orientation,
+        write: embedJpeg(jpeg),
+      };
+    }),
+  );
+}
+
+const decodePng = Effect.fnUntraced(function* (
+  bytes: Uint8Array<ArrayBuffer>,
+): Effect.fn.Return<LoadedImage, DecodeError> {
+  const png = yield* Effect.fromResult(parsePng(bytes));
+  const write = yield* embedPng(png);
+
+  return { width: png.width, height: png.height, orientation: 1, write };
+});
+
+export function decodeBytes(input: Uint8Array): DecodedImage {
+  const bytes = owned(input);
+  if (isJpeg(bytes)) {
+    return decodeJpeg(bytes);
+  }
+  return isPng(bytes)
+    ? decodePng(bytes)
+    : Effect.fail(new UnsupportedError({ message: 'it is not a PNG or JPEG image' }));
+}
+
+const formats: Readonly<Record<string, 'png' | 'jpeg'>> = {
   jpg: 'jpeg',
   jpeg: 'jpeg',
   png: 'png',
-  svg: 'svg',
-  'svg+xml': 'svg',
 };
 
-function loadedJpeg(jpeg: Jpeg): LoadedImage {
-  const turned = jpeg.orientation > 4;
-  return {
-    width: turned ? jpeg.height : jpeg.width,
-    height: turned ? jpeg.width : jpeg.height,
-    orientation: jpeg.orientation,
-    write: embedJpeg(jpeg),
-  };
-}
-
-function decodePng(bytes: Uint8Array<ArrayBuffer>) {
-  return Effect.fromResult(parsePng(bytes)).pipe(
-    Effect.flatMap((png) =>
-      embedPng(png).pipe(
-        Effect.map((write): LoadedImage => ({
-          width: png.width,
-          height: png.height,
-          orientation: 1,
-          write,
-        })),
-      ),
-    ),
-  );
-}
-
-export function decode(
-  input: Uint8Array,
-  source: AssetSource,
-  format?: Format,
-): Effect.Effect<LoadedImage, AssetError> {
-  const bytes = owned(input);
-  const kind = format ?? (isJpeg(bytes) ? 'jpeg' : isPng(bytes) ? 'png' : undefined);
-  if (kind === undefined) {
-    return Effect.fail(
-      new AssetError({
-        source,
-        reason: new UnsupportedError({ message: 'it is not a PNG or JPEG image' }),
-      }),
-    );
-  }
-  const decoded: Effect.Effect<LoadedImage, DecodeError> =
-    kind === 'jpeg'
-      ? Effect.fromResult(parseJpeg(bytes).pipe(Result.map(loadedJpeg)))
-      : decodePng(bytes);
-  return decoded.pipe(Effect.mapError((reason) => new AssetError({ source, reason })));
-}
-
-export const dataUrl = Effect.fnUntraced(function* (uri: string) {
-  const source = AssetSource.DataUrl({ prefix: dataUrlPrefix(uri) });
+export const decodeDataUrl = Effect.fnUntraced(function* (
+  uri: string,
+): Effect.fn.Return<LoadedImage, DecodeError> {
   const match = /^data:image\/([a-zA-Z+]*);base64,([^"]*)/u.exec(uri);
   if (match === null) {
-    return yield* new AssetError({
-      source,
-      reason: new UnsupportedError({ message: 'it is not a base64 image data URL' }),
-    });
+    return yield* new UnsupportedError({ message: 'it is not a base64 image data URL' });
   }
-  const format = formats[(match[1] ?? '').toLowerCase()];
-  if (format === undefined || format === 'svg') {
-    return yield* new AssetError({
-      source,
-      reason: new UnsupportedError({ message: `${match[1] ?? ''} images aren't supported` }),
-    });
+  const [, subtype = '', data = ''] = match;
+  const format = formats[subtype.toLowerCase()];
+  if (format === undefined) {
+    return yield* new UnsupportedError({ message: `${subtype} images aren't supported` });
   }
-  const bytes = yield* Effect.fromResult(decodeBase64(match[2] ?? '')).pipe(
-    Effect.mapError(
-      ({ message }) => new AssetError({ source, reason: new CorruptError({ message }) }),
-    ),
+  const bytes = yield* Effect.fromResult(decodeBase64(data)).pipe(
+    Effect.mapError(({ message }) => new CorruptError({ message })),
   );
 
-  return yield* decode(bytes, source, format);
+  return yield* format === 'jpeg' ? decodeJpeg(owned(bytes)) : decodePng(owned(bytes));
 });

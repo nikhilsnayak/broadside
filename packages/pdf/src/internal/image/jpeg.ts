@@ -1,4 +1,5 @@
-// Ported from pdfkit's `JPEG` (lib/image/jpeg.js), MIT License, Copyright (c) 2014 Devon Govett.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - pdfkit: lib/image/jpeg.js
 
 import * as Result from 'effect/Result';
 
@@ -10,7 +11,7 @@ import { type Orientation, exifOrientation } from './exif.ts';
 
 type ColorSpace = 'DeviceGray' | 'DeviceRGB' | 'DeviceCMYK';
 
-export interface Jpeg {
+interface Jpeg {
   readonly bits: number;
   readonly width: number;
   readonly height: number;
@@ -34,34 +35,30 @@ const colorSpaces: Readonly<Record<number, ColorSpace>> = {
   4: 'DeviceCMYK',
 };
 
+function findFrame(data: Uint8Array): Uint8Array | undefined {
+  let start = data.indexOf(0xff, 2);
+  while (start !== -1) {
+    const segment = start + 2;
+    if (frames.has(uint16(data, start))) {
+      return data.subarray(segment + 2);
+    }
+    start = data.indexOf(0xff, segment + uint16(data, segment));
+  }
+  return undefined;
+}
+
 export function parseJpeg(data: Uint8Array<ArrayBuffer>): Result.Result<Jpeg, DecodeError> {
   if (!isJpeg(data)) {
     return corrupt('SOI not found in JPEG');
   }
-  let marker: number | undefined;
-  let pos = 2;
-  while (pos < data.length) {
-    while (pos < data.length && data[pos] !== 0xff) {
-      pos++;
-    }
-    if (pos >= data.length) {
-      break;
-    }
-    marker = uint16(data, pos);
-    pos += 2;
-    if (frames.has(marker)) {
-      break;
-    }
-    pos += uint16(data, pos);
-  }
-  if (marker === undefined || !frames.has(marker)) {
+  const frame = findFrame(data);
+  if (frame === undefined) {
     return corrupt('Invalid JPEG.');
   }
-  pos += 2;
-  if (pos + 5 >= data.length) {
+  if (frame.length < 6) {
     return corrupt('the JPEG ends inside its frame header');
   }
-  const components = byteAt(data, pos + 5);
+  const components = byteAt(frame, 5);
   const colorSpace = colorSpaces[components];
   if (colorSpace === undefined) {
     return Result.fail(
@@ -71,9 +68,9 @@ export function parseJpeg(data: Uint8Array<ArrayBuffer>): Result.Result<Jpeg, De
     );
   }
   return Result.succeed({
-    bits: byteAt(data, pos),
-    height: uint16(data, pos + 1),
-    width: uint16(data, pos + 3),
+    bits: byteAt(frame, 0),
+    height: uint16(frame, 1),
+    width: uint16(frame, 3),
     colorSpace,
     orientation: exifOrientation(data) ?? 1,
     data,

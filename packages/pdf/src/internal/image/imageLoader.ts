@@ -1,21 +1,17 @@
-// Ported from react-pdf's image package (packages/image/src/resolve) and layout
-// (packages/layout/src/image/getSource, image/fetchImage), MIT License,
-// Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/layout/src/image/fetchImage.ts
 
 import * as Cache from 'effect/Cache';
 import * as Effect from 'effect/Effect';
 
-import {
-  type AssetRequest,
-  Assets,
-  AssetSource,
-  AssetError,
-  type AssetInput,
-} from '../../PdfAssets.ts';
+import { type AssetRequest, Assets, AssetSource, AssetError } from '../../PdfAssets.ts';
+import { dataUrlPrefix } from '../bytes.ts';
 import { pageSize, dpiOf } from '../layout/pageSize.ts';
 import type { Page, ImageSrc, Tree, Node, Phrase, Content } from '../tree/nodes.ts';
-import { dataUrl, decode } from './decodeImage.ts';
+import type { DecodeError } from './decodeError.ts';
+import { decodeDataUrl, decodeBytes } from './decodeImage.ts';
 import { sourceOf } from './imageSource.ts';
+import type { LoadedImage } from './loadedImage.ts';
 
 function requestOf(source: string | AssetRequest): AssetRequest {
   return {
@@ -27,12 +23,73 @@ function requestOf(source: string | AssetRequest): AssetRequest {
   };
 }
 
-function load(request: AssetRequest) {
-  return request.uri.startsWith('data:')
-    ? dataUrl(request.uri)
+function failFrom(source: AssetSource) {
+  return Effect.mapError((reason: DecodeError) => new AssetError({ source, reason }));
+}
+
+function loadRequest(request: AssetRequest): Effect.Effect<LoadedImage, AssetError> {
+  const { uri } = request;
+  return uri.startsWith('data:')
+    ? decodeDataUrl(uri).pipe(failFrom(AssetSource.DataUrl({ prefix: dataUrlPrefix(uri) })))
     : Assets.use((assets) => assets.load(request)).pipe(
-        Effect.flatMap((bytes) => decode(bytes, AssetSource.Location({ uri: request.uri }))),
+        Effect.flatMap((bytes) => decodeBytes(bytes).pipe(failFrom(AssetSource.Location({ uri })))),
       );
+}
+
+type LoadImage = (src: ImageSrc) => Effect.Effect<LoadedImage, AssetError>;
+
+function loadAll<A, B>(
+  items: ReadonlyArray<A>,
+  load: (item: A) => Effect.Effect<B, AssetError>,
+): Effect.Effect<ReadonlyArray<B>, AssetError> {
+  return Effect.forEach(items, load, { concurrency: 'unbounded' });
+}
+
+function loadContent<A, B>(
+  content: Content<A>,
+  load: (child: A) => Effect.Effect<B, AssetError>,
+): Effect.Effect<Content<B>, AssetError> {
+  return content._tag === 'Render'
+    ? Effect.succeed(content)
+    : loadAll(content.children, load).pipe(
+        Effect.map((children) => ({ _tag: 'Children', children })),
+      );
+}
+
+function loadPhrase(
+  phrase: Phrase<ImageSrc>,
+  loadImage: LoadImage,
+): Effect.Effect<Phrase, AssetError> {
+  if (typeof phrase === 'string') {
+    return Effect.succeed(phrase);
+  }
+  switch (phrase._tag) {
+    case 'Span':
+      return loadAll(phrase.children, (child) => loadPhrase(child, loadImage)).pipe(
+        Effect.map((children) => ({ ...phrase, children })),
+      );
+    case 'Image':
+      return loadImage(phrase.image).pipe(Effect.map((image) => ({ ...phrase, image })));
+  }
+}
+
+function loadNode(node: Node<ImageSrc>, loadImage: LoadImage): Effect.Effect<Node, AssetError> {
+  switch (node._tag) {
+    case 'Text':
+      return loadContent(node.content, (child) => loadPhrase(child, loadImage)).pipe(
+        Effect.map((content) => ({ ...node, content })),
+      );
+    case 'Image':
+      return loadImage(node.image).pipe(Effect.map((image) => ({ ...node, image })));
+    case 'View':
+      return Effect.all(
+        {
+          background: node.background === undefined ? Effect.undefined : loadImage(node.background),
+          content: loadContent(node.content, (child) => loadNode(child, loadImage)),
+        },
+        { concurrency: 'unbounded' },
+      ).pipe(Effect.map(({ background, content }) => ({ ...node, background, content })));
+  }
 }
 
 function pageWidthOf(page: Page<ImageSrc>) {
@@ -52,93 +109,31 @@ export interface ImageLoader {
 }
 
 export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* () {
-  const loads = yield* Cache.make({ lookup: load, capacity: Number.MAX_SAFE_INTEGER });
-  const imageOf = (source: AssetInput) =>
-    source instanceof Uint8Array
-      ? decode(source, AssetSource.Bytes())
-      : Cache.get(loads, requestOf(source));
-  const nodeOf = Effect.fnUntraced(function* (
-    node: Node<ImageSrc>,
-    pageWidth: number,
-  ): Effect.fn.Return<Node, AssetError> {
-    switch (node._tag) {
-      case 'Text': {
-        if (node.content._tag === 'Render') {
-          return { ...node, content: node.content };
-        }
-        const children = yield* phrases(node.content.children, pageWidth);
-
-        return { ...node, content: { _tag: 'Children', children } satisfies Content<Phrase> };
-      }
-      case 'Image': {
-        const image = yield* imageOf(sourceOf(node.image, pageWidth));
-
-        return { ...node, image };
-      }
-      case 'View': {
-        const [background, content] = yield* Effect.all(
-          [
-            node.background === undefined
-              ? Effect.undefined
-              : imageOf(sourceOf(node.background, pageWidth)),
-            node.content._tag === 'Render'
-              ? Effect.succeed(node.content)
-              : nodes(node.content.children, pageWidth).pipe(
-                  Effect.map((children): Content<Node> => ({
-                    _tag: 'Children',
-                    children,
-                  })),
-                ),
-          ],
-          { concurrency: 'unbounded' },
-        );
-
-        return { ...node, background, content };
-      }
-    }
-  });
-  const phraseOf = (
-    phrase: Phrase<ImageSrc>,
-    pageWidth: number,
-  ): Effect.Effect<Phrase, AssetError> => {
-    if (typeof phrase === 'string') {
-      return Effect.succeed(phrase);
-    }
-    switch (phrase._tag) {
-      case 'Span':
-        return phrases(phrase.children, pageWidth).pipe(
-          Effect.map((children) => ({
-            ...phrase,
-            children,
-          })),
-        );
-      case 'Image':
-        return imageOf(sourceOf(phrase.image, pageWidth)).pipe(
-          Effect.map((image) => ({
-            ...phrase,
-            image,
-          })),
-        );
-    }
+  const requests = yield* Cache.make({ lookup: loadRequest, capacity: Number.MAX_SAFE_INTEGER });
+  const imagesFor =
+    (pageWidth: number): LoadImage =>
+    (src) => {
+      const source = sourceOf(src, pageWidth);
+      return source instanceof Uint8Array
+        ? decodeBytes(source).pipe(failFrom(AssetSource.Bytes()))
+        : Cache.get(requests, requestOf(source));
+    };
+  const nodes: ImageLoader['nodes'] = (children, pageWidth) => {
+    const loadImage = imagesFor(pageWidth);
+    return loadAll(children, (child) => loadNode(child, loadImage));
   };
-  const phrases = (children: ReadonlyArray<Phrase<ImageSrc>>, pageWidth: number) =>
-    Effect.forEach(children, (child) => phraseOf(child, pageWidth), { concurrency: 'unbounded' });
-  const nodes = (children: ReadonlyArray<Node<ImageSrc>>, pageWidth: number) =>
-    Effect.forEach(children, (child) => nodeOf(child, pageWidth), { concurrency: 'unbounded' });
+
   return {
     nodes,
-    phrases,
+    phrases: (children, pageWidth) => {
+      const loadImage = imagesFor(pageWidth);
+      return loadAll(children, (child) => loadPhrase(child, loadImage));
+    },
     tree: (tree) =>
-      Effect.forEach(
-        tree.pages,
-        (page) =>
-          nodes(page.children, pageWidthOf(page)).pipe(
-            Effect.map((children) => ({
-              ...page,
-              children,
-            })),
-          ),
-        { concurrency: 'unbounded' },
+      loadAll(tree.pages, (page) =>
+        nodes(page.children, pageWidthOf(page)).pipe(
+          Effect.map((children) => ({ ...page, children })),
+        ),
       ).pipe(Effect.map((pages) => ({ ...tree, pages }))),
   };
 });

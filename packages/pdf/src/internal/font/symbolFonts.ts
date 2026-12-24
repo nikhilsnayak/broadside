@@ -3,7 +3,8 @@ import * as Result from 'effect/Result';
 import { create } from 'fontkit';
 
 import { symbols } from './data/notoSymbols.ts';
-import { embeddedFont, type EmbeddableFont } from './embeddedFont.ts';
+import { embeddedFont } from './embeddedFont.ts';
+import type { EmbeddableFont } from './embeddedProgram.ts';
 import type { Font } from './font.ts';
 import { type StandardFontName, standardFont } from './standardFont.ts';
 

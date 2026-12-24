@@ -183,32 +183,35 @@ function failed(uri: string, cause: unknown) {
   });
 }
 
+// oxlint-disable-next-line oxc/no-async-await, effecttsgo/async-function -- The default loader is one web-standard fetch
+async function fetchBytes(
+  { uri, method, headers, body, credentials }: AssetRequest,
+  signal: AbortSignal,
+) {
+  // oxlint-disable-next-line effecttsgo/global-fetch -- An HttpClient would be one more service to provide
+  const response = await fetch(uri, {
+    method: method ?? 'GET',
+    ...(headers === undefined ? {} : { headers }),
+    ...(body === undefined ? {} : { body: typeof body === 'string' ? body : owned(body) }),
+    ...(credentials === undefined ? {} : { credentials }),
+    signal,
+  });
+  if (!response.ok) {
+    throw new Error(`the server answered ${response.status}`);
+  }
+  return new Uint8Array(await response.arrayBuffer());
+}
+
 const fetched: Assets = {
-  load: ({ uri, method, headers, body, credentials }) =>
-    /^https?:/iu.test(uri)
+  load: (request) =>
+    /^https?:/iu.test(request.uri)
       ? Effect.tryPromise({
-          // oxlint-disable-next-line oxc/no-async-await, effecttsgo/async-function -- The default loader is one web-standard fetch
-          try: async (signal) => {
-            // oxlint-disable-next-line effecttsgo/global-fetch-in-effect -- An HttpClient would be one more service to provide
-            const response = await fetch(uri, {
-              method: method ?? 'GET',
-              ...(headers === undefined ? {} : { headers }),
-              ...(body === undefined
-                ? {}
-                : { body: typeof body === 'string' ? body : owned(body) }),
-              ...(credentials === undefined ? {} : { credentials }),
-              signal,
-            });
-            if (!response.ok) {
-              throw new Error(`the server answered ${response.status}`);
-            }
-            return new Uint8Array(await response.arrayBuffer());
-          },
-          catch: (cause) => failed(uri, cause),
+          try: (signal) => fetchBytes(request, signal),
+          catch: (cause) => failed(request.uri, cause),
         })
       : Effect.fail(
           new AssetError({
-            source: AssetSource.Location({ uri }),
+            source: AssetSource.Location({ uri: request.uri }),
             reason: new LoadError({
               message:
                 'the default PdfAssets loads http and https URLs; provide PdfAssets.layerPlatform to read files',
@@ -236,6 +239,20 @@ export const Assets: Context.Reference<Assets> = Context.Reference<Assets>(
 );
 
 const scheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:/u;
+
+/**
+ * Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+ * - react-pdf: packages/image/src/resolve.ts
+ */
+function filePath(path: Path.Path, uri: string): Effect.Effect<string | undefined, unknown> {
+  if (URL.canParse(uri)) {
+    const url = new URL(uri);
+    return url.protocol === 'file:' && !url.username && !url.password && !url.host
+      ? path.fromFileUrl(url)
+      : Effect.undefined;
+  }
+  return Effect.succeed(uri === '' || scheme.test(uri) ? undefined : path.resolve(uri));
+}
 
 /**
  * Loads `http:` and `https:` URLs through `HttpClient`, and `file:` URLs and
@@ -270,15 +287,6 @@ export const layerPlatform: Layer.Layer<
     const client = http.pipe(HttpClient.filterStatusOk);
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const local = (uri: string): Effect.Effect<string | undefined, unknown> => {
-      const url = URL.canParse(uri) ? new URL(uri) : undefined;
-      if (url !== undefined) {
-        return url.protocol === 'file:' && !url.username && !url.password && !url.host
-          ? path.fromFileUrl(url)
-          : Effect.undefined;
-      }
-      return Effect.succeed(uri === '' || scheme.test(uri) ? undefined : path.resolve(uri));
-    };
     const remote = ({ uri, method, headers, body }: AssetRequest) =>
       client
         .execute(
@@ -297,7 +305,7 @@ export const layerPlatform: Layer.Layer<
         );
     const assets: Assets = {
       load: (request) =>
-        local(request.uri).pipe(
+        filePath(path, request.uri).pipe(
           Effect.flatMap((file): Effect.Effect<Uint8Array, unknown> =>
             file === undefined ? remote(request) : fs.readFile(file),
           ),
@@ -336,7 +344,7 @@ export interface FontFaces {
   readonly italic?: FontWeights;
 }
 
-function decodeUrl(uri: string): Effect.Effect<Uint8Array, AssetErrorReason> {
+function dataUrlBytes(uri: string): Effect.Effect<Uint8Array, AssetErrorReason> {
   const [, data] = /^data:[^,]*;base64,(.*)$/su.exec(uri) ?? [];
   return data === undefined
     ? Effect.fail(new UnsupportedError({ message: 'it is not a base64 data URL' }))
@@ -354,7 +362,7 @@ function readFont(
   const request = typeof src === 'string' ? { uri: src } : src;
   if (request.uri.startsWith('data:')) {
     const source = AssetSource.DataUrl({ prefix: dataUrlPrefix(request.uri) });
-    return decodeUrl(request.uri).pipe(
+    return dataUrlBytes(request.uri).pipe(
       Effect.mapBoth({
         onSuccess: (bytes) => [bytes, source] as const,
         onFailure: (reason) => new AssetError({ source, reason }),
@@ -366,12 +374,14 @@ function readFont(
   );
 }
 
+interface FaceFile extends Omit<Face, 'font'> {
+  readonly family: string;
+  readonly src: AssetInput;
+}
+
 const loadFace = Effect.fnUntraced(function* (
   parse: ParseFont,
-  family: string,
-  style: Face['style'],
-  weight: number,
-  src: AssetInput,
+  { family, style, weight, src }: FaceFile,
 ): Effect.fn.Return<Face, AssetError> {
   const [bytes, source] = yield* readFont(src);
   const failure = (reason: AssetErrorReason) => new AssetError({ source, reason });
@@ -381,14 +391,13 @@ const loadFace = Effect.fnUntraced(function* (
 });
 
 function loadFamily(parse: ParseFont, family: string, { normal, italic }: FontFaces) {
-  return Effect.forEach(
-    [
-      ...Object.entries(normal).map(([weight, src]) => ['normal', weight, src] as const),
-      ...Object.entries(italic ?? {}).map(([weight, src]) => ['italic', weight, src] as const),
-    ],
-    ([style, weight, src]) => loadFace(parse, family, style, Number(weight), src),
-    { concurrency: 'unbounded' },
-  ).pipe(Effect.map((faces) => [family, faces] as const));
+  const loadStyle = (style: Face['style'], weights: Partial<FontWeights>) =>
+    Object.entries(weights).map(([weight, src]) =>
+      loadFace(parse, { family, style, weight: Number(weight), src }),
+    );
+  return Effect.all([...loadStyle('normal', normal), ...loadStyle('italic', italic ?? {})], {
+    concurrency: 'unbounded',
+  }).pipe(Effect.map((faces) => [family, faces] as const));
 }
 
 /**

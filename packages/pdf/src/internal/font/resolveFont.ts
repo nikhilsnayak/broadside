@@ -1,7 +1,5 @@
-// Ported from pdfkit's standard fonts (lib/font/afm.js, lib/font/standard.js), MIT License,
-// Copyright (c) 2014 Devon Govett, and react-pdf's standard font and font store
-// (packages/font/src: standard-font.ts, font-family.ts, index.ts), MIT License, Copyright (c)
-// 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/font/src/font-family.ts, packages/font/src/index.ts
 
 import type { Font } from './font.ts';
 import { type StandardFontName, standardFont } from './standardFont.ts';
@@ -12,41 +10,81 @@ export interface Face {
   readonly weight: number;
 }
 
-function variants(
-  regular: StandardFontName,
-  bold: StandardFontName,
-  italic: StandardFontName,
-  boldItalic: StandardFontName,
-): ReadonlyArray<Face> {
-  return [
-    { font: () => standardFont(regular), style: 'normal', weight: 400 },
-    { font: () => standardFont(bold), style: 'normal', weight: 700 },
-    { font: () => standardFont(italic), style: 'italic', weight: 400 },
-    { font: () => standardFont(boldItalic), style: 'italic', weight: 700 },
-  ];
+function regular(name: StandardFontName): Face {
+  return { font: () => standardFont(name), style: 'normal', weight: 400 };
 }
 
-function single(name: StandardFontName): ReadonlyArray<Face> {
-  return [{ font: () => standardFont(name), style: 'normal', weight: 400 }];
+function bold(name: StandardFontName): Face {
+  return { ...regular(name), weight: 700 };
 }
 
-const standardFamilies: Readonly<Record<string, ReadonlyArray<Face>>> = {
-  Helvetica: variants('Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'Helvetica-BoldOblique'),
-  Courier: variants('Courier', 'Courier-Bold', 'Courier-Oblique', 'Courier-BoldOblique'),
-  'Times-Roman': variants('Times-Roman', 'Times-Bold', 'Times-Italic', 'Times-BoldItalic'),
-  'Helvetica-Bold': single('Helvetica-Bold'),
-  'Helvetica-Oblique': single('Helvetica-Oblique'),
-  'Helvetica-BoldOblique': single('Helvetica-BoldOblique'),
-  'Courier-Bold': single('Courier-Bold'),
-  'Courier-Oblique': single('Courier-Oblique'),
-  'Courier-BoldOblique': single('Courier-BoldOblique'),
-  'Times-Bold': single('Times-Bold'),
-  'Times-Italic': single('Times-Italic'),
-  'Times-BoldItalic': single('Times-BoldItalic'),
-};
+function italic(name: StandardFontName): Face {
+  return { ...regular(name), style: 'italic' };
+}
+
+function boldItalic(name: StandardFontName): Face {
+  return { ...bold(name), style: 'italic' };
+}
+
+const standardFamilies: ReadonlyMap<string, ReadonlyArray<Face>> = new Map([
+  [
+    'Helvetica',
+    [
+      regular('Helvetica'),
+      bold('Helvetica-Bold'),
+      italic('Helvetica-Oblique'),
+      boldItalic('Helvetica-BoldOblique'),
+    ],
+  ],
+  [
+    'Courier',
+    [
+      regular('Courier'),
+      bold('Courier-Bold'),
+      italic('Courier-Oblique'),
+      boldItalic('Courier-BoldOblique'),
+    ],
+  ],
+  [
+    'Times-Roman',
+    [
+      regular('Times-Roman'),
+      bold('Times-Bold'),
+      italic('Times-Italic'),
+      boldItalic('Times-BoldItalic'),
+    ],
+  ],
+  ['Helvetica-Bold', [regular('Helvetica-Bold')]],
+  ['Helvetica-Oblique', [regular('Helvetica-Oblique')]],
+  ['Helvetica-BoldOblique', [regular('Helvetica-BoldOblique')]],
+  ['Courier-Bold', [regular('Courier-Bold')]],
+  ['Courier-Oblique', [regular('Courier-Oblique')]],
+  ['Courier-BoldOblique', [regular('Courier-BoldOblique')]],
+  ['Times-Bold', [regular('Times-Bold')]],
+  ['Times-Italic', [regular('Times-Italic')]],
+  ['Times-BoldItalic', [regular('Times-BoldItalic')]],
+]);
 
 function byWeight(a: Face, b: Face) {
   return a.weight - b.weight;
+}
+
+function closestByWeight(faces: ReadonlyArray<Face>, target: number): Face | undefined {
+  const lighter = faces
+    .filter(({ weight }) => weight < target)
+    .toSorted(byWeight)
+    .at(-1);
+  const heavier = faces
+    .filter(({ weight }) => weight > target)
+    .toSorted(byWeight)
+    .at(0);
+  if (target < 400) {
+    return lighter ?? heavier;
+  }
+  if (target > 500) {
+    return heavier ?? lighter;
+  }
+  return heavier !== undefined && heavier.weight <= 500 ? heavier : (lighter ?? heavier);
 }
 
 export type ResolveFont = (
@@ -57,34 +95,22 @@ export type ResolveFont = (
 
 export function fontResolver(registered: ReadonlyMap<string, ReadonlyArray<Face>>): ResolveFont {
   return (family, weight, style) => {
-    const faces =
-      registered.get(family) ??
-      (Object.hasOwn(standardFamilies, family) ? standardFamilies[family] : undefined);
+    const faces = registered.get(family) ?? standardFamilies.get(family);
     if (faces === undefined) {
-      const known = new Set([...registered.keys(), ...Object.keys(standardFamilies)]);
+      const known = new Set([...registered.keys(), ...standardFamilies.keys()]);
       throw new Error(
         `Unknown font family: ${family}. Load it with PdfAssets.layerFonts, or use one of ${[...known].join(', ')}`,
       );
     }
     const target = weight ?? 400;
     const styled = faces.filter((face) => face.style === (style ?? 'normal'));
-    const exact = styled.find((face) => face.weight === target);
-    if (exact !== undefined) {
-      return exact.font();
-    }
-    const lighter = styled.filter((face) => face.weight < target).toSorted(byWeight);
-    const heavier = styled.filter((face) => face.weight > target).toSorted(byWeight);
-    const found =
-      target < 400
-        ? (lighter.at(-1) ?? heavier[0])
-        : target > 500
-          ? (heavier[0] ?? lighter.at(-1))
-          : (heavier.find((face) => face.weight <= 500) ?? lighter.at(-1) ?? heavier[0]);
-    if (found === undefined) {
+    const face =
+      styled.find((candidate) => candidate.weight === target) ?? closestByWeight(styled, target);
+    if (face === undefined) {
       throw new Error(
         `Could not resolve font for ${family}, fontWeight ${weight}, fontStyle ${style}`,
       );
     }
-    return found.font();
+    return face.font();
   };
 }

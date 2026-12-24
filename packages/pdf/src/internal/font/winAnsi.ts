@@ -1,7 +1,5 @@
-// Ported from pdfkit's standard fonts (lib/font/afm.js, lib/font/standard.js), MIT License,
-// Copyright (c) 2014 Devon Govett, and react-pdf's standard font and font store
-// (packages/font/src: standard-font.ts, font-family.ts, index.ts), MIT License, Copyright (c)
-// 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - pdfkit: lib/font/afm.js
 
 const winAnsi: Readonly<Record<number, number>> = {
   402: 131,
@@ -54,7 +52,7 @@ export function outputCode(codePoint: number) {
   return winAnsi[codePoint] || codePoint;
 }
 
-export const characters: ReadonlyArray<string> = [
+const glyphNames: ReadonlyArray<string> = [
   ...Array.from({ length: 32 }, () => '.notdef'),
   ...(
     'space exclam quotedbl numbersign dollar percent ampersand quotesingle parenleft parenright ' +
@@ -77,3 +75,7 @@ export const characters: ReadonlyArray<string> = [
     'yacute thorn ydieresis'
   ).split(' '),
 ];
+
+export function glyphNameOf(code: number): string {
+  return glyphNames[code] ?? '.notdef';
+}
