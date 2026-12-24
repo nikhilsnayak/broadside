@@ -9,6 +9,11 @@ type Vendor = {
   readonly releaseTag: (version: string) => string;
 } & ({ readonly catalogDependency: string } | { readonly pinnedVersion: string });
 
+type Listed = { readonly version: string };
+type Importer = Partial<
+  Record<'dependencies' | 'devDependencies' | 'peerDependencies', Record<string, Listed>>
+>;
+
 const vendors = {
   effect: {
     repository: 'https://github.com/Effect-TS/effect.git',
@@ -42,44 +47,41 @@ function git(...args: Array<string>) {
   return execFileSync('git', args, { encoding: 'utf8' }).trim();
 }
 
-function releaseVersion(name: string, vendor: Vendor) {
-  if ('pinnedVersion' in vendor) {
-    if (!exactRelease.test(vendor.pinnedVersion)) {
-      throw new Error(`Pin ${name} to an exact release in scripts/sync-vendor.ts.`);
-    }
-    return vendor.pinnedVersion;
-  }
-
-  type Listed = { readonly version: string };
-  type Importer = Partial<
-    Record<'dependencies' | 'devDependencies' | 'peerDependencies', Record<string, Listed>>
-  >;
+function lockedVersion(dependency: string) {
   const importers = JSON.parse(
     execFileSync(
       'pnpm',
-      ['ls', vendor.catalogDependency, '--recursive', '--depth', '0', '--json', '--lockfile-only'],
+      ['ls', dependency, '--recursive', '--depth', '0', '--json', '--lockfile-only'],
       { encoding: 'utf8' },
     ),
   ) as ReadonlyArray<Importer>;
   const versions = new Set(
     importers.flatMap((importer) =>
       [importer.dependencies, importer.devDependencies, importer.peerDependencies].flatMap(
-        (listed) => listed?.[vendor.catalogDependency]?.version ?? [],
+        (listed) => listed?.[dependency]?.version ?? [],
       ),
     ),
   );
   const [version, ...others] = versions;
   if (others.length > 0) {
-    throw new Error(
-      `${vendor.catalogDependency} is locked at several versions: ${[...versions].join(', ')}.`,
-    );
+    throw new Error(`${dependency} is locked at several versions: ${[...versions].join(', ')}.`);
   }
   if (version === undefined || !exactRelease.test(version)) {
     throw new Error(
-      `Install ${vendor.catalogDependency} from the pnpm workspace catalog to lock an exact release.`,
+      `Install ${dependency} from the pnpm workspace catalog to lock an exact release.`,
     );
   }
   return version;
+}
+
+function releaseVersion(name: string, vendor: Vendor) {
+  if ('catalogDependency' in vendor) {
+    return lockedVersion(vendor.catalogDependency);
+  }
+  if (!exactRelease.test(vendor.pinnedVersion)) {
+    throw new Error(`Pin ${name} to an exact release in scripts/sync-vendor.ts.`);
+  }
+  return vendor.pinnedVersion;
 }
 
 function remoteReleaseCommit(repository: string, ref: string) {
@@ -108,20 +110,21 @@ function isInOwnHistory(commit: string) {
   }
 }
 
+function recordedCommit(prefix: string) {
+  const message = git(
+    'log',
+    '-1',
+    '--format=%B',
+    '--extended-regexp',
+    `--grep=^git-subtree-dir: ${prefix.replaceAll(/[.*+?^${}()|[\]\\]/gu, '\\$&')}$`,
+    'HEAD',
+  );
+  return /^git-subtree-split: ([0-9a-f]{40})$/mu.exec(message)?.[1];
+}
+
 function syncVendor({ repository, prefix }: Vendor, ref: string) {
   const exists = existsSync(prefix);
-  const split = () => {
-    const message = git(
-      'log',
-      '-1',
-      '--format=%B',
-      '--extended-regexp',
-      `--grep=^git-subtree-dir: ${prefix.replaceAll(/[.*+?^${}()|[\]\\]/gu, '\\$&')}$`,
-      'HEAD',
-    );
-    return /^git-subtree-split: ([0-9a-f]{40})$/mu.exec(message)?.[1];
-  };
-  const previous = split();
+  const previous = recordedCommit(prefix);
   if (exists && !previous) {
     throw new Error(`${prefix} exists without git subtree metadata.`);
   }
@@ -155,7 +158,7 @@ function syncVendor({ repository, prefix }: Vendor, ref: string) {
       stdio: 'inherit',
     },
   );
-  if (split() !== commit) {
+  if (recordedCommit(prefix) !== commit) {
     throw new Error(`Expected ${prefix} to record subtree split ${commit}.`);
   }
   console.log(`Synced ${prefix} to ${ref} (${commit}).`);

@@ -15,8 +15,13 @@ type Package = {
   readonly name: string;
   readonly version: string;
 };
+type Release = {
+  readonly packages: Array<Package>;
+  readonly version: string;
+  readonly tag: string;
+};
 
-function run(command: string, args: Array<string>, cwd = '.') {
+function capture(command: string, args: Array<string>, cwd = '.') {
   return execFileSync(command, args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
 }
 
@@ -24,7 +29,7 @@ function succeeds(command: string, args: Array<string>) {
   return spawnSync(command, args, { stdio: 'ignore' }).status === 0;
 }
 
-function step(command: string, args: Array<string>, cwd = '.') {
+function stream(command: string, args: Array<string>, cwd = '.') {
   console.log(`\n$ ${[command, ...args].join(' ')}`);
   execFileSync(command, args, { cwd, stdio: 'inherit' });
 }
@@ -112,6 +117,10 @@ function publishedPackages(): Array<Package> {
     .filter((pkg) => pkg !== undefined);
 }
 
+function namesOf(packages: Array<Package>) {
+  return packages.map((pkg) => pkg.name).join(', ');
+}
+
 function currentVersion(packages: Array<Package>) {
   const versions = new Set(packages.map((pkg) => pkg.version));
   const [only] = versions;
@@ -156,11 +165,11 @@ function releaseNotes(version: string) {
 }
 
 function checkBranch() {
-  const branch = run('git', ['rev-parse', '--abbrev-ref', 'HEAD']);
+  const branch = capture('git', ['rev-parse', '--abbrev-ref', 'HEAD']);
   if (branch !== 'main') {
     throw new Error(`Release from main, not ${branch}.`);
   }
-  run('git', ['fetch', 'origin', 'main']);
+  capture('git', ['fetch', 'origin', 'main']);
 }
 
 function checkChanges(allowed: Array<string>) {
@@ -178,22 +187,31 @@ function checkChanges(allowed: Array<string>) {
 
 function checkFreshStart() {
   checkChanges([changelogPath]);
-  const unfinished = run('git', ['tag', '--points-at', 'HEAD', '--list', 'v*'])
+  const unfinished = capture('git', ['tag', '--points-at', 'HEAD', '--list', 'v*'])
     .split('\n')
-    .find((tag) => tag && !run('git', ['ls-remote', '--tags', 'origin', `refs/tags/${tag}`]));
+    .find((tag) => tag && !capture('git', ['ls-remote', '--tags', 'origin', `refs/tags/${tag}`]));
   if (unfinished) {
     throw new Error(
       `${unfinished} is tagged here but not pushed. Finish it with pnpm release ${unfinished.slice(1)}.`,
     );
   }
-  if (run('git', ['rev-parse', 'HEAD']) !== run('git', ['rev-parse', 'origin/main'])) {
+  if (capture('git', ['rev-parse', 'HEAD']) !== capture('git', ['rev-parse', 'origin/main'])) {
     throw new Error('main and origin/main differ. Pull or push first.');
+  }
+}
+
+function checkUnpublished(packages: Array<Package>, version: string) {
+  const published = packages.filter((pkg) => isPublished(pkg.name, version));
+  if (published.length > 0) {
+    throw new Error(
+      `Already on npm: ${published.map((pkg) => `${pkg.name}@${version}`).join(', ')}.`,
+    );
   }
 }
 
 function checkResume(tag: string) {
   checkChanges([]);
-  if (run('git', ['rev-parse', `${tag}^{commit}`]) !== run('git', ['rev-parse', 'HEAD'])) {
+  if (capture('git', ['rev-parse', `${tag}^{commit}`]) !== capture('git', ['rev-parse', 'HEAD'])) {
     throw new Error(`${tag} already exists and isn't the current commit.`);
   }
   if (!succeeds('git', ['merge-base', '--is-ancestor', 'origin/main', 'HEAD'])) {
@@ -225,17 +243,17 @@ function restoreVersion(packages: Array<Package>) {
   }
 }
 
-function prepare(packages: Array<Package>, version: string, tag: string) {
+function commitAndTag({ packages, version, tag }: Release) {
   setVersion(packages, version);
   try {
-    step('pnpm', ['run', 'ready']);
-    step('git', ['add', changelogPath, ...packages.map((pkg) => pkg.manifestPath)]);
+    stream('pnpm', ['run', 'ready']);
+    stream('git', ['add', changelogPath, ...packages.map((pkg) => pkg.manifestPath)]);
     if (!succeeds('git', ['diff', '--cached', '--quiet'])) {
-      step('git', ['commit', '--message', `chore: release ${tag}`]);
+      stream('git', ['commit', '--message', `chore: release ${tag}`]);
     }
   } catch (error) {
     restoreVersion(packages);
-    run('git', [
+    capture('git', [
       'reset',
       '--quiet',
       '--',
@@ -245,82 +263,82 @@ function prepare(packages: Array<Package>, version: string, tag: string) {
     console.error('\nThe release stopped before committing; the versions are put back.');
     throw error;
   }
-  step('git', ['tag', '--annotate', tag, '--message', tag]);
+  stream('git', ['tag', '--annotate', tag, '--message', tag]);
 }
 
-function finish(
-  packages: Array<Package>,
-  version: string,
-  tag: string,
-  notes: string,
-  otp?: string,
-) {
-  const resume = `Fix the cause and run pnpm release ${version} again to continue.`;
+function publish({ packages, version, tag }: Release, notes: string, otp: string | undefined) {
   try {
     if (packages.some((pkg) => !isPublished(pkg.name, version))) {
-      step('pnpm', ['--recursive', 'publish', '--no-git-checks', ...(otp ? ['--otp', otp] : [])]);
+      stream('pnpm', ['--recursive', 'publish', '--no-git-checks', ...(otp ? ['--otp', otp] : [])]);
     }
-    step('git', ['push', '--atomic', 'origin', 'main', tag]);
+    stream('git', ['push', '--atomic', 'origin', 'main', tag]);
     if (!succeeds('gh', ['release', 'view', tag])) {
-      step('gh', ['release', 'create', tag, '--verify-tag', '--title', tag, '--notes', notes]);
+      stream('gh', ['release', 'create', tag, '--verify-tag', '--title', tag, '--notes', notes]);
     }
   } catch (error) {
-    console.error(`\n${tag} is tagged but not fully released. ${resume}`);
+    console.error(
+      `\n${tag} is tagged but not fully released. Fix the cause and run pnpm release ${version} again to continue.`,
+    );
     throw error;
   }
+  console.log(`\nReleased ${version} of ${namesOf(packages)}.`);
+}
+
+function dryRunRelease({ packages, version, tag }: Release) {
+  checkFreshStart();
+  checkUnpublished(packages, version);
+  const notes = releaseNotes(version);
+  console.log(`Releasing ${version} of ${namesOf(packages)} (dry run).`);
+  setVersion(packages, version);
+  try {
+    stream('pnpm', ['run', 'ready']);
+    for (const pkg of packages) {
+      stream('pnpm', ['pack', '--dry-run'], pkg.dir);
+    }
+  } finally {
+    restoreVersion(packages);
+  }
+  console.log(`\nDry run done. ${tag} would be released with these notes:\n\n${notes}`);
+}
+
+function startRelease(release: Release, otp: string | undefined) {
+  checkFreshStart();
+  checkUnpublished(release.packages, release.version);
+  checkLogins();
+  const notes = releaseNotes(release.version);
+  console.log(`Releasing ${release.version} of ${namesOf(release.packages)}.`);
+  commitAndTag(release);
+  publish(release, notes, otp);
+}
+
+function resumeRelease(release: Release, otp: string | undefined) {
+  checkResume(release.tag);
+  checkLogins();
+  const notes = releaseNotes(release.version);
+  console.log(`Continuing ${release.version} of ${namesOf(release.packages)}.`);
+  publish(release, notes, otp);
 }
 
 function main() {
   const { requested, dryRun, otp } = parseArgs(process.argv.slice(2));
-  process.chdir(run('git', ['rev-parse', '--show-toplevel']));
+  process.chdir(capture('git', ['rev-parse', '--show-toplevel']));
 
   const packages = publishedPackages();
   const version = nextVersion(requested, currentVersion(packages));
   const tag = `v${version}`;
-  const resuming = run('git', ['tag', '--list', tag]) !== '';
-
+  const release = { packages, version, tag };
+  const tagged = capture('git', ['tag', '--list', tag]) !== '';
   checkBranch();
-  if (resuming) {
-    if (dryRun) {
-      throw new Error(`${tag} already exists; a dry run only checks a new release.`);
-    }
-    checkResume(tag);
+
+  if (dryRun && tagged) {
+    throw new Error(`${tag} already exists; a dry run only checks a new release.`);
+  } else if (dryRun) {
+    dryRunRelease(release);
+  } else if (tagged) {
+    resumeRelease(release, otp);
   } else {
-    checkFreshStart();
-    const published = packages.filter((pkg) => isPublished(pkg.name, version));
-    if (published.length > 0) {
-      throw new Error(
-        `Already on npm: ${published.map((pkg) => `${pkg.name}@${version}`).join(', ')}.`,
-      );
-    }
+    startRelease(release, otp);
   }
-  if (!dryRun) {
-    checkLogins();
-  }
-  const notes = releaseNotes(version);
-  const names = packages.map((pkg) => pkg.name).join(', ');
-
-  if (dryRun) {
-    console.log(`Releasing ${version} of ${names} (dry run).`);
-    setVersion(packages, version);
-    try {
-      step('pnpm', ['run', 'ready']);
-      for (const pkg of packages) {
-        step('pnpm', ['pack', '--dry-run'], pkg.dir);
-      }
-    } finally {
-      restoreVersion(packages);
-    }
-    console.log(`\nDry run done. ${tag} would be released with these notes:\n\n${notes}`);
-    return;
-  }
-
-  console.log(`${resuming ? 'Continuing' : 'Releasing'} ${version} of ${names}.`);
-  if (!resuming) {
-    prepare(packages, version, tag);
-  }
-  finish(packages, version, tag, notes, otp);
-  console.log(`\nReleased ${version} of ${names}.`);
 }
 
 try {
