@@ -109,11 +109,14 @@ function Experience({ layout }: { readonly layout: Layout }) {
 }
 
 function leftColumnStyle(layout: Layout) {
-  return layout === 'narrow'
-    ? [styles.leftColumn, styles.leftColumnNarrow]
-    : layout === 'landscape'
-      ? [styles.leftColumn, styles.leftColumnLandscape]
-      : styles.leftColumn;
+  switch (layout) {
+    case 'narrow':
+      return [styles.leftColumn, styles.leftColumnNarrow];
+    case 'landscape':
+      return [styles.leftColumn, styles.leftColumnLandscape];
+    default:
+      return styles.leftColumn;
+  }
 }
 
 function ResumePage({

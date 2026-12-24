@@ -149,6 +149,7 @@ export function makeCanvas(shared: SharedResources, pageHeight: number) {
     lineTo: (x: number, y: number) => {
       write(`${formatNumbers(x, y)} l`);
     },
+    // oxlint-disable-next-line max-params -- A curve is six numbers, as in the canvas API
     bezierCurveTo: (x1: number, y1: number, x2: number, y2: number, x: number, y: number) => {
       write(`${formatNumbers(x1, y1, x2, y2, x, y)} c`);
     },

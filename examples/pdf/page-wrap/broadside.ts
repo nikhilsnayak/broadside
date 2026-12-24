@@ -13,7 +13,11 @@ function hr(h: Pdf.H<never>) {
   return h.view.style(styles.hr);
 }
 
-function chapterHeading(h: Pdf.H<never>, number: string, title: string, breakBefore: boolean) {
+function chapterHeading(
+  h: Pdf.H<never>,
+  { number, title }: { readonly number: string; readonly title: string },
+  breakBefore: boolean,
+) {
   return h.view
     .props({ break: breakBefore })
     .style(styles.chapterHeading)
@@ -40,7 +44,7 @@ export const PageWrap = Pdf.template({ name: 'PageWrap' }).make({
           ),
 
         ...chapters.flatMap((chapter, index) => [
-          chapterHeading(h, chapter.number, chapter.title, index > 0),
+          chapterHeading(h, chapter, index > 0),
 
           h.image
             .props({ src: index % 2 === 0 ? images.landscape : images.dusk })

@@ -10,29 +10,34 @@ import plugin from './index.ts';
 const nativeCollections =
   'Rendering runs per node and per glyph, and each Effect module a package imports adds to its startup, so it uses native collections.';
 
-const portedControlFlow =
-  'Ported modules keep the shape of the code they port, so the two can be compared side by side.';
-
 const exhaustiveReturns =
   "Covered by TypeScript's `noImplicitReturns`, which knows exhaustive switches.";
 
+const lengthIsNotDepth =
+  'A list of cases, a table or a document of JSDoc is long without being hard to follow.';
+
 const plainJson = 'Keys and reports are written from values the code made itself.';
+
+const unstableEffect = "The packages build on Effect UI and Effect's other unstable modules.";
+
+const fixedDates = 'Tests use fixed dates, and a benchmark records the day it ran.';
+
+const promisedFixtures = 'Fixtures and streams are read through promises.';
 
 const reasonsForOff = {
   'eslint/no-redeclare':
     'A schema and its type share a name, such as `const Todo` and `type Todo`.',
   'eslint/no-underscore-dangle': "`_tag` is Effect's discriminator.",
   'eslint/no-magic-numbers': 'PDF operators, font metrics and image formats are numbers.',
-  'eslint/max-params': portedControlFlow,
-  'eslint/max-lines': portedControlFlow,
-  'eslint/max-lines-per-function': portedControlFlow,
-  'eslint/max-depth': portedControlFlow,
-  'eslint/no-nested-ternary': portedControlFlow,
-  'eslint/no-use-before-define': portedControlFlow,
+  'eslint/max-lines': lengthIsNotDepth,
+  'eslint/max-lines-per-function': lengthIsNotDepth,
+  'eslint/no-use-before-define':
+    'Functions are hoisted, so a module can put what it does before the details it uses.',
   'import/max-dependencies': 'The count says nothing about design.',
   'import/no-relative-parent-imports':
     "Published packages import by relative path, as effect's own packages do.",
-  'eslint/max-classes-per-file': 'Services and tagged errors are classes, and share a module.',
+  'eslint/max-classes-per-file':
+    'Services, tagged errors, element builders and PDF values are small classes that share a module.',
   'typescript/prefer-readonly-parameter-types':
     "Effect's own types aren't deeply readonly, so every parameter that takes one fails.",
   'typescript/prefer-nullish-coalescing':
@@ -42,8 +47,8 @@ const reasonsForOff = {
   'typescript/strict-boolean-expressions':
     'The ported projects treat `0` and an empty string as missing, and the output matches theirs.',
   'unicorn/filename-case':
-    "Public modules are PascalCase and internal ones camelCase, as in effect's packages.",
-  'unicorn/no-useless-undefined': 'Effect APIs take `undefined` as the value of a void result.',
+    "Public modules are PascalCase and internal ones camelCase, as in effect's packages; font data is named after its font.",
+  'unicorn/no-useless-undefined': 'Absence is written out, in returns and in required arguments.',
   'effecttsgo/prefer-effect-array': nativeCollections,
   'effecttsgo/prefer-effect-string': nativeCollections,
   'effecttsgo/prefer-effect-number': nativeCollections,
@@ -53,16 +58,17 @@ const reasonsForOff = {
   'typescript/no-explicit-any':
     "Templates are generic over effect/ui's component types, which are invariant without `any`.",
   'typescript/ban-types': "`{}` is effect/ui's type for a component without props.",
-  'typescript/no-generated-empty-object-type': 'Same as above.',
+  'typescript/no-generated-empty-object-type':
+    '`Record<never, never>` says a host has no members and an element has no event handlers.',
   'typescript/no-unsafe-type-assertion':
-    "Builders narrow what effect/ui's nodes hold as `unknown`.",
+    "Builders narrow what effect/ui's nodes hold as `unknown`, and branded, font and yoga values are asserted where they are made.",
   'unicorn/prefer-code-point': 'Font encodings and PDF strings work in UTF-16 units and bytes.',
   'unicorn/prefer-number-coercion':
     "Style values such as `12pt` are read up to their unit, which `Number` doesn't do.",
   'unicorn/consistent-function-scoping': 'A helper used by one function stays inside it.',
   'effecttsgo/missing-pipeable-signature':
     "Functions take effect/ui's argument order: the component, its props, then options.",
-  'eslint/no-shadow': 'A local is often named after the function that makes it.',
+  'eslint/no-shadow': 'A parameter keeps its public name, such as `name` or `dir`.',
   'oxc/no-accumulating-spread':
     'It takes cursors that a loop replaces, such as the area left on a page, for accumulators.',
   'unicorn/no-array-callback-reference':
@@ -70,7 +76,8 @@ const reasonsForOff = {
   'oxc/no-map-spread': 'Nodes are copied, never changed in place.',
   'unicorn/no-object-as-default-parameter': 'The defaults are whole values, never merged.',
   'unicorn/prefer-type-error': 'Invalid styles and props fail with a plain `Error`.',
-  'typescript/no-unnecessary-type-parameters': 'Builders infer the props they return.',
+  'typescript/no-unnecessary-type-parameters':
+    'A caller names the props it reads, and type tests compare generic functions.',
   'typescript/consistent-return': exhaustiveReturns,
   'eslint/array-callback-return': exhaustiveReturns,
   'effecttsgo/global-json': plainJson,
@@ -78,8 +85,8 @@ const reasonsForOff = {
   'effecttsgo/yield-in-call-argument':
     'Covered by `broadside/no-inline-yield`, which checks every position.',
   'unicorn/no-negated-condition': 'Covered by `eslint/no-negated-condition`.',
-  'effecttsgo/unstable-api-usage': 'Effect UI is an unstable module that the packages build on.',
-  'effecttsgo/experimental-api-usage': 'Same as above, for the experimental modules among them.',
+  'effecttsgo/unstable-api-usage': unstableEffect,
+  'effecttsgo/experimental-api-usage': unstableEffect,
 };
 
 const reasonsForOffOutsideEffect = Object.fromEntries(
@@ -91,11 +98,12 @@ const reasonsForOffOutsideEffect = Object.fromEntries(
 
 const reasonsForOffInTests = {
   'effecttsgo/strict-effect-provide': 'Each render is an entry point with assets of its own.',
-  'effecttsgo/node-builtin-import': 'Fixtures are read once, before any Effect runs.',
-  'effecttsgo/global-date': 'Fixed dates keep the output the same on every run.',
-  'effecttsgo/global-date-in-effect': 'Same as above.',
-  'effecttsgo/async-function': 'Fixtures and streams are read through promises.',
-  'oxc/no-async-await': 'Same as above.',
+  'effecttsgo/node-builtin-import':
+    'Tests and benchmarks run on Node and use its modules directly.',
+  'effecttsgo/global-date': fixedDates,
+  'effecttsgo/global-date-in-effect': fixedDates,
+  'effecttsgo/async-function': promisedFixtures,
+  'oxc/no-async-await': promisedFixtures,
   'vitest/no-conditional-in-test': 'It takes a `??` in an expected value for a branch.',
 };
 
@@ -132,6 +140,9 @@ export const recommended: OxlintConfig = {
   rules: {
     ...Object.fromEntries(Object.keys(plugin.rules).map((name) => [`broadside/${name}`, 'error'])),
     'eslint/curly': 'error',
+    'eslint/max-depth': ['error', 4],
+    'eslint/max-params': ['error', 3],
+    'eslint/no-nested-ternary': 'error',
     'eslint/no-duplicate-imports': 'error',
     'import/no-unassigned-import': 'error',
     'oxc/no-async-await': 'error',
