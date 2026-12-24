@@ -19,6 +19,9 @@
  * })
  * ```
  *
+ * Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+ * - Effect: packages/effect/src/ui/html/Html.ts
+ *
  * @stability experimental
  * @since 0.1.0
  */

@@ -1,5 +1,5 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - pdfkit: lib/document.js
+// - pdfkit: lib/document.js, lib/mixins/outline.js
 
 import { infoObjects } from './documentInfo.ts';
 import type { Document } from './documentModel.ts';

@@ -1,6 +1,7 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
 // - react-pdf: packages/render/src/operations/drawImage.ts,
-//   packages/render/src/primitives/renderImage.ts
+//   packages/render/src/primitives/renderImage.ts,
+//   packages/render/src/primitives/renderImageBackground.ts
 // - pdfkit: lib/mixins/images.js
 
 import type { ImageName } from '../file/documentModel.ts';

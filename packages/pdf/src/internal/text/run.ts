@@ -1,5 +1,6 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/textkit/src/glyph, packages/textkit/src/positions, packages/textkit/src/run
+// - react-pdf: packages/textkit/src/glyph/isWhiteSpace.ts,
+//   packages/textkit/src/positions/advanceWidth.ts, packages/textkit/src/run
 
 import type { Font, Glyph, Position } from '../font/font.ts';
 import type { LoadedImage } from '../image/loadedImage.ts';

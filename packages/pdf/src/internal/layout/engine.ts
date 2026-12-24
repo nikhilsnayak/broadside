@@ -1,5 +1,5 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/layout/src/yoga
+// - react-pdf: packages/layout/src/yoga/index.ts
 
 import * as Effect from 'effect/Effect';
 

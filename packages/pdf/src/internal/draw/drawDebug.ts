@@ -1,5 +1,6 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
 // - react-pdf: packages/render/src/primitives/renderDebug.ts
+// - pdfkit: lib/mixins/text.js
 
 import type { HitSlop } from '../../Pdf.ts';
 import type { Box } from '../layout/box.ts';

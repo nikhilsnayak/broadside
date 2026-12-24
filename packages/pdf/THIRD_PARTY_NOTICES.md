@@ -1,11 +1,12 @@
 # Third-party notices
 
 `@broadside/pdf` is a port of react-pdf to `effect/ui`: its elements, props, styles, layout, text
-and rendering are ported from react-pdf, its PDF writer, fonts and image embedding from
-pdfkit, and its PNG decoding from png-js. Its color parsing follows the packages react-pdf parses colors with: color-string, color-name,
-hsl-to-hex and hsl-to-rgb-for-reals. Its hyphenation uses the hyph-utf8 American English patterns
-as the hyphen package distributes them, its emoji pattern is emoji-regex-xs's, its font metrics
-are Adobe's, and its currency symbols are from Google's Noto fonts. Their licenses follow.
+and rendering are ported from react-pdf, its PDF writer, fonts and image embedding from pdfkit, and
+its PNG decoding from png-js. Its color parsing follows the packages react-pdf parses colors with:
+color-string, color-name, hsl-to-hex and hsl-to-rgb-for-reals. Its hyphenation uses the hyph-utf8
+American English patterns as the hyphen package distributes them, its emoji pattern is
+emoji-regex-xs's, its list of scripts is unicode-properties', its font metrics are Adobe's, and its
+currency symbols are from Google's Noto fonts. Their licenses follow.
 
 ## react-pdf
 
@@ -202,6 +203,20 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+## unicode-properties
+
+https://github.com/devongovett/unicode-properties, by Devon Govett.
+
+```text
+Copyright 2018
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
 ## Adobe Core 14 font metrics

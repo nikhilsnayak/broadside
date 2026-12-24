@@ -1,7 +1,5 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/fns/src/matchPercent.ts, packages/fns/src/parseFloat.ts,
-//   packages/layout/src/steps/resolvePagePaddings.ts,
-//   packages/layout/src/steps/resolvePercentHeight.ts, packages/stylesheet/src/utils/units.ts
+// - react-pdf: packages/fns/src/matchPercent.ts, packages/stylesheet/src/utils/units.ts
 
 export interface Container {
   readonly width: number;

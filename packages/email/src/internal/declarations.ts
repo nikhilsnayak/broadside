@@ -1,3 +1,7 @@
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-email: packages/react-email/src/components/container/container.tsx,
+//   packages/react-email/src/components/section/section.tsx
+
 export type Declarations = ReadonlyMap<string, string>;
 
 function splitDeclarations(text: string): Array<string> {

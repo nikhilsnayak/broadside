@@ -1,9 +1,11 @@
 # Third-party notices
 
 `@broadside/email` is a port of react-email to `effect/ui`: its components, their props, defaults and
-rendered output, and its plain-text conversion are ported from it. Its escaping of `style` and
-`script` text and its list of unitless CSS properties come from React DOM, and its head merging, URL
-checks and head style escaping from Effect. Their licenses follow.
+rendered output, and its plain-text conversion are ported from it. Its rules for writing tags,
+attribute names, CSS property names and CSS values, its escaping of text, attributes, `style` and
+`script`, and its list of unitless CSS properties come from React DOM. Its element vocabulary, head
+entries and their merging, URL checks, head style escaping and parts of its HTML writer come from
+Effect. Their licenses follow.
 
 ## react-email
 

@@ -1,5 +1,7 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - React: packages/react-dom-bindings/src/shared/isUnitlessNumber.js
+// - React: packages/react-dom-bindings/src/server/ReactFizzConfigDOM.js,
+//   packages/react-dom-bindings/src/shared/hyphenateStyleName.js,
+//   packages/react-dom-bindings/src/shared/isUnitlessNumber.js
 
 import { memoize } from './cache.ts';
 import { joinDeclarations, parseDeclarations } from './declarations.ts';

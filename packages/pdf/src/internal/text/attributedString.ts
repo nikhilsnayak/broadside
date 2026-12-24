@@ -1,5 +1,5 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/textkit/src/attributedString
+// - react-pdf: packages/textkit/src/attributedString, packages/textkit/src/run
 
 import type { Color } from '../style/color.ts';
 import * as Run from './run.ts';

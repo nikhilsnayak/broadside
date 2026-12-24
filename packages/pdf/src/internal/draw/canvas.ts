@@ -1,4 +1,6 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/render/src/operations/setLink.ts,
+//   packages/render/src/primitives/renderText.ts
 // - pdfkit: lib/document.js, lib/mixins/annotations.js, lib/mixins/color.js, lib/mixins/fonts.js,
 //   lib/mixins/images.js, lib/mixins/vector.js
 

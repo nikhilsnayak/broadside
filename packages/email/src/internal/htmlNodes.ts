@@ -1,3 +1,9 @@
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - Effect: packages/effect/src/ui/html/internal/server.ts
+// - React: packages/react-dom-bindings/src/server/ReactFizzConfigDOM.js,
+//   packages/react-dom-bindings/src/server/escapeTextForBrowser.js,
+//   packages/react-dom-bindings/src/shared/isAttributeNameSafe.js
+
 import type { Renderer } from 'effect/ui';
 
 import * as rawText from './rawText.ts';

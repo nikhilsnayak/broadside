@@ -1,6 +1,7 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
 // - react-pdf: packages/textkit/src/layout/layoutParagraph.ts,
-//   packages/textkit/src/layout/typesetter.ts, packages/textkit/src/paragraph
+//   packages/textkit/src/layout/typesetter.ts, packages/textkit/src/paragraph,
+//   packages/textkit/src/rect/partition.ts
 
 import * as AttributedString from './attributedString.ts';
 import { type Exclusion, type LineRects, lineRects } from './exclusion.ts';

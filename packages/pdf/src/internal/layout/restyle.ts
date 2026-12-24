@@ -1,6 +1,3 @@
-// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/layout/src/steps/relayoutPage.ts
-
 import type { Flow, FlowView } from './flow.ts';
 import type { Styled, StyledView } from './styled.ts';
 

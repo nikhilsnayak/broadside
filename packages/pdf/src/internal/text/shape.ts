@@ -1,8 +1,9 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/textkit/src/glyph-indices, packages/textkit/src/layout/generateGlyphs.ts,
+// - react-pdf: packages/textkit/src/attributedString/fromFragments.ts,
+//   packages/textkit/src/glyph-indices/resolve.ts, packages/textkit/src/layout/generateGlyphs.ts,
 //   packages/textkit/src/layout/resolveAttachments.ts,
 //   packages/textkit/src/layout/resolveYOffset.ts, packages/textkit/src/layout/verticalAlign.ts,
-//   packages/textkit/src/string-indices
+//   packages/textkit/src/string-indices/resolve.ts
 
 import type { Glyph, Position } from '../font/font.ts';
 import type { AttributedString } from './attributedString.ts';

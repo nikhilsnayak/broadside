@@ -1,5 +1,5 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/textkit/src/engines/justification
+// - react-pdf: packages/layout/src/text/layoutText.ts, packages/textkit/src/engines/justification
 
 import * as AttributedString from './attributedString.ts';
 import * as Run from './run.ts';

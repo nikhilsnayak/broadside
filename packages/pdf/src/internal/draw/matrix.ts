@@ -1,5 +1,5 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - pdfkit: lib/document.js, lib/mixins/annotations.js, lib/mixins/vector.js
+// - pdfkit: lib/mixins/annotations.js, lib/mixins/vector.js
 
 import type { Rect } from '../text/attributedString.ts';
 

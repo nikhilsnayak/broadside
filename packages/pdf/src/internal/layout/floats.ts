@@ -1,6 +1,6 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
 // - react-pdf: packages/layout/src/steps/resolveFloats.ts,
-//   packages/layout/src/steps/resolveTextLayout.ts
+//   packages/layout/src/steps/resolveTextLayout.ts, packages/layout/src/text/layoutText.ts
 
 import type { ResolvedStyle } from '../style/resolvedStyle.ts';
 import { numberOrZero } from '../style/units.ts';

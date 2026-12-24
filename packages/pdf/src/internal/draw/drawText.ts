@@ -1,6 +1,7 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
 // - react-pdf: packages/render/src/primitives/renderGlyphs.ts,
 //   packages/render/src/primitives/renderText.ts
+// - pdfkit: lib/mixins/images.js
 
 import type { LaidText } from '../layout/laid.ts';
 import type { Color } from '../style/color.ts';

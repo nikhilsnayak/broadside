@@ -1,6 +1,7 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/textkit/src/glyph, packages/textkit/src/glyph-indices,
-//   packages/textkit/src/run, packages/textkit/src/string-indices
+// - react-pdf: packages/textkit/src/glyph-indices/append.ts, packages/textkit/src/glyph/slice.ts,
+//   packages/textkit/src/run, packages/textkit/src/string-indices/append.ts,
+//   packages/textkit/src/utils/normalize.ts
 
 import type { Glyph, Position } from '../font/font.ts';
 import { type Run, scale, sumAdvances } from './run.ts';

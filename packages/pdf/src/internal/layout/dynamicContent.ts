@@ -1,6 +1,5 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/layout/src/node/hasDynamic.ts, packages/layout/src/node/isDynamic.ts,
-//   packages/layout/src/node/renderDynamic.ts, packages/layout/src/steps/resolvePagination.ts
+// - react-pdf: packages/layout/src/steps/resolvePagination.ts
 
 import * as Effect from 'effect/Effect';
 

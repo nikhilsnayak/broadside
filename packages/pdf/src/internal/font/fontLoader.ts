@@ -1,3 +1,6 @@
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/layout/src/text/getAttributedString.ts
+
 import * as Context from 'effect/Context';
 import * as Effect from 'effect/Effect';
 import type { Renderer } from 'effect/ui';

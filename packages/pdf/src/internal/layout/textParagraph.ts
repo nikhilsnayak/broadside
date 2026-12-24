@@ -1,6 +1,6 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/layout/src/text/layoutText.ts, packages/layout/src/text/linesHeight.ts,
-//   packages/layout/src/text/linesWidth.ts, packages/layout/src/text/measureText.ts
+// - react-pdf: packages/layout/src/text/layoutText.ts, packages/layout/src/text/linesWidth.ts,
+//   packages/layout/src/text/measureText.ts
 
 import { MeasureMode } from '#yoga';
 

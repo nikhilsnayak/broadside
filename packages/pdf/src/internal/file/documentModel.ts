@@ -1,6 +1,3 @@
-// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - pdfkit: lib/document.js, lib/outline.js, lib/page.js
-
 import type { PageLayout, PageMode } from '../../Pdf.ts';
 import type { FontProgram } from '../font/font.ts';
 import type { Dictionary, IndirectObject, PdfRef } from './pdfSyntax.ts';

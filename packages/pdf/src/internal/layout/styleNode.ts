@@ -1,7 +1,6 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
 // - react-pdf: packages/layout/src/steps/resolveInheritance.ts,
-//   packages/layout/src/steps/resolveLinkSubstitution.ts,
-//   packages/layout/src/steps/resolveStyles.ts
+//   packages/layout/src/steps/resolveStyles.ts, packages/layout/src/text/getAttributedString.ts
 
 import type { FontStack } from '../font/fontLoader.ts';
 import type { Hyphenate } from '../hyphenation/hyphenate.ts';

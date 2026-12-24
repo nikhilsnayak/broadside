@@ -1,5 +1,5 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - pdfkit: lib/document.js, lib/font.js, lib/mixins/annotations.js, lib/page.js
+// - pdfkit: lib/document.js, lib/mixins/annotations.js, lib/page.js
 
 import type { FontProgram } from '../font/font.ts';
 import type { Annotation, ImageName, Page } from './documentModel.ts';

@@ -1,7 +1,8 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
 // - react-pdf: packages/layout/src/steps/relayoutPage.ts,
 //   packages/layout/src/steps/resolveDimensions.ts,
-//   packages/layout/src/steps/resolvePercentRadius.ts
+//   packages/layout/src/steps/resolvePercentRadius.ts,
+//   packages/layout/src/steps/resolveTextLayout.ts
 
 import * as Effect from 'effect/Effect';
 import * as Exit from 'effect/Exit';

@@ -2,7 +2,7 @@
 // - react-email: packages/react-email/src/components/font/font.tsx,
 //   packages/react-email/src/components/head/head.tsx,
 //   packages/react-email/src/components/html/html.tsx,
-//   packages/react-email/src/components/preview/preview.tsx
+//   packages/react-email/src/components/preview/preview.tsx, packages/render/src/node/render.tsx
 
 import type { Renderer } from 'effect/ui';
 

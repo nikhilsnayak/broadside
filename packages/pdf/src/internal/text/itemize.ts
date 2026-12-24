@@ -1,5 +1,5 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/textkit/src/engines/fontSubstitution,
+// - react-pdf: packages/textkit/src/engines/fontSubstitution/index.ts,
 //   packages/textkit/src/layout/preprocessRuns.ts
 
 import type { Font } from '../font/font.ts';

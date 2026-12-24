@@ -1,7 +1,7 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/textkit/src/layout/generateLineRects.ts,
-//   packages/textkit/src/rect/partition.ts, packages/textkit/src/shape/bandInterval.ts,
-//   packages/textkit/src/shape/maxY.ts
+// - react-pdf: packages/layout/src/steps/resolveFloats.ts,
+//   packages/textkit/src/layout/generateLineRects.ts, packages/textkit/src/rect/partition.ts,
+//   packages/textkit/src/shape/bandInterval.ts, packages/textkit/src/shape/maxY.ts
 
 import type { Rect } from './attributedString.ts';
 

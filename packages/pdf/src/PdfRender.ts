@@ -148,6 +148,10 @@ function resolver(images: ImageLoader, fonts: FontLoader): Resolver<RenderError 
   };
 }
 
+/**
+ * Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+ * - react-pdf: packages/renderer/src/index.js
+ */
 function infoOf(props: Pdf.DocumentProps, now: number): Info {
   return {
     Producer: props.producer ?? '@broadside/pdf',

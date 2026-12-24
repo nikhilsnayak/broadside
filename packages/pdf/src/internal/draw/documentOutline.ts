@@ -1,6 +1,5 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/layout/src/steps/resolveBookmarks.ts,
-//   packages/render/src/operations/addBookmarks.ts
+// - react-pdf: packages/render/src/operations/addBookmarks.ts
 
 import type { OutlineItem } from '../file/documentModel.ts';
 import type { Box } from '../layout/box.ts';

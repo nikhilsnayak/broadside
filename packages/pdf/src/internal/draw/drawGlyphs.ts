@@ -1,6 +1,5 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/render/src/operations/encodeGlyphs.ts,
-//   packages/render/src/primitives/renderGlyphs.ts
+// - react-pdf: packages/render/src/primitives/renderGlyphs.ts
 // - pdfkit: lib/mixins/text.js
 
 import { formatNumbers } from '../file/pdfSyntax.ts';

@@ -64,8 +64,8 @@ precedent the owning topic names and follow it; say which one a change follows.
 - Code ported or copied from another project credits it where it lands: in the module's JSDoc, in the
   identifier's when only part of a module is ported, or in a comment heading an internal module.
   Following a pattern or matching output isn't copying.
-- A credit has one line per project, listing only the source files that module uses. The copyright and
-  license are in the package's `THIRD_PARTY_NOTICES.md`:
+- A credit has one line per project, listing only the source files that module uses, or their folder
+  when it uses several of them. The copyright and license are in the package's `THIRD_PARTY_NOTICES.md`:
 
   ```ts
   // Ported from, with licenses in THIRD_PARTY_NOTICES.md:

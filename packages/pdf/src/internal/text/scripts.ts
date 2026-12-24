@@ -1,5 +1,6 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/textkit/src/engines/scriptItemizer
+// - react-pdf: packages/textkit/src/engines/scriptItemizer/index.ts
+// - unicode-properties: data.js
 
 const scripts = (
   'Latin Bopomofo Greek Coptic Cyrillic Armenian Hebrew Arabic Syriac Thaana Nko Samaritan ' +

@@ -1,5 +1,6 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/hyphenate/src/index.ts, packages/textkit/src/engines/wordHyphenation
+// - react-pdf: packages/hyphenate/src/index.ts,
+//   packages/textkit/src/engines/wordHyphenation/index.ts
 
 import { hyphenationLevels } from './patternTrie.ts';
 

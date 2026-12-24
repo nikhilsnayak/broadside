@@ -1,5 +1,6 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/layout/src/image/fetchImage.ts
+// - react-pdf: packages/image/src/resolve.ts,
+//   packages/layout/src/image/fetchImage.ts, packages/layout/src/image/resolveSource.ts
 
 import * as Cache from 'effect/Cache';
 import * as Effect from 'effect/Effect';

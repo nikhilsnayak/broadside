@@ -1,5 +1,5 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/textkit/src/engines/textDecoration,
+// - react-pdf: packages/textkit/src/engines/textDecoration/index.ts,
 //   packages/textkit/src/layout/finalizeFragments.ts
 
 import * as AttributedString from './attributedString.ts';

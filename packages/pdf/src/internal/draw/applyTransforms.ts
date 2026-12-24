@@ -1,5 +1,6 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
 // - react-pdf: packages/render/src/operations/transform.ts
+// - pdfkit: lib/mixins/vector.js
 
 import type { Point } from '../layout/box.ts';
 import type { Transform } from '../style/resolvedStyle.ts';

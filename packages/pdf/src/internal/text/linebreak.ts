@@ -1,5 +1,5 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/textkit/src/engines/linebreaker
+// - react-pdf: packages/textkit/src/engines/linebreaker/index.ts
 
 import * as AttributedString from './attributedString.ts';
 import { bestFit } from './bestFit.ts';

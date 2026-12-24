@@ -1,6 +1,7 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
 // - react-pdf: packages/layout/src/node/getOrigin.ts, packages/layout/src/steps/resolveOrigins.ts,
-//   packages/layout/src/steps/resolveZIndex.ts
+//   packages/layout/src/steps/resolveZIndex.ts, packages/render/src/operations/clipNode.ts,
+//   packages/render/src/primitives/renderBorders.ts
 
 import type { ResolvedStyle } from '../style/resolvedStyle.ts';
 import { fixedPercent, numberOrZero } from '../style/units.ts';

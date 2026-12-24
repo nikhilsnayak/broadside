@@ -1,6 +1,6 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/layout/src/node/getWrap.ts, packages/layout/src/node/shouldBreak.ts,
-//   packages/layout/src/node/splitNode.ts, packages/layout/src/steps/resolvePagination.ts
+// - react-pdf: packages/layout/src/node/shouldBreak.ts, packages/layout/src/node/splitNode.ts,
+//   packages/layout/src/steps/resolvePagination.ts
 
 import type { Flow, FlowView } from './flow.ts';
 import { overruns, withoutBottomEdge, withoutTopEdge } from './pageCut.ts';

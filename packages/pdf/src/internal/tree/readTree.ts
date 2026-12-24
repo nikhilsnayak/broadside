@@ -1,5 +1,6 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
-// - react-pdf: packages/layout/src/steps/resolveLinkSubstitution.ts,
+// - react-pdf: packages/layout/src/steps/resolveBookmarks.ts,
+//   packages/layout/src/steps/resolveLinkSubstitution.ts,
 //   packages/layout/src/steps/resolveStyles.ts
 
 import type { Renderer } from 'effect/ui';
