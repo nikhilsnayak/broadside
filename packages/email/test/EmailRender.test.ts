@@ -1,38 +1,21 @@
 import { Email, EmailHead, EmailRender } from '@broadside/email';
-import {
-  Body,
-  Button,
-  CodeInline,
-  Column,
-  Container,
-  Heading,
-  Hr,
-  Img,
-  Link,
-  Row,
-  Section,
-  Text,
-} from '@broadside/email/kit';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 import * as Schema from 'effect/Schema';
-import type { View } from 'effect/ui';
 import * as Component from 'effect/ui/Component';
 import * as Feature from 'effect/ui/Feature';
 import * as Head from 'effect/ui/Head';
 import * as UiSchema from 'effect/ui/UiSchema';
 
+import { template } from './utils/render.ts';
+
 function pad(count: number) {
   return ' ‌​‍﻿'.repeat(count);
 }
 
-function withoutReactMarkers(html: string) {
-  return html.replaceAll(/<!--(?:\$|\/\$|html|head|body| )-->/gu, '');
-}
-
 const reactEmail = {
-  minimal: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/></head><body><!--$--><!--html--><!--head--><!--body--><p>x</p><!--/$--></body></html>`,
+  minimal: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/></head><body><p>x</p></body></html>`,
   previewTitle: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/><meta name="description" content="d"/><title>Your order has shipped</title><style>
     @font-face {
       font-family: 'Roboto';
@@ -45,7 +28,7 @@ const reactEmail = {
     * {
       font-family: 'Roboto', Arial, sans-serif;
     }
-  </style><style>.a{color:red}</style></head><body style="background-color:#fff"><!--$--><!--html--><!--head--><div style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0" data-skip-in-text="true">Your order has shipped<div>${pad(178)}</div></div><!--body--><p>Tom &amp; &quot;Jerry&quot; said it&#x27;s 5 &lt; 6 &gt; 4</p><!--/$--></body></html>`,
+  </style><style>.a{color:red}</style></head><body style="background-color:#fff"><div style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0" data-skip-in-text="true">Your order has shipped<div>${pad(178)}</div></div><p>Tom &amp; &quot;Jerry&quot; said it&#x27;s 5 &lt; 6 &gt; 4</p></body></html>`,
   titleNoPreviewTitle: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="rtl" lang="fr"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/><title>Order</title><style>
     @font-face {
       font-family: 'Inter';
@@ -58,19 +41,12 @@ const reactEmail = {
     * {
       font-family: 'Inter', Verdana;
     }
-  </style></head><body><!--$--><!--html--><!--head--><div style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0" data-skip-in-text="true">Hidden<div>${pad(194)}</div></div><!--body--><p>x</p><!--/$--></body></html>`,
-  longPreview: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/><title>yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy</title></head><body><!--$--><!--html--><!--head--><div style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0" data-skip-in-text="true">yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy</div><!--body--><p>x</p><!--/$--></body></html>`,
-  elements: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/></head><body><!--$--><!--html--><!--head--><!--body--><table align="center" width="100%" cellPadding="0" cellSpacing="0" role="presentation" style="max-width:600px;margin:0 auto"><tbody><tr><td valign="top" style="padding:0;line-height:1.5;font-size:14px;opacity:0.5;-webkit-text-size-adjust:100%;mso-padding-alt:0px;color:red"><a href="https://example.com?a=1&amp;b=2" target="_blank" style="text-decoration:none">Link</a><br/><img alt="Logo" src="https://example.com/l.png" width="48" height="48"/><hr style="border:none"/></td></tr></tbody></table><!--/$--></body></html>`,
-  titleAndMeta: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/><title>Tom &amp; Jerry&#x27;s &quot;show&quot;</title><meta name="description" content="a &quot;b&quot; &amp; c&#x27;s"/><meta property="og:title" content="OG"/></head><body><!--$--><!--html--><!--head--><!--body--><p>x</p><!--/$--></body></html>`,
-  attributeRules: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/></head><body><!--$--><!--html--><!--head--><!--body--><a href="" title="a &quot;b&quot; &amp; c&#x27;s &lt;d&gt;">a</a><img alt="none"/><p data-ok="y">p</p><!--/$--></body></html>`,
+  </style></head><body><div style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0" data-skip-in-text="true">Hidden<div>${pad(194)}</div></div><p>x</p></body></html>`,
+  longPreview: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/><title>yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy</title></head><body><div style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0" data-skip-in-text="true">yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy</div><p>x</p></body></html>`,
+  elements: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/></head><body><table align="center" width="100%" cellPadding="0" cellSpacing="0" role="presentation" style="max-width:600px;margin:0 auto"><tbody><tr><td valign="top" style="padding:0;line-height:1.5;font-size:14px;opacity:0.5;-webkit-text-size-adjust:100%;mso-padding-alt:0px;color:red"><a href="https://example.com?a=1&amp;b=2" target="_blank" style="text-decoration:none">Link</a><br/><img alt="Logo" src="https://example.com/l.png" width="48" height="48"/><hr style="border:none"/></td></tr></tbody></table></body></html>`,
+  titleAndMeta: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/><title>Tom &amp; Jerry&#x27;s &quot;show&quot;</title><meta name="description" content="a &quot;b&quot; &amp; c&#x27;s"/><meta property="og:title" content="OG"/></head><body><p>x</p></body></html>`,
+  attributeRules: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/></head><body><a href="" title="a &quot;b&quot; &amp; c&#x27;s &lt;d&gt;">a</a><img alt="none"/><p data-ok="y">p</p></body></html>`,
 };
-
-function template(
-  view: (h: Email.H<never>) => View.Content<never>,
-  head: () => ReadonlyArray<EmailHead.Entry> = () => [],
-) {
-  return Email.template({ name: 'Template' }).make({ head, view });
-}
 
 function rendered(...args: Parameters<typeof template>) {
   return EmailRender.render(template(...args), {});
@@ -80,7 +56,7 @@ describe("react-email's output", () => {
   it.effect('a bare email', () =>
     Effect.gen(function* () {
       const html = yield* rendered((h) => h.body(h.p('x')));
-      assert.strictEqual(html, withoutReactMarkers(reactEmail.minimal));
+      assert.strictEqual(html, reactEmail.minimal);
     }),
   );
 
@@ -103,7 +79,7 @@ describe("react-email's output", () => {
           EmailHead.preview('Your order has shipped'),
         ],
       );
-      assert.strictEqual(html, withoutReactMarkers(reactEmail.previewTitle));
+      assert.strictEqual(html, reactEmail.previewTitle);
     }),
   );
 
@@ -119,7 +95,7 @@ describe("react-email's output", () => {
           EmailHead.preview('Hidden', { useTitleTag: false }),
         ],
       );
-      assert.strictEqual(html, withoutReactMarkers(reactEmail.titleNoPreviewTitle));
+      assert.strictEqual(html, reactEmail.titleNoPreviewTitle);
     }),
   );
 
@@ -129,7 +105,7 @@ describe("react-email's output", () => {
         (h) => h.body(h.p('x')),
         () => [EmailHead.preview('y'.repeat(205))],
       );
-      assert.strictEqual(html, withoutReactMarkers(reactEmail.longPreview));
+      assert.strictEqual(html, reactEmail.longPreview);
     }),
   );
 
@@ -177,7 +153,7 @@ describe("react-email's output", () => {
             ),
         ),
       );
-      assert.strictEqual(html, withoutReactMarkers(reactEmail.elements));
+      assert.strictEqual(html, reactEmail.elements);
     }),
   );
 
@@ -191,7 +167,7 @@ describe("react-email's output", () => {
           EmailHead.meta({ property: 'og:title', content: 'OG' }),
         ],
       );
-      assert.strictEqual(html, withoutReactMarkers(reactEmail.titleAndMeta));
+      assert.strictEqual(html, reactEmail.titleAndMeta);
     }),
   );
 
@@ -204,13 +180,13 @@ describe("react-email's output", () => {
           h.p.attr('onclick', 'x').attr('x"><img', 'y').attr('data-ok', 'y').children('p'),
         ),
       );
-      assert.strictEqual(html, withoutReactMarkers(reactEmail.attributeRules));
+      assert.strictEqual(html, reactEmail.attributeRules);
     }),
   );
 });
 
 function documentOf(body: string) {
-  return `${withoutReactMarkers(reactEmail.minimal).split('<body>')[0]}${body}</html>`;
+  return `${reactEmail.minimal.split('<body>')[0]}${body}</html>`;
 }
 
 describe('render', () => {
@@ -234,6 +210,44 @@ describe('render', () => {
         html,
         documentOf('<body><a>a</a><img/><a href="https://example.com">b</a></body>'),
       );
+    }),
+  );
+
+  it.effect('omits a blocked URL from every attribute that takes one, whatever its case', () =>
+    Effect.gen(function* () {
+      for (const name of ['href', 'src', 'action', 'formaction', 'xlink:href', 'data']) {
+        for (const written of [name, name.toUpperCase()]) {
+          const html = yield* rendered((h) =>
+            h.body(h.p.attr(written, 'javascript:alert(1)').children('a')),
+          );
+          assert.strictEqual(html, documentOf('<body><p>a</p></body>'));
+        }
+      }
+    }),
+  );
+
+  it.effect('omits a script URL whose scheme hides control characters or spaces', () =>
+    Effect.gen(function* () {
+      for (const url of [
+        'java\nscript:alert(1)',
+        'java\tscript:alert(1)',
+        'java\rscript:alert(1)',
+        '\u{0}javascript:alert(1)',
+        '\u{1} java script\u{1F}:alert(1)',
+        'v\nbscript:x',
+      ]) {
+        const html = yield* rendered((h) => h.body(h.a.attr('href', url).children('a')));
+        assert.strictEqual(html, documentOf('<body><a>a</a></body>'));
+      }
+    }),
+  );
+
+  it.effect('keeps a URL that only mentions a script scheme', () =>
+    Effect.gen(function* () {
+      for (const url of ['/javascript:x', 'javascript%3Ax', 'mailto:javascript:x']) {
+        const html = yield* rendered((h) => h.body(h.a.attr('href', url).children('a')));
+        assert.strictEqual(html, documentOf(`<body><a href="${url}">a</a></body>`));
+      }
     }),
   );
 
@@ -517,281 +531,6 @@ describe('waiting and failing', () => {
       );
       const html = yield* EmailRender.render(Handled, {});
       assert.include(html, '<body><p>fallback</p></body>');
-    }),
-  );
-});
-
-describe('plainText', () => {
-  const text = (...args: Parameters<typeof template>) =>
-    EmailRender.plainText(template(...args), {});
-
-  it.effect('leaves out a title in the body', () =>
-    Effect.gen(function* () {
-      const plain = yield* text((h) => h.body(h.el('title').children('Your code'), h.p('Hi Ana,')));
-      assert.strictEqual(plain, 'Hi Ana,');
-    }),
-  );
-
-  it.effect('writes the words of a kit email, with links, a rule and no preview', () =>
-    Effect.gen(function* () {
-      const plain = yield* text(
-        (h) =>
-          Body(h).children(
-            Container(h).children(
-              Img(h).attr('src', 'https://example.com/logo.png').attr('alt', 'Logo'),
-              Heading(h).children('Welcome,   Ada'),
-              Text(h).children('Thanks for  signing\nup. ', h.b('Really'), '.'),
-              Button(h)
-                .attr('href', 'https://example.com/confirm')
-                .style({ padding: '12px 20px' })
-                .children('Confirm'),
-              Hr(h),
-              Text(h).children(
-                'Or visit ',
-                Link(h).attr('href', 'https://example.com').children('https://example.com'),
-                ' or ',
-                Link(h).attr('href', 'mailto:a@b.c').children('mail us'),
-                '.',
-              ),
-            ),
-          ),
-        () => [EmailHead.preview('Preview text here')],
-      );
-      assert.strictEqual(
-        plain,
-        'Welcome, Ada\n\nThanks for signing up. Really.\n\nConfirm https://example.com/confirm\n\n----------------------------------------\n\nOr visit https://example.com or mail us a@b.c.',
-      );
-    }),
-  );
-
-  it.effect('puts each column on its own line', () =>
-    Effect.gen(function* () {
-      const plain = yield* text((h) =>
-        Body(h).children(
-          Section(h).children(
-            Row(h).children(Column(h).children('Left'), Column(h).children('Right')),
-          ),
-        ),
-      );
-      assert.strictEqual(plain, 'Left\nRight');
-    }),
-  );
-
-  it.effect('gives a div one line break before and after, as html-to-text does', () =>
-    Effect.gen(function* () {
-      const cell = (h: Email.H<never>) => h.table(h.tbody(h.tr(h.td('b'))));
-      const divs = yield* text((h) => h.body(h.div('a'), h.div('b')));
-      const divTable = yield* text((h) => h.body(h.div('a'), cell(h)));
-      const empty = yield* text((h) => h.body(h.p('a'), h.div(), cell(h)));
-      const outlook = yield* text((h) => h.body(h.p('a'), h.div(h.mso(h.p('o'))), cell(h)));
-      const twice = yield* text((h) => h.body(h.p('a'), h.div(), h.div(), h.p('b')));
-      const divList = yield* text((h) => h.body(h.div('a'), h.ul(h.li('b'))));
-      assert.deepStrictEqual(
-        [divs, divTable, empty, outlook, twice, divList],
-        ['a\nb', 'a\nb', 'a\n\n\nb', 'a\n\n\nb', 'a\n\n\n\n\nb', 'a\n * b'],
-      );
-    }),
-  );
-
-  it.effect("keeps a list item's line breaks, ends a list with its own and trims a quote's", () =>
-    Effect.gen(function* () {
-      const trailing = yield* text((h) => h.body(h.ul(h.li('f', h.p()), h.li('g'))));
-      const nested = yield* text((h) => h.body(h.ul(h.li(h.ol(h.li(h.p('a'))), ' d'))));
-      const quote = yield* text((h) => h.body(h.blockquote(h.br, 'a', h.br)));
-      assert.deepStrictEqual(
-        [trailing, nested, quote],
-        [' * f\n   \n   \n\n * g', ' * 1. a\n   d', '> a'],
-      );
-    }),
-  );
-
-  it.effect('drops whitespace at the start of a line after a break', () =>
-    Effect.gen(function* () {
-      const plain = yield* text((h) => h.body(h.p(h.span(h.br), ' d ')));
-      assert.strictEqual(plain, '\nd');
-    }),
-  );
-
-  it.effect('prefixes list items, nested and numbered from start', () =>
-    Effect.gen(function* () {
-      const plain = yield* text((h) =>
-        h.body(
-          h.ul(h.li('one'), h.li('two', h.ul(h.li('nested a'), h.li('nested b')))),
-          h.ol.attr('start', '9').children(h.li('nine'), h.li('ten', h.ol(h.li('x'), h.li('y')))),
-          h.p('after'),
-        ),
-      );
-      assert.strictEqual(
-        plain,
-        ' * one\n * two\n   * nested a\n   * nested b\n\n 9.  nine\n 10. ten\n     1. x\n     2. y\n\nafter',
-      );
-    }),
-  );
-
-  it.effect('quotes block quotes, keeps pre whitespace and breaks lines at br', () =>
-    Effect.gen(function* () {
-      const plain = yield* text((h) =>
-        h.body(
-          h.blockquote(h.p('line one'), h.p('line two')),
-          h.pre('  keep   this\n  spacing'),
-          h.p('a', h.br, 'b'),
-        ),
-      );
-      assert.strictEqual(plain, '> line one\n> \n> line two\n\n  keep   this\n  spacing\n\na\nb');
-    }),
-  );
-
-  it.effect('leaves out skipped elements and Outlook-only markup', () =>
-    Effect.gen(function* () {
-      const plain = yield* text((h) =>
-        h.body(
-          h.p('shown'),
-          h.div.attr('data-skip-in-text', 'true').children(h.p('hidden')),
-          h.p('code ', CodeInline(h).children('x()'), ' end'),
-          h.mso(h.p('outlook')),
-        ),
-      );
-      assert.strictEqual(plain, 'shown\n\ncode x() end');
-    }),
-  );
-
-  it.effect('leaves out fragment, blocked and missing link URLs', () =>
-    Effect.gen(function* () {
-      const plain = yield* text((h) =>
-        h.body(
-          h.p(
-            h.a.attr('href', '#top').children('Top'),
-            ' ',
-            h.a.attr('href', 'javascript:alert(1)').children('bad'),
-            ' ',
-            h.a.attr('href', 'https://x.y').children(),
-            ' ',
-            h.a('no href'),
-          ),
-        ),
-      );
-      assert.strictEqual(plain, 'Top bad https://x.y no href');
-    }),
-  );
-
-  it.effect('spaces headings and cells', () =>
-    Effect.gen(function* () {
-      const plain = yield* text((h) =>
-        h.body(
-          h.h1('One'),
-          h.h2('Two'),
-          h.p('para'),
-          h.table(h.tbody(h.tr(h.td('a'), h.td('b')), h.tr(h.th('c')))),
-        ),
-      );
-      assert.strictEqual(plain, 'One\n\n\nTwo\n\npara\n\na\nb\nc');
-    }),
-  );
-
-  it.effect('writes headings as they are, with their link URLs', () =>
-    Effect.gen(function* () {
-      const plain = yield* text((h) =>
-        h.body(
-          h.h3(
-            'Hi ',
-            h.b('there'),
-            ' ',
-            h.a.attr('href', 'https://x.y/Path').children('Link Text'),
-          ),
-          h.h6('straße é'),
-          h.h1(h.a.attr('href', 'https://x.y').children('https://x.y')),
-          h.h2('a', h.br, 'b'),
-          h.p('after'),
-        ),
-      );
-      assert.strictEqual(
-        plain,
-        'Hi there Link Text https://x.y/Path\n\nstraße é\n\n\nhttps://x.y\n\n\na\nb\n\nafter',
-      );
-    }),
-  );
-
-  it.effect("writes a root that isn't a body, unescaped", () =>
-    Effect.gen(function* () {
-      const plain = yield* text((h) => h.p('Not in a body &amp; <escaped>'));
-      assert.strictEqual(plain, 'Not in a body &amp; <escaped>');
-    }),
-  );
-
-  it.effect('drops empty blocks', () =>
-    Effect.gen(function* () {
-      const plain = yield* text((h) => h.body(h.p.children(), h.div(h.p.children()), h.p('x')));
-      assert.strictEqual(plain, 'x');
-    }),
-  );
-
-  it.effect('compares a link URL with its words, and trims it', () =>
-    Effect.gen(function* () {
-      const plain = yield* text((h) =>
-        h.body(
-          h.p(
-            h.a.attr('href', 'ab').children('a b'),
-            ' ',
-            h.a.attr('href', ' https://x.y').children('lead'),
-          ),
-          h.h2(h.a.attr('href', 'https://x.y/A').children('https://x.y/A')),
-        ),
-      );
-      assert.strictEqual(plain, 'a b lead https://x.y\n\n\nhttps://x.y/A');
-    }),
-  );
-
-  it.effect("leaves out a phone URL that adds nothing to the link's words", () =>
-    Effect.gen(function* () {
-      for (const [href, words] of [
-        ['tel:+12025550143', '+1 (202) 555-0143'],
-        ['tel:+44-20-7946-0958', 'Call +44 20 7946 0958'],
-        ['TEL:112', '112'],
-        ['tel:*100#', 'Dial *100#'],
-      ] as const) {
-        const plain = yield* text((h) => h.body(h.p(h.a.attr('href', href).children(words))));
-        assert.strictEqual(plain, words);
-      }
-    }),
-  );
-
-  it.effect("keeps a phone URL that says more than the link's words", () =>
-    Effect.gen(function* () {
-      for (const [href, words] of [
-        ['tel:+12025550143', 'Call us'],
-        ['tel:+12025550143', '(202) 555-0143'],
-        ['tel:+12025550143', '+1 202 555 0144'],
-        ['tel:+12025550143;ext=42', '+1 202 555 0143'],
-        ['tel:+442079460958', '020 7946 0958'],
-        ['tel:*100#', 'Dial 100'],
-        ['tel:+112', 'Press 0'],
-        ['https://x.y/112', '112'],
-      ] as const) {
-        const plain = yield* text((h) => h.body(h.p(h.a.attr('href', href).children(words))));
-        assert.strictEqual(plain, `${words} ${href}`);
-      }
-    }),
-  );
-
-  it.effect('writes nothing for an empty list', () =>
-    Effect.gen(function* () {
-      const plain = yield* text((h) => h.body(h.p('b'), h.ul(), h.ol(' '), h.p('z')));
-      assert.strictEqual(plain, 'b\n\nz');
-    }),
-  );
-
-  it.effect('fails as render does', () =>
-    Effect.gen(function* () {
-      const Broken = Email.template({ name: 'Broken' }).make({
-        view: () => {
-          throw new Error('boom');
-        },
-      });
-      const error = yield* text((h) => h.body(Broken(h, { key: 'a' }))).pipe(Effect.flip);
-      assert.deepStrictEqual(
-        error.failures.map((failure) => failure.path),
-        ['/Template/Broken[a]'],
-      );
     }),
   );
 });

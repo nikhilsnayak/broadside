@@ -1,18 +1,13 @@
-import type { Pdf } from '@broadside/pdf';
 import { describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 
-import { dies, fixed, matchesFixture, render } from './utils/render.ts';
-
-function page(h: Pdf.H<never>) {
-  return h.page.props({ size: [400, 600] }).style({ padding: 20 });
-}
+import { dies, fixed, largePage, matchesFixture, render } from './utils/render.ts';
 
 describe("react-pdf 4.9.2's links", () => {
   it.effect('link boxes, hit slop, strings wrapped in text, transforms and default styles', () =>
     matchesFixture('link-boxes', (h) =>
       h.document.props(fixed).children(
-        page(h).children(
+        largePage(h).children(
           h.link
             .props({ src: 'https://example.com/a' })
             .children(h.view.style({ width: 100, height: 30, backgroundColor: 'tomato' })),
@@ -44,7 +39,7 @@ describe("react-pdf 4.9.2's links", () => {
   it.effect('links inside text, nested and wrapping across lines', () =>
     matchesFixture('link-inline', (h) =>
       h.document.props(fixed).children(
-        page(h).children(
+        largePage(h).children(
           h.text.style({ fontSize: 12 }).children(
             'Read ',
             h.link.props({ src: 'https://example.com/docs' }).children('the documentation'),
@@ -107,7 +102,7 @@ describe("react-pdf 4.9.2's links", () => {
   it.effect('inline link backgrounds, nested links, empty src, ids that react-pdf ignores', () =>
     matchesFixture('link-edges', (h) =>
       h.document.props(fixed).children(
-        page(h)
+        largePage(h)
           .props({ id: 'dup' })
           .children(
             h.text

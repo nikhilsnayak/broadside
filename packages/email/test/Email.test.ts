@@ -2,23 +2,16 @@ import { Email } from '@broadside/email';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 import * as Schema from 'effect/Schema';
-import type { View } from 'effect/ui';
 import * as Renderer from 'effect/ui/Renderer';
 
-type View = (h: Email.H<never>) => View.Content<never>;
+import { template, type Template } from './utils/render.ts';
 
-function render(view: View) {
-  return Renderer.prerender(
-    Email.template({ name: 'Probe' }).make({
-      view,
-    }),
-    {},
-    { budget: 0, elements: [Email.name] },
-  );
+function prerender(view: Template) {
+  return Renderer.prerender(template(view), {}, { budget: 0, elements: [Email.name] });
 }
 
-const rootOf = Effect.fnUntraced(function* (view: View) {
-  const { nodes } = yield* render(view);
+const rootOf = Effect.fnUntraced(function* (view: Template) {
+  const { nodes } = yield* prerender(view);
   const [range] = nodes;
   const root = range?._tag === 'Range' ? range.children[0] : range;
   assert(root?._tag === 'Element', 'the view renders one element');

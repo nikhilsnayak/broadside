@@ -1,32 +1,16 @@
-import { readFile } from 'node:fs/promises';
-
-import { PdfAssets, PdfRender, type Pdf } from '@broadside/pdf';
+import { PdfAssets, PdfRender } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 
-import { drawsTheSame, render, type Template } from './utils/render.ts';
+import { readFixture } from './utils/assets.ts';
+import { baseFonts, firstBookmarkTarget, glyphCodes } from './utils/read.ts';
+import { drawsTheSame, render, renderText, type Template } from './utils/render.ts';
 
-function draw(style: Pdf.Style, text: string) {
-  return render((h) => h.document.children(h.page.children(h.text.style(style).children(text))));
-}
+const notoSans = readFixture('fonts/NotoSans-Regular.ttf');
+const roboto = readFixture('fonts/Roboto-Regular.ttf');
 
-function file(name: string) {
-  return Effect.promise(async () =>
-    Uint8Array.from(await readFile(new URL(`./fixtures/fonts/${name}`, import.meta.url))),
-  );
-}
-const notoSans = file('NotoSans-Regular.ttf');
-const roboto = file('Roboto-Regular.ttf');
-
-function baseFonts(pdf: string) {
-  return Array.from(
-    pdf.matchAll(/\/Subtype \/Type[01]\n\/BaseFont \/(?:\w+\+)?(\S+)/gu),
-    ([, name]) => name,
-  );
-}
-
-function codes(pdf: string) {
-  return Array.from(pdf.matchAll(/<([0-9a-f]*)>/gu), ([, hex]) => hex).join('');
+function fontNames(pdf: string) {
+  return baseFonts(pdf).map((name) => name.replace(/^\w+\+/u, ''));
 }
 
 function below(text: string) {
@@ -34,7 +18,11 @@ function below(text: string) {
     h.document.children(
       h.page.children(h.text(text), h.view.props({ bookmark: { title: 'Below' } }).children()),
     ),
-  ).pipe(Effect.map((pdf) => pdf.match(/\/XYZ [^\]]+/u)?.[0]));
+  ).pipe(Effect.map(firstBookmarkTarget));
+}
+
+function sentence(text: string): Template {
+  return (h) => h.document.children(h.page.children(h.text(text)));
 }
 
 describe('currency symbols the standard fonts lack', () => {
@@ -48,8 +36,8 @@ describe('currency symbols the standard fonts lack', () => {
         [{ fontFamily: 'Courier', fontWeight: 'bold' }, 'NotoSansMono-Bold'],
         [{ fontFamily: 'Courier', fontStyle: 'italic' }, 'NotoSansMono-Regular'],
       ] as const) {
-        const pdf = yield* draw(style, '₹500');
-        assert.include(baseFonts(pdf), font);
+        const pdf = yield* renderText(style, '₹500');
+        assert.include(fontNames(pdf), font);
       }
     }),
   );
@@ -57,7 +45,7 @@ describe('currency symbols the standard fonts lack', () => {
   it.effect('are in every family', () =>
     Effect.gen(function* () {
       for (const fontFamily of ['Helvetica', 'Times-Roman', 'Courier']) {
-        const pdf = yield* draw({ fontFamily }, '₡₦₨₩₪₫₭₮₱₲₴₵₸₹₺₼₽₾₿');
+        const pdf = yield* renderText({ fontFamily }, '₡₦₨₩₪₫₭₮₱₲₴₵₸₹₺₼₽₾₿');
         assert.include(pdf, '%%EOF');
       }
     }),
@@ -71,8 +59,8 @@ describe('currency symbols the standard fonts lack', () => {
       const view = yield* render((h) =>
         h.document.children(h.page.children(h.view.props({ render: () => h.text('₹5') }))),
       );
-      assert.include(baseFonts(text), 'NotoSans-Regular');
-      assert.include(baseFonts(view), 'NotoSans-Regular');
+      assert.include(fontNames(text), 'NotoSans-Regular');
+      assert.include(fontNames(view), 'NotoSans-Regular');
     }),
   );
 
@@ -87,14 +75,14 @@ describe('currency symbols the standard fonts lack', () => {
 
   it.effect('leave every other character to the standard font', () =>
     Effect.gen(function* () {
-      const pdf = yield* draw({}, '₹5…');
+      const pdf = yield* renderText({}, '₹5…');
       assert.include(pdf, '[<3585> 0] TJ');
     }),
   );
 
   it.effect('take an ellipsis where the text is cut off', () =>
     Effect.gen(function* () {
-      const pdf = yield* draw(
+      const pdf = yield* renderText(
         { maxLines: 1, textOverflow: 'ellipsis', width: 110, fontSize: 16 },
         'Cut off ₹₹₹₹₹ ₹₹₹₹₹',
       );
@@ -104,12 +92,11 @@ describe('currency symbols the standard fonts lack', () => {
 
   it.effect('stay when a font is loaded as Helvetica', () =>
     Effect.gen(function* () {
-      const bytes = yield* roboto;
-      const pdf = yield* draw({}, '₾5').pipe(
-        Effect.provide(PdfAssets.layerFonts({ Helvetica: { normal: { 400: bytes } } })),
+      const pdf = yield* renderText({}, '₾5').pipe(
+        Effect.provide(PdfAssets.layerFonts({ Helvetica: { normal: { 400: roboto } } })),
       );
       assert.deepStrictEqual(
-        new Set(baseFonts(pdf)),
+        new Set(fontNames(pdf)),
         new Set(['NotoSans-Regular', 'Roboto-Regular']),
       );
     }),
@@ -117,11 +104,10 @@ describe('currency symbols the standard fonts lack', () => {
 
   it.effect('come from a loaded font that has them', () =>
     Effect.gen(function* () {
-      const bytes = yield* notoSans;
-      const pdf = yield* draw({ fontFamily: 'Sans', fontWeight: 'bold' }, '₹').pipe(
-        Effect.provide(PdfAssets.layerFonts({ Sans: { normal: { 400: bytes } } })),
+      const pdf = yield* renderText({ fontFamily: 'Sans', fontWeight: 'bold' }, '₹').pipe(
+        Effect.provide(PdfAssets.layerFonts({ Sans: { normal: { 400: notoSans } } })),
       );
-      assert.deepStrictEqual(baseFonts(pdf), ['NotoSans-Regular']);
+      assert.deepStrictEqual(fontNames(pdf), ['NotoSans-Regular']);
     }),
   );
 });
@@ -133,9 +119,9 @@ describe('characters outside WinAnsi that Intl writes', () => {
         ['1\u2009–\u20032\u30003\u20074', '1 – 2 3\u00A04'],
         ['\u22125,00 kr', '–5,00 kr'],
       ] as const) {
-        const pdf = yield* draw({}, written);
-        const expected = yield* draw({}, drawn);
-        assert.strictEqual(codes(pdf), codes(expected));
+        const pdf = yield* renderText({}, written);
+        const expected = yield* renderText({}, drawn);
+        assert.strictEqual(glyphCodes(pdf), glyphCodes(expected));
       }
     }),
   );
@@ -144,10 +130,6 @@ describe('characters outside WinAnsi that Intl writes', () => {
 describe('the missingCharacter option', () => {
   const replacing = (view: Template, missingCharacter = '?') =>
     render(view, { compress: false, missingCharacter });
-  const sentence =
-    (text: string): Template =>
-    (h) =>
-      h.document.children(h.page.children(h.text(text)));
 
   it.effect('is drawn once for each character as a reader sees it', () =>
     Effect.gen(function* () {
@@ -176,8 +158,7 @@ describe('the missingCharacter option', () => {
 
   it.effect('leaves a letter and its mark that a loaded font has', () =>
     Effect.gen(function* () {
-      const bytes = yield* notoSans;
-      const FontsLayer = PdfAssets.layerFonts({ Sans: { normal: { 400: bytes } } });
+      const FontsLayer = PdfAssets.layerFonts({ Sans: { normal: { 400: notoSans } } });
       const marked: Template = (h) =>
         h.document.children(h.page.style({ fontFamily: 'Sans' }).children(h.text('X\u{302} pay')));
       yield* drawsTheSame(
@@ -189,8 +170,7 @@ describe('the missingCharacter option', () => {
 
   it.effect('leaves a character drawn in the font of the text before it', () =>
     Effect.gen(function* () {
-      const bytes = yield* notoSans;
-      const FontsLayer = PdfAssets.layerFonts({ Sans: { normal: { 400: bytes } } });
+      const FontsLayer = PdfAssets.layerFonts({ Sans: { normal: { 400: notoSans } } });
       const nested =
         (first: string, second: string): Template =>
         (h) =>
@@ -259,11 +239,6 @@ describe('the missingCharacter option', () => {
 });
 
 describe('a letter stored apart from its mark', () => {
-  const sentence =
-    (text: string): Template =>
-    (h) =>
-      h.document.children(h.page.children(h.text(text)));
-
   it.effect('is drawn as one character when only that is in a font', () =>
     drawsTheSame(render(sentence('Zoe\u{308} A\u{30A}s')), render(sentence('Zoë Ås'))),
   );
@@ -280,22 +255,22 @@ describe('a letter stored apart from its mark', () => {
 describe('characters no font has', () => {
   it.effect('fail the render, naming the character and its text', () =>
     Effect.gen(function* () {
-      const error = yield* draw({}, 'Łukasz paid ₹500').pipe(Effect.flip);
+      const error = yield* renderText({}, 'Łukasz paid ₹500').pipe(Effect.flip);
       assert.instanceOf(error, PdfRender.CharacterError);
       assert.strictEqual(
         error.message,
         'No font has "Ł" (U+0141) in "Łukasz". Load one that does with PdfAssets.layerFonts and name it in fontFamily',
       );
-      const emoji = yield* draw({}, 'Thanks 😀').pipe(Effect.flip);
+      const emoji = yield* renderText({}, 'Thanks 😀').pipe(Effect.flip);
       assert.include(emoji.message, '"😀" (U+1F600)');
     }),
   );
 
   it.effect('draw nothing when they are invisible', () =>
     Effect.gen(function* () {
-      const plain = yield* draw({}, '©ab');
-      const marked = yield* draw({}, '\u{2066}©\u{FE0F}a\u{2028}\u{200B}b\u{FEFF}\u{2028}');
-      assert.strictEqual(codes(marked), codes(plain));
+      const plain = yield* renderText({}, '©ab');
+      const marked = yield* renderText({}, '\u{2066}©\u{FE0F}a\u{2028}\u{200B}b\u{FEFF}\u{2028}');
+      assert.strictEqual(glyphCodes(marked), glyphCodes(plain));
     }),
   );
 });

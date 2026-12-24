@@ -27,6 +27,26 @@ export function render(view: Template, options: PdfRender.Options = { compress: 
   return PdfRender.render(template(view), {}, options).pipe(Effect.map(latin1));
 }
 
+export function renderInPage(view: (h: Pdf.H<never>) => Pdf.NoTextInput<never>) {
+  return render((h) => h.document.children(h.page.children(view(h))));
+}
+
+export function renderText(style: Pdf.Style, text: string) {
+  return renderInPage((h) => h.text.style(style).children(text));
+}
+
+export function renderImage(src: Pdf.ImageProps['src']) {
+  return renderInPage((h) => h.image.props({ src }));
+}
+
+export function smallPage(h: Pdf.H<never>) {
+  return h.page.props({ size: [200, 300] }).style({ padding: 20, fontSize: 10 });
+}
+
+export function largePage(h: Pdf.H<never>) {
+  return h.page.props({ size: [400, 600] }).style({ padding: 20 });
+}
+
 export const drawsTheSame = Effect.fnUntraced(function* <E1, R1, E2, R2>(
   actual: Effect.Effect<string, E1, R1>,
   expected: Effect.Effect<string, E2, R2>,

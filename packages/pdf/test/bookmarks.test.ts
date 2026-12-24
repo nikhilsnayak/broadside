@@ -1,30 +1,16 @@
-import { readFileSync } from 'node:fs';
-
-import { type Pdf, PdfAssets } from '@broadside/pdf';
+import type { Pdf } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
-import * as Layer from 'effect/Layer';
 
-import { dies, fixed, matchesFixture, render } from './utils/render.ts';
-
-const AssetsLayer = Layer.succeed(PdfAssets.Assets, {
-  load: ({ uri }) =>
-    Effect.sync(() =>
-      readFileSync(
-        new URL(`./fixtures/images/${uri.slice('https://img.test/'.length)}`, import.meta.url),
-      ),
-    ),
-});
-
-function page(h: Pdf.H<never>) {
-  return h.page.props({ size: [200, 300] }).style({ padding: 20, fontSize: 10 });
-}
+import { AssetsLayer, imageUrl } from './utils/assets.ts';
+import { pageCount } from './utils/read.ts';
+import { dies, fixed, matchesFixture, render, smallPage } from './utils/render.ts';
 
 describe("react-pdf 4.9.2's bookmarks", () => {
   it.effect('nest entries by their elements, going to them or where they say', () =>
     matchesFixture('bookmarks-tree', (h) =>
       h.document.props(fixed).children(
-        page(h)
+        smallPage(h)
           .props({ bookmark: { title: 'Chapter 1', expanded: true } })
           .children(
             h.view
@@ -33,7 +19,7 @@ describe("react-pdf 4.9.2's bookmarks", () => {
               .children(
                 h.text.props({ bookmark: { title: 'Intro é' } }).children('Intro'),
                 h.image
-                  .props({ bookmark: { title: 'Figure' }, src: 'https://img.test/rgb8.png' })
+                  .props({ bookmark: { title: 'Figure' }, src: imageUrl('rgb8.png') })
                   .style({ width: 40 }),
               ),
             h.link
@@ -44,7 +30,7 @@ describe("react-pdf 4.9.2's bookmarks", () => {
               .style({ height: 20 }),
             h.view.props({ bookmark: { title: 'Fit', fit: true } }).style({ height: 20 }),
           ),
-        page(h)
+        smallPage(h)
           .props({ bookmark: { title: 'Chapter 2' } })
           .children(
             h.text.props({ bookmark: { title: 'Closed', expanded: false } }).children('two'),
@@ -56,7 +42,7 @@ describe("react-pdf 4.9.2's bookmarks", () => {
   it.effect('add an entry once, on the first page its element is on', () =>
     matchesFixture('bookmarks-pages', (h) =>
       h.document.props({ ...fixed, pageMode: 'useThumbs' }).children(
-        page(h)
+        smallPage(h)
           .props({ bookmark: { title: 'Long' } })
           .children(
             h.view.style({ height: 200 }),
@@ -69,7 +55,7 @@ describe("react-pdf 4.9.2's bookmarks", () => {
                 h.view.props({ bookmark: { title: 'Later' } }).style({ height: 20 }),
               ),
           ),
-        page(h).children(
+        smallPage(h).children(
           h.text.children('no page bookmark'),
           h.view.props({ bookmark: { title: 'Orphan' } }),
         ),
@@ -127,7 +113,7 @@ describe('bookmarks', () => {
     Effect.gen(function* () {
       const pdf = yield* render((h) =>
         h.document.children(
-          page(h).children(
+          smallPage(h).children(
             h.text.props({ fixed: true, bookmark: { title: 'Header' } }).children('header'),
             h.view
               .style({ padding: 10 })
@@ -144,7 +130,7 @@ describe('bookmarks', () => {
           ),
         ),
       );
-      assert.isAbove(pdf.match(/\/Type \/Page\n/gu)?.length ?? 0, 1);
+      assert.isAbove(pageCount(pdf), 1);
       assert.deepStrictEqual(outline(pdf), [
         { title: 'Header', dest: 'p0 /XYZ 20 280 0', children: [] },
         { title: 'Nested', dest: 'p0 /XYZ 10 290 0', children: [] },
@@ -158,7 +144,7 @@ describe('bookmarks', () => {
     Effect.gen(function* () {
       const pdf = yield* render((h) =>
         h.document.children(
-          page(h)
+          smallPage(h)
             .props({ bookmark: { title: 'Page' } })
             .children(
               h.view.props({
@@ -179,7 +165,7 @@ describe('bookmarks', () => {
     Effect.gen(function* () {
       const pdf = yield* render((h) =>
         h.document.children(
-          page(h).children(
+          smallPage(h).children(
             h.text.children(
               'see ',
               h.link.props({ src: '#a', bookmark: { title: 'Inline' } }).children('here'),
@@ -213,7 +199,7 @@ describe('bookmarks', () => {
     Effect.gen(function* () {
       const pdf = yield* render((h) =>
         h.document.children(
-          page(h).children(
+          smallPage(h).children(
             h.view.props({
               fixed: true,
               render: ({ pageNumber }) =>
@@ -238,7 +224,7 @@ describe('bookmarks', () => {
     Effect.gen(function* () {
       const pdf = yield* render((h) =>
         h.document.children(
-          page(h).children(
+          smallPage(h).children(
             h.view.props({ bookmark: false as unknown as Pdf.Bookmark }),
             h.view.props({ bookmark: null as unknown as Pdf.Bookmark }),
           ),
@@ -250,7 +236,9 @@ describe('bookmarks', () => {
 
   it.effect('leave the outline out without bookmarks', () =>
     Effect.gen(function* () {
-      const pdf = yield* render((h) => h.document.children(page(h).children(h.text.children('x'))));
+      const pdf = yield* render((h) =>
+        h.document.children(smallPage(h).children(h.text.children('x'))),
+      );
       assert.notInclude(pdf, '/Outlines');
       assert.notInclude(pdf, '/PageMode');
     }),
@@ -260,7 +248,7 @@ describe('bookmarks', () => {
     dies(
       render((h) =>
         h.document.children(
-          page(h).children(
+          smallPage(h).children(
             h.view.props({
               bookmark: { title: 'x', fit: true, top: 1 } as unknown as Pdf.Bookmark,
             }),
@@ -277,7 +265,7 @@ describe('bookmarks', () => {
         yield* dies(
           render((h) =>
             h.document.children(
-              page(h).children(h.view.props({ bookmark: bookmark as Pdf.Bookmark })),
+              smallPage(h).children(h.view.props({ bookmark: bookmark as Pdf.Bookmark })),
             ),
           ),
           'A bookmark needs a title',

@@ -1,14 +1,8 @@
-import { Email, EmailRender } from '@broadside/email';
 import { Body } from '@broadside/email/kit';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
-import type { View } from 'effect/ui';
 
-function bodyOf(view: (h: Email.H<never>) => View.Content<never>) {
-  return EmailRender.render(Email.template({ name: 'Probe' }).make({ view }), {}).pipe(
-    Effect.map((html) => html.slice(html.indexOf('<body'), html.indexOf('</html>'))),
-  );
-}
+import { bodyOf } from '../utils/render.ts';
 
 describe('Body', () => {
   it.effect('puts the children in a full-width cell, with ltr and en by default', () =>

@@ -9,7 +9,7 @@ import type * as View from 'effect/ui/View';
 
 import { fixed, latin1, render } from './utils/render.ts';
 
-function drawn(pdf: string) {
+function textOfPages(pdf: string) {
   return Array.from(pdf.matchAll(/\nstream\n([\s\S]*?)\nendstream/gu), ([, content = '']) =>
     Array.from(content.matchAll(/<([0-9a-f]+)>/gu), ([, hex = '']) =>
       Buffer.from(hex, 'hex').toString('latin1'),
@@ -69,7 +69,7 @@ describe('kit types', () => {
         {},
         { compress: false },
       );
-      assert.deepStrictEqual(drawn(latin1(bytes)), ['ItemAmountHosting$40']);
+      assert.deepStrictEqual(textOfPages(latin1(bytes)), ['ItemAmountHosting$40']);
     }),
   );
 });
@@ -86,7 +86,7 @@ describe('kit', () => {
               .children(Watermark(h, { props: { text: 'DRAFT' } }), h.text('one line')),
           ),
       );
-      assert.deepStrictEqual(drawn(pdf), ['DRAFTone line']);
+      assert.deepStrictEqual(textOfPages(pdf), ['DRAFTone line']);
     }),
   );
 
@@ -105,7 +105,7 @@ describe('kit', () => {
             ),
         ),
       );
-      const pages = drawn(pdf);
+      const pages = textOfPages(pdf);
       assert.strictEqual(pages.length, 2);
       assert.strictEqual(pages[0], '');
       assert.match(pages[1] ?? '', /^#one two/u);
@@ -114,7 +114,7 @@ describe('kit', () => {
 
   it.effect('PageNumber writes each page over the total, or a format', () =>
     Effect.gen(function* () {
-      const pages = (h: Parameters<Parameters<typeof render>[0]>[0]) => [
+      const pages = (h: Pdf.H<never>) => [
         h.page.children(h.text('one')),
         h.page.children(h.text('two')),
       ];

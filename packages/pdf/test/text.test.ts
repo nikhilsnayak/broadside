@@ -2,21 +2,18 @@ import type { Pdf } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 
+import { lorem } from './utils/lorem.ts';
+import { firstBookmarkTarget, glyphCodes } from './utils/read.ts';
 import {
   dies,
   drawsTheSame,
   fixed,
+  largePage,
   matchesFixture,
   render,
+  renderText,
   type Template,
 } from './utils/render.ts';
-
-const lorem =
-  'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.';
-
-function page(h: Pdf.H<never>, style: Pdf.Style, size: Pdf.PageSize = [400, 600]) {
-  return h.page.props({ size }).style({ padding: 20, ...style });
-}
 
 describe("react-pdf 4.9.2's text", () => {
   it.effect('standard fonts, sizes and kerning', () =>
@@ -24,7 +21,7 @@ describe("react-pdf 4.9.2's text", () => {
       h.document
         .props(fixed)
         .children(
-          page(h, {}).children(
+          largePage(h).children(
             h.text('Hello world'),
             h.text.style({ fontSize: 12 }).children(lorem),
             h.text
@@ -46,7 +43,7 @@ describe("react-pdf 4.9.2's text", () => {
       h.document
         .props(fixed)
         .children(
-          page(h, {}).children(
+          largePage(h).children(
             ...(['left', 'center', 'right', 'justify'] as const).map((textAlign) =>
               h.text.style({ fontSize: 10, textAlign, marginBottom: 8 }).children(lorem),
             ),
@@ -60,7 +57,7 @@ describe("react-pdf 4.9.2's text", () => {
       h.document
         .props(fixed)
         .children(
-          page(h, {}).children(
+          largePage(h).children(
             h.text.style({ textDecoration: 'underline' }).children('Underlined text'),
             h.text.style({ textDecoration: 'line-through', color: 'red' }).children('Struck text'),
             h.text
@@ -92,10 +89,10 @@ describe("react-pdf 4.9.2's text", () => {
 
   it.effect('nested text, spacing, line height, indent, transforms and offsets', () =>
     matchesFixture('text-nested', (h) =>
-      h.document
-        .props(fixed)
-        .children(
-          page(h, {}, [400, 1000]).children(
+      h.document.props(fixed).children(
+        largePage(h)
+          .props({ size: [400, 1000] })
+          .children(
             h.text
               .style({ fontSize: 12 })
               .children(
@@ -126,7 +123,7 @@ describe("react-pdf 4.9.2's text", () => {
               h.text.style({ verticalAlign: 'super', fontSize: 10 }).children('2'),
             ),
           ),
-        ),
+      ),
     ),
   );
 
@@ -135,7 +132,7 @@ describe("react-pdf 4.9.2's text", () => {
       h.document
         .props(fixed)
         .children(
-          page(h, {}).children(
+          largePage(h).children(
             h.text.style({ fontSize: 12, maxLines: 2, marginBottom: 10 }).children(lorem),
             h.text
               .style({ fontSize: 12, maxLines: 2, textOverflow: 'ellipsis', marginBottom: 10 })
@@ -152,47 +149,49 @@ describe("react-pdf 4.9.2's text", () => {
   it.effect('text in rows, boxes, inherited styles and transforms', () =>
     matchesFixture('text-boxes', (h) =>
       h.document.props(fixed).children(
-        page(h, { backgroundColor: 'ivory' }).children(
-          h.view
-            .style({ flexDirection: 'row', marginBottom: 10 })
-            .children(
-              h.text.style({ backgroundColor: 'pink' }).children('In a row'),
-              h.text.style({ backgroundColor: 'lightblue', marginLeft: 10 }).children('Second'),
-            ),
-          h.view
-            .style({ flexDirection: 'row', marginBottom: 10 })
-            .children(
-              h.text
-                .style({ textAlign: 'center', backgroundColor: 'yellow', fontSize: 10 })
-                .children(lorem),
-            ),
-          h.view
-            .style({ alignItems: 'center', marginBottom: 10 })
-            .children(
-              h.text
-                .style({ textAlign: 'right', fontSize: 10 })
-                .children('Short line\nand a longer second line'),
-            ),
-          h.text
-            .style({
-              padding: 10,
-              border: '2 solid green',
-              borderRadius: 6,
-              backgroundColor: 'white',
-              fontSize: 10,
-              marginBottom: 10,
-            })
-            .children(lorem),
-          h.view
-            .style({ opacity: 0.5, color: 'purple', fontSize: 16, fontFamily: 'Times-Roman' })
-            .children(
-              h.text('Inherited from a view'),
-              h.text.style({ opacity: 1 }).children('Opaque'),
-            ),
-          h.view
-            .style({ width: 120, transform: 'rotate(10deg)' })
-            .children(h.text.style({ fontSize: 9, textAlign: 'justify' }).children(lorem)),
-        ),
+        largePage(h)
+          .style({ backgroundColor: 'ivory' })
+          .children(
+            h.view
+              .style({ flexDirection: 'row', marginBottom: 10 })
+              .children(
+                h.text.style({ backgroundColor: 'pink' }).children('In a row'),
+                h.text.style({ backgroundColor: 'lightblue', marginLeft: 10 }).children('Second'),
+              ),
+            h.view
+              .style({ flexDirection: 'row', marginBottom: 10 })
+              .children(
+                h.text
+                  .style({ textAlign: 'center', backgroundColor: 'yellow', fontSize: 10 })
+                  .children(lorem),
+              ),
+            h.view
+              .style({ alignItems: 'center', marginBottom: 10 })
+              .children(
+                h.text
+                  .style({ textAlign: 'right', fontSize: 10 })
+                  .children('Short line\nand a longer second line'),
+              ),
+            h.text
+              .style({
+                padding: 10,
+                border: '2 solid green',
+                borderRadius: 6,
+                backgroundColor: 'white',
+                fontSize: 10,
+                marginBottom: 10,
+              })
+              .children(lorem),
+            h.view
+              .style({ opacity: 0.5, color: 'purple', fontSize: 16, fontFamily: 'Times-Roman' })
+              .children(
+                h.text('Inherited from a view'),
+                h.text.style({ opacity: 1 }).children('Opaque'),
+              ),
+            h.view
+              .style({ width: 120, transform: 'rotate(10deg)' })
+              .children(h.text.style({ fontSize: 9, textAlign: 'justify' }).children(lorem)),
+          ),
       ),
     ),
   );
@@ -200,7 +199,7 @@ describe("react-pdf 4.9.2's text", () => {
   it.effect('hyphenation, soft hyphens and characters past ASCII', () =>
     matchesFixture('text-hyphenation', (h) =>
       h.document.props(fixed).children(
-        page(h, {}).children(
+        largePage(h).children(
           h.view
             .style({ width: 80 })
             .children(
@@ -243,7 +242,7 @@ describe("react-pdf 4.9.2's text", () => {
       h.document
         .props(fixed)
         .children(
-          page(h, {}).children(
+          largePage(h).children(
             h.text.style({ backgroundColor: 'red' }).children(''),
             h.text.style({ backgroundColor: 'blue' }),
             h.text('After the empty texts'),
@@ -255,7 +254,7 @@ describe("react-pdf 4.9.2's text", () => {
   it.effect('hyphenation callbacks with the fallback, explicit hyphens and a penalty', () =>
     matchesFixture('text-callbacks', (h) =>
       h.document.props(fixed).children(
-        page(h, {}).children(
+        largePage(h).children(
           h.view.style({ width: 70 }).children(
             h.text
               .style({ fontSize: 12 })
@@ -316,8 +315,6 @@ describe("react-pdf 4.9.2's text", () => {
 describe('hyphens', () => {
   const words = 'Internationalization characteristically accommodates incomprehensibilities.';
   const whole = (word: string) => [word];
-  const drawn = (pdf: string) =>
-    Array.from(pdf.matchAll(/<([0-9a-f]*)>/gu), ([, hex]) => hex).join('');
   const hyphen = '2d';
 
   it.effect('none keeps words whole in every text below it', () =>
@@ -329,11 +326,13 @@ describe('hyphens', () => {
         const narrow = { width: 80, fontSize: 12 };
         return (h) =>
           h.document.children(
-            page(h, style).children(
-              h.text.style(narrow).props(props).children(words),
-              h.text.style(narrow).props({ ...props, render: () => words }),
-              h.view.props({ render: () => h.text.style(narrow).props(props).children(words) }),
-            ),
+            largePage(h)
+              .style(style)
+              .children(
+                h.text.style(narrow).props(props).children(words),
+                h.text.style(narrow).props({ ...props, render: () => words }),
+                h.view.props({ render: () => h.text.style(narrow).props(props).children(words) }),
+              ),
           );
       };
       const inherited = yield* render(column({ hyphens: 'none' }, {}));
@@ -341,8 +340,8 @@ describe('hyphens', () => {
       const unset = yield* render(column({}, {}));
       const auto = yield* render(column({ hyphens: 'auto' }, {}));
       assert.strictEqual(inherited, each);
-      assert.notInclude(drawn(inherited), hyphen);
-      assert.include(drawn(unset), hyphen);
+      assert.notInclude(glyphCodes(inherited), hyphen);
+      assert.include(glyphCodes(unset), hyphen);
       assert.strictEqual(auto, unset);
     }),
   );
@@ -353,12 +352,14 @@ describe('hyphens', () => {
         (outer: Pdf.Style, own: Pdf.Style, props: Pdf.TextProps): Template =>
         (h) =>
           h.document.children(
-            page(h, { ...outer, fontSize: 12 }).children(
-              h.text
-                .style({ width: 80, ...own })
-                .props(props)
-                .children(words),
-            ),
+            largePage(h)
+              .style({ ...outer, fontSize: 12 })
+              .children(
+                h.text
+                  .style({ width: 80, ...own })
+                  .props(props)
+                  .children(words),
+              ),
           );
       const auto = render(column({}, {}, {}));
       const letters = { hyphenationCallback: (word: string) => Array.from(word) };
@@ -386,9 +387,9 @@ describe('hyphens', () => {
         (style: Pdf.Style, text: string): Template =>
         (h) =>
           h.document.children(
-            page(h, { ...style, fontSize: 12 }).children(
-              h.text.style({ width: 40 }).children(text),
-            ),
+            largePage(h)
+              .style({ ...style, fontSize: 12 })
+              .children(h.text.style({ width: 40 }).children(text)),
           );
       yield* drawsTheSame(
         render(narrow({ hyphens: 'none' }, 'well-known')),
@@ -406,14 +407,16 @@ describe('hyphens', () => {
       const below = (start: string, bold: string, end: string) =>
         render((h) =>
           h.document.children(
-            page(h, { hyphens: 'none', fontSize: 12 }).children(
-              h.text
-                .style({ width: 40 })
-                .children(start, h.text.style({ fontWeight: 'bold' }).children(bold), end),
-              h.view.props({ bookmark: { title: 'Below' } }).children(),
-            ),
+            largePage(h)
+              .style({ hyphens: 'none', fontSize: 12 })
+              .children(
+                h.text
+                  .style({ width: 40 })
+                  .children(start, h.text.style({ fontWeight: 'bold' }).children(bold), end),
+                h.view.props({ bookmark: { title: 'Below' } }).children(),
+              ),
           ),
-        ).pipe(Effect.map((pdf) => pdf.match(/\/XYZ [^\]]+/u)?.[0]));
+        ).pipe(Effect.map(firstBookmarkTarget));
       const oneLine = yield* below('a', 'b', 'c');
       const twoLines = yield* below('a', '\n', 'c');
       const word = yield* below('Inter', 'nation', 'alization');
@@ -430,6 +433,10 @@ describe('hyphens', () => {
 });
 
 describe('text', () => {
+  it.effect('is lowercased before it is drawn', () =>
+    drawsTheSame(renderText({ textTransform: 'lowercase' }, 'ÉA Bc'), renderText({}, 'éa bc')),
+  );
+
   it.effect('dies on a font family that is not a standard font', () =>
     dies(
       render((h) =>

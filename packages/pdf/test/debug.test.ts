@@ -1,17 +1,12 @@
-import type { Pdf } from '@broadside/pdf';
 import { describe, it } from '@effect/vitest';
 
-import { fixed, matchesFixture } from './utils/render.ts';
-
-function page(h: Pdf.H<never>) {
-  return h.page.props({ size: [400, 600] }).style({ padding: 20 });
-}
+import { fixed, largePage, matchesFixture } from './utils/render.ts';
 
 describe("react-pdf 4.9.2's debug", () => {
   it.effect('views and a text with their box model, size and origin', () =>
     matchesFixture('debug-boxes', (h) =>
       h.document.props(fixed).children(
-        page(h).children(
+        largePage(h).children(
           h.view
             .props({ debug: true })
             .style({ margin: 10, padding: 8, borderWidth: 2, height: 60 }),

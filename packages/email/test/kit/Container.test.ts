@@ -1,14 +1,8 @@
-import { Email, EmailRender } from '@broadside/email';
 import { Container } from '@broadside/email/kit';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
-import type { View } from 'effect/ui';
 
-function bodyOf(view: (h: Email.H<never>) => View.Content<never>) {
-  return EmailRender.render(Email.template({ name: 'Probe' }).make({ view }), {}).pipe(
-    Effect.map((html) => html.slice(html.indexOf('<body'), html.indexOf('</html>'))),
-  );
-}
+import { bodyOf } from '../utils/render.ts';
 
 describe('Container', () => {
   it.effect('is a centred presentation table, 37.5em wide at most', () =>

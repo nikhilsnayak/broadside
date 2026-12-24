@@ -1,21 +1,14 @@
-import type { Pdf } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 
-import { fixed, matchesFixture, render } from './utils/render.ts';
-
-const lorem =
-  'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.';
-
-function page(h: Pdf.H<never>) {
-  return h.page.props({ size: [400, 600] }).style({ padding: 20 });
-}
+import { lorem, loremTimes } from './utils/lorem.ts';
+import { fixed, largePage, matchesFixture, render } from './utils/render.ts';
 
 describe("react-pdf 4.9.2's floats", () => {
   it.effect('left and right floats with text flowing around them', () =>
     matchesFixture('float-sides', (h) =>
       h.document.props(fixed).children(
-        page(h).children(
+        largePage(h).children(
           h.view.style({
             float: 'left',
             width: 80,
@@ -31,7 +24,7 @@ describe("react-pdf 4.9.2's floats", () => {
             marginLeft: 10,
             backgroundColor: 'teal',
           }),
-          h.text.style({ fontSize: 11, textAlign: 'justify' }).children(`${lorem} ${lorem}`),
+          h.text.style({ fontSize: 11, textAlign: 'justify' }).children(loremTimes(2)),
         ),
       ),
     ),
@@ -40,7 +33,7 @@ describe("react-pdf 4.9.2's floats", () => {
   it.effect('clear below the floats on one side or both', () =>
     matchesFixture('float-clear', (h) =>
       h.document.props(fixed).children(
-        page(h).children(
+        largePage(h).children(
           h.view.style({
             float: 'left',
             width: 50,
@@ -60,7 +53,7 @@ describe("react-pdf 4.9.2's floats", () => {
   it.effect('circle, ellipse and polygon shapes', () =>
     matchesFixture('float-shapes', (h) =>
       h.document.props(fixed).children(
-        page(h).children(
+        largePage(h).children(
           h.view.style({
             float: 'left',
             width: 100,
@@ -69,7 +62,7 @@ describe("react-pdf 4.9.2's floats", () => {
             backgroundColor: 'tomato',
             shapeOutside: 'circle(50%)',
           }),
-          h.text.style({ fontSize: 10 }).children(`${lorem} ${lorem}`),
+          h.text.style({ fontSize: 10 }).children(loremTimes(2)),
           h.view.style({
             float: 'right',
             width: 120,
@@ -77,7 +70,7 @@ describe("react-pdf 4.9.2's floats", () => {
             backgroundColor: 'teal',
             shapeOutside: 'ellipse(closest-side farthest-side at 60% center)',
           }),
-          h.text.style({ fontSize: 10 }).children(`${lorem} ${lorem}`),
+          h.text.style({ fontSize: 10 }).children(loremTimes(2)),
           h.view.style({
             float: 'left',
             width: 90,
@@ -94,7 +87,7 @@ describe("react-pdf 4.9.2's floats", () => {
   it.effect('rounded parents grown by clearance, and percentage radii from the first layout', () =>
     matchesFixture('float-radii', (h) =>
       h.document.props(fixed).children(
-        page(h).children(
+        largePage(h).children(
           h.view
             .style({ width: 300, borderRadius: 100, backgroundColor: 'teal' })
             .children(
@@ -118,25 +111,10 @@ describe("react-pdf 4.9.2's floats", () => {
     ),
   );
 
-  it.effect('lays out an empty text after a float, where react-pdf hangs', () =>
-    Effect.gen(function* () {
-      const pdf = yield* render((h) =>
-        h.document.children(
-          page(h).children(
-            h.view.style({ float: 'left', width: 40, height: 40 }),
-            h.text,
-            h.text.children('After'),
-          ),
-        ),
-      );
-      assert.include(pdf, '%%EOF');
-    }),
-  );
-
   it.effect('floats inside padded and narrow views, with an inset shape', () =>
     matchesFixture('float-nested', (h) =>
       h.document.props(fixed).children(
-        page(h).children(
+        largePage(h).children(
           h.view.style({ padding: 15, backgroundColor: 'ivory', marginTop: 10 }).children(
             h.view.style({
               float: 'right',
@@ -160,5 +138,22 @@ describe("react-pdf 4.9.2's floats", () => {
         ),
       ),
     ),
+  );
+});
+
+describe('floats react-pdf hangs on', () => {
+  it.effect('lays out an empty text after a float', () =>
+    Effect.gen(function* () {
+      const pdf = yield* render((h) =>
+        h.document.children(
+          largePage(h).children(
+            h.view.style({ float: 'left', width: 40, height: 40 }),
+            h.text,
+            h.text.children('After'),
+          ),
+        ),
+      );
+      assert.include(pdf, '%%EOF');
+    }),
   );
 });

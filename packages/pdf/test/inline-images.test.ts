@@ -1,28 +1,15 @@
-import { readFileSync } from 'node:fs';
-
-import { type Pdf, PdfAssets } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
-import * as Layer from 'effect/Layer';
 
-import { drawsTheSame, fixed, matchesFixture, render, type Template } from './utils/render.ts';
-
-const AssetsLayer = Layer.succeed(PdfAssets.Assets, {
-  load: ({ uri }) =>
-    Effect.sync(() =>
-      readFileSync(
-        new URL(`./fixtures/images/${uri.slice('https://img.test/'.length)}`, import.meta.url),
-      ),
-    ),
-});
-
-function page(h: Pdf.H<never>) {
-  return h.page.props({ size: [200, 300] }).style({ padding: 20, fontSize: 10 });
-}
-
-function img(h: Pdf.H<never>, name: string, style: Pdf.Style = {}) {
-  return h.image.props({ src: `https://img.test/${name}` }).style(style);
-}
+import { AssetsLayer, img, MissingAssetsLayer } from './utils/assets.ts';
+import {
+  drawsTheSame,
+  fixed,
+  matchesFixture,
+  render,
+  smallPage,
+  type Template,
+} from './utils/render.ts';
 
 describe("react-pdf 4.9.2's images inside text", () => {
   it.effect('sit on the baseline, sized by their style or the font size', () =>
@@ -30,7 +17,7 @@ describe("react-pdf 4.9.2's images inside text", () => {
       h.document
         .props(fixed)
         .children(
-          page(h).children(
+          smallPage(h).children(
             h.text.children('before ', img(h, 'rgb8.png', { width: 20, height: 15 }), ' after'),
             h.text.children('default ', img(h, 'rgb8.png'), ' size'),
             h.text
@@ -61,7 +48,7 @@ describe("react-pdf 4.9.2's images inside text", () => {
       h.document
         .props(fixed)
         .children(
-          page(h).children(
+          smallPage(h).children(
             img(h, 'rgb8.png', { width: 30 }),
             h.text
               .style({ lineHeight: 1.5 })
@@ -106,7 +93,7 @@ describe("react-pdf 4.9.2's images inside text across pages", () => {
       h.document
         .props(fixed)
         .children(
-          page(h).children(
+          smallPage(h).children(
             h.text
               .props({ fixed: true })
               .children('Header ', img(h, 'rgb8.png', { width: 12, height: 8 })),
@@ -129,7 +116,7 @@ describe("react-pdf 4.9.2's images inside text across pages", () => {
       h.document
         .props(fixed)
         .children(
-          page(h).children(
+          smallPage(h).children(
             h.text.children(
               ...['2', '4', '5', '7', '8'].flatMap((n, i) => [
                 `${i === 0 ? '' : ' '}o${n} `,
@@ -146,19 +133,8 @@ describe('images inside text', () => {
   it.effect('fail the render when they fail to load, as a block image does', () =>
     Effect.gen(function* () {
       const error = yield* render((h) =>
-        h.document.children(page(h).children(h.text.children('x ', img(h, 'missing.png')))),
-      ).pipe(
-        Effect.provideService(PdfAssets.Assets, {
-          load: () =>
-            Effect.fail(
-              new PdfAssets.AssetError({
-                source: PdfAssets.AssetSource.Location({ uri: 'missing.png' }),
-                reason: new PdfAssets.LoadError({ message: 'it is missing' }),
-              }),
-            ),
-        }),
-        Effect.flip,
-      );
+        h.document.children(smallPage(h).children(h.text.children('x ', img(h, 'missing.png')))),
+      ).pipe(Effect.provide(MissingAssetsLayer), Effect.flip);
       assert.strictEqual(error._tag, 'AssetError');
     }),
   );
@@ -167,7 +143,7 @@ describe('images inside text', () => {
     Effect.gen(function* () {
       const rendered = yield* render((h) =>
         h.document.children(
-          page(h).children(
+          smallPage(h).children(
             h.text.props({
               render: () => ['icon ', img(h, 'rgb8.png', { width: 10, height: 10 })],
             }),
@@ -176,7 +152,9 @@ describe('images inside text', () => {
       );
       const plain = yield* render((h) =>
         h.document.children(
-          page(h).children(h.text.children('icon ', img(h, 'rgb8.png', { width: 10, height: 10 }))),
+          smallPage(h).children(
+            h.text.children('icon ', img(h, 'rgb8.png', { width: 10, height: 10 })),
+          ),
         ),
       );
       assert.strictEqual(rendered, plain);
@@ -189,7 +167,9 @@ describe('images inside text', () => {
         [{}, { width: 0, height: 0 }, { width: '50%', height: '50%' }] as const,
         (style) =>
           render((h) =>
-            h.document.children(page(h).children(h.text.children('a ', img(h, 'rgb8.png', style)))),
+            h.document.children(
+              smallPage(h).children(h.text.children('a ', img(h, 'rgb8.png', style))),
+            ),
           ),
         { concurrency: 1 },
       );
@@ -202,7 +182,7 @@ describe('images inside text', () => {
     Effect.gen(function* () {
       const pdf = yield* render((h) =>
         h.document.children(
-          page(h).children(
+          smallPage(h).children(
             h.view.style({ height: 50 }),
             h.text.children('see ', img(h, 'rgb8.png').props({ bookmark: { title: 'Icon' } })),
           ),
@@ -217,7 +197,7 @@ describe('images inside text with missingCharacter', () => {
   it.effect('are drawn, in static and dynamic texts', () => {
     const view: Template = (h) =>
       h.document.children(
-        page(h).children(
+        smallPage(h).children(
           h.text.children('before ', img(h, 'rgb8.png'), ' after'),
           h.text.props({ render: () => h.text.children(img(h, 'rgb8.png'), ' after') }),
         ),
