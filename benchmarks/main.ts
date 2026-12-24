@@ -23,7 +23,9 @@ const lazy = ['prettier/', 'effect/dist/http/'];
 const libraries = ['broadside', 'original'] as const;
 const markers = ['<!-- results -->', '<!-- /results -->'] as const;
 
-const load = () => loadavg()[0] ?? 0;
+function load() {
+  return loadavg()[0] ?? 0;
+}
 
 const untilQuiet = Effect.gen(function* () {
   if (load() >= quiet) {
@@ -34,13 +36,14 @@ const untilQuiet = Effect.gen(function* () {
   }
 });
 
-const machine = () =>
-  [
+function machine() {
+  return [
     (cpus()[0]?.model ?? 'unknown CPU').replace(/\((?:R|TM)\)| CPU @.*$/gu, ''),
     `${Math.round(totalmem() / 2 ** 30)} GB`,
     `${type()} ${release().replace(/-.*$/u, '')}`,
     `Node ${process.versions.node}`,
   ].join(' · ');
+}
 
 const sizes = Effect.fnUntraced(function* (file: string) {
   const output = yield* browserBundle(file);

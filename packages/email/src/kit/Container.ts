@@ -60,11 +60,11 @@ export interface ContainerProps {
  * @category components
  * @since 0.1.0
  */
-export const Container = <Msg>(
+export function Container<Msg>(
   h: Pick<Email.Tags<Msg>, 'table' | 'tbody' | 'tr' | 'td'>,
   options: { readonly props?: ContainerProps | undefined } = {},
-): Email.Element<Msg, never, 'table'> =>
-  h.table.style({ maxWidth: '37.5em' }).forward((node) => {
+): Email.Element<Msg, never, 'table'> {
+  return h.table.style({ maxWidth: '37.5em' }).forward((node) => {
     const { style, ...attrs } = node.elementAttrs;
     const table = new Map<string, string>();
     const cell = new Map<string, string>();
@@ -94,3 +94,4 @@ export const Container = <Msg>(
         ),
       );
   });
+}

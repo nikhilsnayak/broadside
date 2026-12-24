@@ -10,20 +10,24 @@ export interface Fit {
   readonly yOffset: number;
 }
 
-const share = (value: Position) => {
+function share(value: Position) {
   const match = typeof value === 'string' ? /(-?\d+\.?\d*)%/.exec(value) : null;
   return match === null ? undefined : Number.parseFloat(match[1] ?? '') / 100;
-};
+}
 
-const numeric = (value: Position): value is number =>
-  typeof value === 'number' && Number.isFinite(value);
+function numeric(value: Position): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
 
-const offset = (value: Position, free: number) =>
-  numeric(value) ? value : free * (share(value) ?? 0.5);
+function offset(value: Position, free: number) {
+  return numeric(value) ? value : free * (share(value) ?? 0.5);
+}
 
-const fixed = (value: Position) => (numeric(value) ? value : 0);
+function fixed(value: Position) {
+  return numeric(value) ? value : 0;
+}
 
-const contain = (cw: number, ch: number, iw: number, ih: number, px: Position, py: Position) => {
+function contain(cw: number, ch: number, iw: number, ih: number, px: Position, py: Position) {
   const ir = iw / ih;
   if (cw / ch > ir) {
     const width = ch * ir;
@@ -31,16 +35,18 @@ const contain = (cw: number, ch: number, iw: number, ih: number, px: Position, p
   }
   const height = cw / ir;
   return { width: cw, height, xOffset: fixed(px), yOffset: offset(py, ch - height) };
-};
+}
 
-const none = (cw: number, ch: number, iw: number, ih: number, px: Position, py: Position) => ({
-  width: iw,
-  height: ih,
-  xOffset: offset(px, cw - iw),
-  yOffset: offset(py, ch - ih),
-});
+function none(cw: number, ch: number, iw: number, ih: number, px: Position, py: Position) {
+  return {
+    width: iw,
+    height: ih,
+    xOffset: offset(px, cw - iw),
+    yOffset: offset(py, ch - ih),
+  };
+}
 
-const cover = (cw: number, ch: number, iw: number, ih: number, px: Position, py: Position) => {
+function cover(cw: number, ch: number, iw: number, ih: number, px: Position, py: Position) {
   const ir = iw / ih;
   if (cw / ch > ir) {
     const height = cw / ir;
@@ -48,9 +54,9 @@ const cover = (cw: number, ch: number, iw: number, ih: number, px: Position, py:
   }
   const width = ch * ir;
   return { width, height: ch, xOffset: offset(px, cw - width), yOffset: fixed(py) };
-};
+}
 
-export const objectFit = (
+export function objectFit(
   type: string | undefined,
   cw: number,
   ch: number,
@@ -58,7 +64,7 @@ export const objectFit = (
   ih: number,
   px: Position,
   py: Position,
-): Fit => {
+): Fit {
   switch (type) {
     case 'contain':
       return contain(cw, ch, iw, ih, px, py);
@@ -79,4 +85,4 @@ export const objectFit = (
         yOffset: share(py) === undefined ? fixed(py) : 0,
       };
   }
-};
+}

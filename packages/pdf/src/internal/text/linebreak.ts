@@ -112,16 +112,18 @@ class ActiveList {
   }
 }
 
-const active = (data: Breakpoint): Active => ({ data, prev: null, next: null });
+function active(data: Breakpoint): Active {
+  return { data, prev: null, next: null };
+}
 
-const cost = (
+function cost(
   nodes: ReadonlyArray<Node>,
   lineLengths: ReadonlyArray<number>,
   sum: Sum,
   end: number,
   from: Breakpoint,
   currentLine: number,
-) => {
+) {
   const node = nodes[end];
   const width = sum.width - from.totals.width + (node?.type === 'penalty' ? node.width : 0);
   const lineLength =
@@ -135,9 +137,9 @@ const cost = (
     return shrink > 0 ? (lineLength - width) / shrink : infinity;
   }
   return 0;
-};
+}
 
-const sumFrom = (nodes: ReadonlyArray<Node>, sum: Sum, index: number): Sum => {
+function sumFrom(nodes: ReadonlyArray<Node>, sum: Sum, index: number): Sum {
   let { width, stretch, shrink } = sum;
   for (let at = index; at < nodes.length; at += 1) {
     const node = nodes[at];
@@ -153,13 +155,13 @@ const sumFrom = (nodes: ReadonlyArray<Node>, sum: Sum, index: number): Sum => {
     }
   }
   return { width, stretch, shrink };
-};
+}
 
-const knuthPlass = (
+function knuthPlass(
   nodes: ReadonlyArray<Node>,
   lineLengths: ReadonlyArray<number>,
   tolerance: number,
-): ReadonlyArray<number> => {
+): ReadonlyArray<number> {
   const actives = new ActiveList();
   let sum: Sum = { width: 0, stretch: 0, shrink: 0 };
   actives.push(
@@ -278,21 +280,21 @@ const knuthPlass = (
     breaks.push(node.data.position);
   }
   return breaks.toReversed();
-};
+}
 
-const skipPastGlueAndPenalty = (nodes: ReadonlyArray<Node>, start: number) => {
+function skipPastGlueAndPenalty(nodes: ReadonlyArray<Node>, start: number) {
   let at = start + 1;
   while (at < nodes.length && (nodes[at]?.type === 'glue' || nodes[at]?.type === 'penalty')) {
     at += 1;
   }
   return nodes[at - 1];
-};
+}
 
-const nextBreakpoint = (
+function nextBreakpoint(
   nodes: ReadonlyArray<Node>,
   widths: ReadonlyArray<number>,
   lineNumber: number,
-) => {
+) {
   let position: number | null = null;
   let minimumBadness = Infinity;
   let width = 0;
@@ -348,9 +350,9 @@ const nextBreakpoint = (
     }
   }
   return width - shrink + hyphenWidth > lineLength ? position : null;
-};
+}
 
-const bestFit = (nodes: ReadonlyArray<Node>, widths: ReadonlyArray<number>) => {
+function bestFit(nodes: ReadonlyArray<Node>, widths: ReadonlyArray<number>) {
   let count = 0;
   let lineNumber = 0;
   let rest = nodes;
@@ -367,12 +369,12 @@ const bestFit = (nodes: ReadonlyArray<Node>, widths: ReadonlyArray<number>) => {
     lineNumber += 1;
   }
   return breaks;
-};
+}
 
-const nodesOf = (
+function nodesOf(
   target: AttributedString.AttributedString,
   hyphenationPenalty: number | undefined,
-): ReadonlyArray<Node> => {
+): ReadonlyArray<Node> {
   const align = target.runs[0]?.attributes.align;
   const penalty = hyphenationPenalty || (align === 'justify' ? 100 : 600);
   const syllables = target.syllables ?? [];
@@ -409,13 +411,13 @@ const nodesOf = (
     { type: 'penalty', width: 0, penalty: -infinity, flagged: 1 },
   );
   return nodes;
-};
+}
 
-const breakLines = (
+function breakLines(
   target: AttributedString.AttributedString,
   nodes: ReadonlyArray<Node>,
   breaks: ReadonlyArray<number>,
-) => {
+) {
   let start = 0;
   const lines: Array<AttributedString.AttributedString> = [];
   for (const breakpoint of breaks) {
@@ -441,13 +443,13 @@ const breakLines = (
   }
   lines.push(AttributedString.slice(start, target.string.length, target));
   return lines;
-};
+}
 
-export const linebreak = (
+export function linebreak(
   target: AttributedString.AttributedString,
   widths: ReadonlyArray<number>,
   hyphenationPenalty: number | undefined,
-): ReadonlyArray<AttributedString.AttributedString> => {
+): ReadonlyArray<AttributedString.AttributedString> {
   let tolerance = 4;
   const nodes = nodesOf(target, hyphenationPenalty);
   let breaks = knuthPlass(nodes, widths, tolerance);
@@ -459,4 +461,4 @@ export const linebreak = (
     breaks = bestFit(nodes, widths);
   }
   return breakLines(target, nodes, breaks.slice(1));
-};
+}

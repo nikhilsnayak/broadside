@@ -11,7 +11,9 @@ import { dies, fixed, matchesFixture, render } from './utils/render.ts';
 const one =
   'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.';
 const lorem = `${one} ${one}`;
-const texts = (count: number) => Array.from({ length: count }, () => lorem).join(' ');
+function texts(count: number) {
+  return Array.from({ length: count }, () => lorem).join(' ');
+}
 
 const assets = Layer.succeed(PdfAssets.Assets, {
   load: ({ uri }) =>
@@ -22,13 +24,15 @@ const assets = Layer.succeed(PdfAssets.Assets, {
     ),
 });
 
-const page = (h: Pdf.H<never>, size: Pdf.PageSize = [200, 300]) =>
-  h.page.props({ size }).style({ padding: 20, fontSize: 10 });
+function page(h: Pdf.H<never>, size: Pdf.PageSize = [200, 300]) {
+  return h.page.props({ size }).style({ padding: 20, fontSize: 10 });
+}
 
-const shown = (page: Pdf.PageNumbers) =>
-  page._tag === 'Final'
+function shown(page: Pdf.PageNumbers) {
+  return page._tag === 'Final'
     ? `${page.pageNumber} / ${page.totalPages}`
     : `${page.pageNumber} / undefined`;
+}
 
 describe("react-pdf 4.9.2's page breaking", () => {
   it.effect('splits a text across pages', () =>
@@ -281,7 +285,9 @@ describe("react-pdf 4.9.2's page breaking", () => {
   );
 });
 
-const pages = (pdf: string) => pdf.match(/\/Type \/Page\n/g)?.length ?? 0;
+function pages(pdf: string) {
+  return pdf.match(/\/Type \/Page\n/g)?.length ?? 0;
+}
 
 describe('page breaking', () => {
   it.effect('logs a warning for an element that never fits', () =>

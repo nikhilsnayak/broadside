@@ -1,6 +1,6 @@
 const limit = 1024;
 
-export const memoize = <A>(f: (key: string) => A): ((key: string) => A) => {
+export function memoize<A>(f: (key: string) => A): (key: string) => A {
   const cache = new Map<string, A>();
   return (key) => {
     const cached = cache.get(key);
@@ -14,4 +14,4 @@ export const memoize = <A>(f: (key: string) => A): ((key: string) => A) => {
     cache.set(key, result);
     return result;
   };
-};
+}

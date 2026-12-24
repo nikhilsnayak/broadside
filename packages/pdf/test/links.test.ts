@@ -4,7 +4,9 @@ import * as Effect from 'effect/Effect';
 
 import { dies, fixed, matchesFixture, render } from './utils/render.ts';
 
-const page = (h: Pdf.H<never>) => h.page.props({ size: [400, 600] }).style({ padding: 20 });
+function page(h: Pdf.H<never>) {
+  return h.page.props({ size: [400, 600] }).style({ padding: 20 });
+}
 
 describe("react-pdf 4.9.2's links", () => {
   it.effect('link boxes, hit slop, strings wrapped in text, transforms and default styles', () =>

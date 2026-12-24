@@ -89,17 +89,18 @@ export type Style = { readonly [K in CssProperty]?: StyleValue } & {
  */
 export type ClassToken = string | false | null | undefined;
 
-const joinClassTokens = (tokens: ReadonlyArray<ClassToken>): string =>
-  tokens.filter((token): token is string => Boolean(token)).join(' ');
+function joinClassTokens(tokens: ReadonlyArray<ClassToken>): string {
+  return tokens.filter((token): token is string => Boolean(token)).join(' ');
+}
 
-const mergeStyle = <B extends View.ElementBuilder<any, any, any, any>>(
+function mergeStyle<B extends View.ElementBuilder<any, any, any, any>>(
   builder: B,
   style: Style,
-): B => {
+): B {
   const current = builder.elementAttrs.style;
   const next = merge(current, style);
   return next === current ? builder : builder.attr('style', next);
-};
+}
 
 /**
  * A builder without children, such as `h.img` or `h.hr`. Extends the core
@@ -337,7 +338,7 @@ export const Elements: Elements | undefined = undefined;
  */
 export const name = 'email';
 
-const makeTags = (): Readonly<Record<string, View.ElementBuilder<unknown, never>>> => {
+function makeTags(): Readonly<Record<string, View.ElementBuilder<unknown, never>>> {
   const out: Record<string, View.ElementBuilder<unknown, never>> = {};
   for (const tag of containerTags) {
     out[tag] = View.shorthand(new Element(tag));
@@ -347,7 +348,7 @@ const makeTags = (): Readonly<Record<string, View.ElementBuilder<unknown, never>
   }
   out.mso = View.shorthand(new View.ContainerBuilder('mso'));
   return out;
-};
+}
 
 /**
  * The root element builders installed on `h`, one per tag.
@@ -466,7 +467,7 @@ export interface Definition<Name extends string, Props> {
  * @category constructors
  * @since 0.1.0
  */
-export const template = <const Name extends string, Props = {}>({
+export function template<const Name extends string, Props = {}>({
   name,
   props,
 }: {
@@ -474,13 +475,15 @@ export const template = <const Name extends string, Props = {}>({
   readonly name: Name;
   /** The Schema of the props. None by default. */
   readonly props?: Schema.Codec<Props, any> | undefined;
-}): Definition<Name, Props> => ({
-  make: ({ head, view }) =>
-    Component.define({
-      name,
-      props,
-      model: Schema.Struct({}),
-      message: Schema.Never,
-      elements: vocabulary,
-    }).make({ init: () => ({}), update: {}, head, view }),
-});
+}): Definition<Name, Props> {
+  return {
+    make: ({ head, view }) =>
+      Component.define({
+        name,
+        props,
+        model: Schema.Struct({}),
+        message: Schema.Never,
+        elements: vocabulary,
+      }).make({ init: () => ({}), update: {}, head, view }),
+  };
+}

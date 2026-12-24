@@ -55,10 +55,10 @@ const spacing = ['margin', 'padding'].flatMap((side) => [
  * @category components
  * @since 0.1.0
  */
-export const Body = <Msg>(
+export function Body<Msg>(
   h: Pick<Email.Tags<Msg>, 'body' | 'table' | 'tbody' | 'tr' | 'td'>,
-): Email.Element<Msg, never, 'body'> =>
-  h.body.forward((node) => {
+): Email.Element<Msg, never, 'body'> {
+  return h.body.forward((node) => {
     const { style, ...attrs } = node.elementAttrs;
     const declarations = parse(style);
     const kept = new Map<string, string>();
@@ -92,3 +92,4 @@ export const Body = <Msg>(
         ),
     );
   });
+}

@@ -8,25 +8,30 @@ export const control = /\p{Cc}/u;
 
 const ignorable = /[\u{2028}\u{2029}\p{Default_Ignorable_Code_Point}]/u;
 
-export const keepsFont = (codePoint: number, last: Font | undefined): boolean =>
-  codePoint === 0xad ||
-  (last !== undefined &&
-    ((codePoint >= 0x180b && codePoint <= 0x180d) ||
-      codePoint === 0x180f ||
-      (codePoint >= 0xfe00 && codePoint <= 0xfe0f) ||
-      (codePoint >= 0xe0100 && codePoint <= 0xe01ef)));
+export function keepsFont(codePoint: number, last: Font | undefined): boolean {
+  return (
+    codePoint === 0xad ||
+    (last !== undefined &&
+      ((codePoint >= 0x180b && codePoint <= 0x180d) ||
+        codePoint === 0x180f ||
+        (codePoint >= 0xfe00 && codePoint <= 0xfe0f) ||
+        (codePoint >= 0xe0100 && codePoint <= 0xe01ef)))
+  );
+}
 
-export const findFont = (
+export function findFont(
   codePoint: number,
   stack: ReadonlyArray<Font>,
   last: Font | undefined,
-): Font | undefined => [...stack, last].find((font) => font?.hasGlyph(codePoint));
+): Font | undefined {
+  return [...stack, last].find((font) => font?.hasGlyph(codePoint));
+}
 
-const cover = (
+function cover(
   text: string,
   stack: ReadonlyArray<Font>,
   before: Font | undefined,
-): { readonly last: Font | undefined } | undefined => {
+): { readonly last: Font | undefined } | undefined {
   let last = before;
   for (const char of text) {
     const codePoint = char.codePointAt(0) ?? 0;
@@ -44,19 +49,19 @@ const cover = (
     }
   }
   return { last };
-};
+}
 
 let segmenter: Intl.Segmenter | undefined;
 
-const graphemes = (text: string) => {
+function graphemes(text: string) {
   segmenter ??= new Intl.Segmenter('en', { granularity: 'grapheme' });
   return segmenter.segment(text);
-};
+}
 
-export const coverFragments = (
+export function coverFragments(
   fragments: ReadonlyArray<Fragment>,
   replacement: string | undefined,
-): ReadonlyArray<Fragment> => {
+): ReadonlyArray<Fragment> {
   if (
     replacement === undefined &&
     fragments.every(({ string }) => string === string.normalize('NFC'))
@@ -84,4 +89,4 @@ export const coverFragments = (
     }).join('');
     return { ...fragment, string };
   });
-};
+}

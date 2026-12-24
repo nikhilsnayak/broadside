@@ -27,7 +27,9 @@ import type { Destination, ImageName, ImageObjects, Page, PageObject } from './w
 
 const kappa = 4 * ((Math.sqrt(2) - 1) / 3);
 
-const points = (...values: ReadonlyArray<number>) => values.map(number).join(' ');
+function points(...values: ReadonlyArray<number>) {
+  return values.map(number).join(' ');
+}
 
 interface NamedFont {
   readonly name: string;
@@ -47,21 +49,23 @@ type Matrix = readonly [number, number, number, number, number, number];
 
 const identity: Matrix = [1, 0, 0, 1, 0, 0];
 
-const multiply = ([m0, m1, m2, m3, m4, m5]: Matrix, [a, b, c, d, e, f]: Matrix): Matrix => [
-  m0 * a + m2 * b,
-  m1 * a + m3 * b,
-  m0 * c + m2 * d,
-  m1 * c + m3 * d,
-  m0 * e + m2 * f + m4,
-  m1 * e + m3 * f + m5,
-];
+function multiply([m0, m1, m2, m3, m4, m5]: Matrix, [a, b, c, d, e, f]: Matrix): Matrix {
+  return [
+    m0 * a + m2 * b,
+    m1 * a + m3 * b,
+    m0 * c + m2 * d,
+    m1 * c + m3 * d,
+    m0 * e + m2 * f + m4,
+    m1 * e + m3 * f + m5,
+  ];
+}
 
-const namedFont = (font: Font, order: number): NamedFont => {
+function namedFont(font: Font, order: number): NamedFont {
   const name = `F${order}`;
   return { name, order, program: font.program(name) };
-};
+}
 
-const canvas = (shared: Shared, pageHeight: number) => {
+function canvas(shared: Shared, pageHeight: number) {
   const { opacities, fonts } = shared;
   const content: Array<string> = [];
   const objects: Array<PageObject> = [];
@@ -192,11 +196,11 @@ const canvas = (shared: Shared, pageHeight: number) => {
     fillOpacity: (value: number) => opacity(value, undefined),
     strokeOpacity: (value: number) => opacity(undefined, value),
   };
-};
+}
 
 type Canvas = ReturnType<typeof canvas>;
 
-const clip = (ctx: Canvas, { top, left, width, height }: Box, r: Radii) => {
+function clip(ctx: Canvas, { top, left, width, height }: Box, r: Radii) {
   const ctr = r.topRight * (1 - kappa);
   const cbr = r.bottomRight * (1 - kappa);
   const cbl = r.bottomLeft * (1 - kappa);
@@ -233,13 +237,9 @@ const clip = (ctx: Canvas, { top, left, width, height }: Box, r: Radii) => {
   ctx.bezierCurveTo(left, top + ctl, left + ctl, top, left + r.topLeft, top);
   ctx.closePath();
   ctx.clip();
-};
+}
 
-const transforms = (
-  ctx: Canvas,
-  operations: ReadonlyArray<Transform>,
-  { left: x, top: y }: Point,
-) => {
+function transforms(ctx: Canvas, operations: ReadonlyArray<Transform>, { left: x, top: y }: Point) {
   for (const { operation, value } of operations) {
     switch (operation) {
       case 'scale': {
@@ -272,9 +272,9 @@ const transforms = (
         break;
     }
   }
-};
+}
 
-const background = (ctx: Canvas, { style, box, radii }: Laid) => {
+function background(ctx: Canvas, { style, box, radii }: Laid) {
   const color = style.backgroundColor;
   if (color === undefined) {
     return;
@@ -286,7 +286,7 @@ const background = (ctx: Canvas, { style, box, radii }: Laid) => {
   ctx.rect(box.left, box.top, box.width, box.height);
   ctx.fill();
   ctx.restore();
-};
+}
 
 const sides = ['Top', 'Right', 'Bottom', 'Left'] as const;
 type Side = (typeof sides)[number];
@@ -300,7 +300,7 @@ interface Edge {
 
 type Edges = Readonly<Record<Side, Edge>>;
 
-const strokeEdge = (ctx: Canvas, edge: Edge, widths: ReadonlyArray<number>) => {
+function strokeEdge(ctx: Canvas, edge: Edge, widths: ReadonlyArray<number>) {
   ctx.strokeOpacity(edge.opacity);
   ctx.strokeColor(edge.color);
   ctx.lineWidth(Math.max(...widths) * 2);
@@ -311,22 +311,22 @@ const strokeEdge = (ctx: Canvas, edge: Edge, widths: ReadonlyArray<number>) => {
   }
   ctx.stroke();
   ctx.undash();
-};
+}
 
-const join = (
+function join(
   ctx: Canvas,
   start: readonly [number, number],
   corners: ReadonlyArray<readonly [number, number]>,
-) => {
+) {
   ctx.moveTo(...start);
   for (const corner of corners) {
     ctx.lineTo(...corner);
   }
   ctx.closePath();
   ctx.clip();
-};
+}
 
-const borderTop = (ctx: Canvas, { top, left, width, height }: Box, edges: Edges, r: Radii) => {
+function borderTop(ctx: Canvas, { top, left, width, height }: Box, edges: Edges, r: Radii) {
   const [t, rw, lw] = [edges.Top.width, edges.Right.width, edges.Left.width];
   const { topRight: rtr, topLeft: rtl } = r;
   ctx.moveTo(left + rtl, top);
@@ -387,9 +387,9 @@ const borderTop = (ctx: Canvas, { top, left, width, height }: Box, edges: Edges,
   ctx.lineTo(left + width - rtr, top);
   ctx.bezierCurveTo(left + width - f1, top, left + width, top + f1, left + width, top + rtr);
   strokeEdge(ctx, edges.Top, [rw, t, lw]);
-};
+}
 
-const borderRight = (ctx: Canvas, { top, left, width, height }: Box, edges: Edges, r: Radii) => {
+function borderRight(ctx: Canvas, { top, left, width, height }: Box, edges: Edges, r: Radii) {
   const [t, rw, b] = [edges.Top.width, edges.Right.width, edges.Bottom.width];
   const { topRight: rtr, bottomRight: rbr } = r;
   ctx.moveTo(left + width, top + rtr);
@@ -470,9 +470,9 @@ const borderRight = (ctx: Canvas, { top, left, width, height }: Box, edges: Edge
     top + height,
   );
   strokeEdge(ctx, edges.Right, [rw, t, b]);
-};
+}
 
-const borderBottom = (ctx: Canvas, { top, left, width, height }: Box, edges: Edges, r: Radii) => {
+function borderBottom(ctx: Canvas, { top, left, width, height }: Box, edges: Edges, r: Radii) {
   const [b, rw, lw] = [edges.Bottom.width, edges.Right.width, edges.Left.width];
   const { bottomLeft: rbl, bottomRight: rbr } = r;
   ctx.moveTo(left + width - rbr, top + height);
@@ -554,9 +554,9 @@ const borderBottom = (ctx: Canvas, { top, left, width, height }: Box, edges: Edg
   ctx.lineTo(left + rbl, top + height);
   ctx.bezierCurveTo(left + f0, top + height, left, top + height - f0, left, top + height - rbl);
   strokeEdge(ctx, edges.Bottom, [b, rw, lw]);
-};
+}
 
-const borderLeft = (ctx: Canvas, { top, left, width, height }: Box, edges: Edges, r: Radii) => {
+function borderLeft(ctx: Canvas, { top, left, width, height }: Box, edges: Edges, r: Radii) {
   const [t, lw, b] = [edges.Top.width, edges.Left.width, edges.Bottom.width];
   const { bottomLeft: rbl, topLeft: rtl } = r;
   ctx.moveTo(left, top + height - rbl);
@@ -623,11 +623,11 @@ const borderLeft = (ctx: Canvas, { top, left, width, height }: Box, edges: Edges
   ctx.lineTo(left, top + rtl);
   ctx.bezierCurveTo(left, top + f1, left + f1, top, left + rtl, top);
   strokeEdge(ctx, edges.Left, [lw, t, b]);
-};
+}
 
 const borderSides = { Top: borderTop, Right: borderRight, Bottom: borderBottom, Left: borderLeft };
 
-const borders = (ctx: Canvas, { style, box, radii }: Laid) => {
+function borders(ctx: Canvas, { style, box, radii }: Laid) {
   const widths: Readonly<Record<Side, number>> = {
     Top: box.borderTopWidth,
     Right: box.borderRightWidth,
@@ -662,16 +662,16 @@ const borders = (ctx: Canvas, { style, box, radii }: Laid) => {
     }
   }
   ctx.restore();
-};
+}
 
-const glyphs = (
+function glyphs(
   ctx: Canvas,
   font: Font,
   size: number,
   drawn: ReadonlyArray<Glyph>,
   positions: ReadonlyArray<Position>,
   at: { readonly x: number; readonly y: number } = { x: 0, y: ctx.pageHeight },
-) => {
+) {
   const { name, program } = ctx.font(font);
   const encoded = drawn.map(program.encode);
   const scale = size / 1000;
@@ -720,9 +720,9 @@ const glyphs = (
   flush(positions.length);
   ctx.raw('ET');
   ctx.restore();
-};
+}
 
-const attachment = (ctx: Canvas, { width, height, image: loaded }: Attachment) => {
+function attachment(ctx: Canvas, { width, height, image: loaded }: Attachment) {
   ctx.translate(-width, -height);
   const ratio = loaded.width / loaded.height;
   const [w, h] = ratio > width / height ? [width, width / ratio] : [height * ratio, height];
@@ -732,9 +732,9 @@ const attachment = (ctx: Canvas, { width, height, image: loaded }: Attachment) =
     width: w,
     height: h,
   });
-};
+}
 
-const attachments = (ctx: Canvas, target: MeasuredRun, font: Font): ReadonlyArray<Glyph> => {
+function attachments(ctx: Canvas, target: MeasuredRun, font: Font): ReadonlyArray<Glyph> {
   const drawn = [...target.glyphs];
   ctx.save();
   const space = font.glyph(0x20);
@@ -752,9 +752,9 @@ const attachments = (ctx: Canvas, target: MeasuredRun, font: Font): ReadonlyArra
   }
   ctx.restore();
   return drawn;
-};
+}
 
-const run = (ctx: Canvas, target: MeasuredRun) => {
+function run(ctx: Canvas, target: MeasuredRun) {
   const font = target.attributes.font?.[0];
   if (font === undefined) {
     return;
@@ -783,18 +783,18 @@ const run = (ctx: Canvas, target: MeasuredRun) => {
     })),
   );
   ctx.translate(target.xAdvance, 0);
-};
+}
 
-const runBackground = (ctx: Canvas, rect: Rect, color: Color) => {
+function runBackground(ctx: Canvas, rect: Rect, color: Color) {
   ctx.save();
   ctx.fillOpacity(color.opacity);
   ctx.rect(rect.x, rect.y, rect.width, rect.height);
   ctx.fillColor(color);
   ctx.fill();
   ctx.restore();
-};
+}
 
-const decorationLine = (ctx: Canvas, line: DecorationLine) => {
+function decorationLine(ctx: Canvas, line: DecorationLine) {
   const color = line.color ?? black;
   const { x, y, width, height } = line.rect;
   ctx.save();
@@ -827,9 +827,9 @@ const decorationLine = (ctx: Canvas, line: DecorationLine) => {
   ctx.strokeColor(color);
   ctx.stroke();
   ctx.restore();
-};
+}
 
-const line = (ctx: Canvas, target: TextLine) => {
+function line(ctx: Canvas, target: TextLine) {
   const { box } = target;
   const { ascent } = target;
   ctx.save();
@@ -853,9 +853,9 @@ const line = (ctx: Canvas, target: TextLine) => {
     decorationLine(ctx, decoration);
   }
   ctx.restore();
-};
+}
 
-const text = (ctx: Canvas, { box, lines, alignOffset }: LaidText) => {
+function text(ctx: Canvas, { box, lines, alignOffset }: LaidText) {
   const initialY = lines[0]?.box.y ?? 0;
   ctx.save();
   ctx.translate(
@@ -866,7 +866,7 @@ const text = (ctx: Canvas, { box, lines, alignOffset }: LaidText) => {
     line(ctx, each);
   }
   ctx.restore();
-};
+}
 
 const debugColors = {
   content: parseColor('#a1c6e7'),
@@ -876,7 +876,7 @@ const debugColors = {
   red: parseColor('red'),
 };
 
-const circle = (ctx: Canvas, cx: number, cy: number, r: number) => {
+function circle(ctx: Canvas, cx: number, cy: number, r: number) {
   const x = cx - r;
   const y = cy - r;
   const o = r * kappa;
@@ -888,19 +888,16 @@ const circle = (ctx: Canvas, cx: number, cy: number, r: number) => {
   ctx.bezierCurveTo(xe, cy + o, cx + o, ye, cx, ye);
   ctx.bezierCurveTo(cx - o, ye, x, cy + o, x, cy);
   ctx.closePath();
-};
+}
 
-const fillRects = (
-  ctx: Canvas,
-  rects: ReadonlyArray<readonly [number, number, number, number]>,
-) => {
+function fillRects(ctx: Canvas, rects: ReadonlyArray<readonly [number, number, number, number]>) {
   for (const rect of rects) {
     ctx.rect(...rect);
     ctx.fill();
   }
-};
+}
 
-const label = (ctx: Canvas, value: string, x: number, top: number) => {
+function label(ctx: Canvas, value: string, x: number, top: number) {
   const font = ctx.currentFont();
   const size = 6;
   const { glyphs: shaped, positions } = font.layout(value);
@@ -920,9 +917,9 @@ const label = (ctx: Canvas, value: string, x: number, top: number) => {
     })),
     { x, y: ctx.pageHeight - top - dy },
   );
-};
+}
 
-const slopOf = (hitSlop: HitSlop | undefined) => {
+function slopOf(hitSlop: HitSlop | undefined) {
   if (!hitSlop) {
     return { top: 0, bottom: 0, left: 0, right: 0 };
   }
@@ -935,9 +932,9 @@ const slopOf = (hitSlop: HitSlop | undefined) => {
     left: hitSlop.left ?? 0,
     right: hitSlop.right ?? 0,
   };
-};
+}
 
-const link = (ctx: Canvas, { box, render }: Laid) => {
+function link(ctx: Canvas, { box, render }: Laid) {
   const target = render.link?.target;
   if (!target) {
     return;
@@ -950,9 +947,9 @@ const link = (ctx: Canvas, { box, render }: Laid) => {
     box.height + slop.top + slop.bottom,
     target,
   );
-};
+}
 
-const debugSlop = (ctx: Canvas, { box, render }: Laid) => {
+function debugSlop(ctx: Canvas, { box, render }: Laid) {
   const hitSlop = render.link?.hitSlop;
   if (hitSlop === undefined) {
     return;
@@ -974,9 +971,9 @@ const debugSlop = (ctx: Canvas, { box, render }: Laid) => {
     ...(slop.left ? [[left - slop.left, top, slop.left, height] as const] : []),
     ...(slop.right ? [[left + width, top, slop.right, height] as const] : []),
   ]);
-};
+}
 
-const debug = (ctx: Canvas, laid: Laid) => {
+function debug(ctx: Canvas, laid: Laid) {
   const { box, origin } = laid;
   const { left, top, width, height } = box;
   const { paddingTop, paddingRight, paddingBottom, paddingLeft } = box;
@@ -1041,7 +1038,7 @@ const debug = (ctx: Canvas, laid: Laid) => {
   ctx.strokeColor(debugColors.red);
   ctx.stroke();
   ctx.restore();
-};
+}
 
 const placements: Readonly<
   Record<Orientation, (x: number, y: number, w: number, h: number) => readonly [Matrix, number]>
@@ -1056,12 +1053,12 @@ const placements: Readonly<
   8: (x, y, w, h) => [[h, 0, 0, -w, x - h, y + w], -90],
 };
 
-const place = (
+function place(
   ctx: Canvas,
   name: ImageName,
   orientation: Orientation,
   { x, y, width, height }: { x: number; y: number; width: number; height: number },
-) => {
+) {
   const [matrix, angle] = placements[orientation](x, y, width, height);
   ctx.save();
   if (angle !== 0) {
@@ -1073,9 +1070,9 @@ const place = (
   ctx.transform(...matrix);
   ctx.useImage(name);
   ctx.restore();
-};
+}
 
-const image = (ctx: Canvas, { style, box, radii }: LaidView | LaidImage, loaded: LoadedImage) => {
+function image(ctx: Canvas, { style, box, radii }: LaidView | LaidImage, loaded: LoadedImage) {
   const { paddingTop, paddingRight, paddingBottom, paddingLeft } = box;
   const width = box.width - paddingLeft - paddingRight;
   const height = box.height - paddingTop - paddingBottom;
@@ -1101,9 +1098,9 @@ const image = (ctx: Canvas, { style, box, radii }: LaidView | LaidImage, loaded:
     });
   }
   ctx.restore();
-};
+}
 
-const node = (ctx: Canvas, laid: Laid) => {
+function node(ctx: Canvas, laid: Laid) {
   const { style, box, origin, radii } = laid;
   ctx.save();
   if (style.overflow === 'hidden') {
@@ -1135,9 +1132,9 @@ const node = (ctx: Canvas, laid: Laid) => {
     debug(ctx, laid);
   }
   ctx.restore();
-};
+}
 
-export const drawPages = (pages: ReadonlyArray<LaidPage>): ReadonlyArray<Page> => {
+export function drawPages(pages: ReadonlyArray<LaidPage>): ReadonlyArray<Page> {
   const shared: Shared = {
     opacities: new Map(),
     fonts: new Map([[helvetica, namedFont(helvetica, 1)]]),
@@ -1156,4 +1153,4 @@ export const drawPages = (pages: ReadonlyArray<LaidPage>): ReadonlyArray<Page> =
       destinations: ctx.destinations,
     };
   });
-};
+}

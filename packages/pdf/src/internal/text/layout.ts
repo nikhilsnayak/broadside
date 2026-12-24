@@ -36,31 +36,33 @@ export interface Options {
   readonly hyphenationPenalty?: TextProps['hyphenationPenalty'];
 }
 
-const withDefaults = (a: Run.Attributes): Run.Attributes => ({
-  align: a.align || 'left',
-  attachment: a.attachment || null,
-  alignLastLine: a.alignLastLine || (a.align === 'justify' ? 'left' : a.align || 'left'),
-  backgroundColor: a.backgroundColor || null,
-  characterSpacing: a.characterSpacing || 0,
-  color: a.color || black,
-  font: a.font || [],
-  fontSize: a.fontSize || 12,
-  indent: a.indent || 0,
-  lineHeight: a.lineHeight || null,
-  link: a.link || undefined,
-  opacity: a.opacity,
-  script: a.script || null,
-  strike: a.strike || false,
-  strikeColor: a.strikeColor || a.color || black,
-  strikeStyle: a.strikeStyle || 'solid',
-  underline: a.underline || false,
-  underlineColor: a.underlineColor || a.color || black,
-  underlineStyle: a.underlineStyle || 'solid',
-  verticalAlign: a.verticalAlign || null,
-  yOffset: a.yOffset || 0,
-});
+function withDefaults(a: Run.Attributes): Run.Attributes {
+  return {
+    align: a.align || 'left',
+    attachment: a.attachment || null,
+    alignLastLine: a.alignLastLine || (a.align === 'justify' ? 'left' : a.align || 'left'),
+    backgroundColor: a.backgroundColor || null,
+    characterSpacing: a.characterSpacing || 0,
+    color: a.color || black,
+    font: a.font || [],
+    fontSize: a.fontSize || 12,
+    indent: a.indent || 0,
+    lineHeight: a.lineHeight || null,
+    link: a.link || undefined,
+    opacity: a.opacity,
+    script: a.script || null,
+    strike: a.strike || false,
+    strikeColor: a.strikeColor || a.color || black,
+    strikeStyle: a.strikeStyle || 'solid',
+    underline: a.underline || false,
+    underlineColor: a.underlineColor || a.color || black,
+    underlineStyle: a.underlineStyle || 'solid',
+    verticalAlign: a.verticalAlign || null,
+    yOffset: a.yOffset || 0,
+  };
+}
 
-const splitParagraphs = (target: Paragraph): ReadonlyArray<Paragraph> => {
+function splitParagraphs(target: Paragraph): ReadonlyArray<Paragraph> {
   const paragraphs: Array<Paragraph> = [];
   let start = 0;
   let breakpoint = target.string.indexOf('\n') + 1;
@@ -75,14 +77,14 @@ const splitParagraphs = (target: Paragraph): ReadonlyArray<Paragraph> => {
     paragraphs.push(AttributedString.slice(start, AttributedString.length(target), target));
   }
   return paragraphs;
-};
+}
 
-const pickFont = (
+function pickFont(
   codePoint: number,
   { font: stack = [], attachment }: Run.Attributes,
   last: Font | undefined,
   text: string,
-): Font | undefined => {
+): Font | undefined {
   if (keepsFont(codePoint, last)) {
     return last;
   }
@@ -92,9 +94,9 @@ const pickFont = (
     throw new CharacterError({ character, text: text.trim() });
   }
   return found ?? stack.at(-1);
-};
+}
 
-const substituteFonts = ({ string, runs }: Paragraph): ReadonlyArray<Run.Run> => {
+function substituteFonts({ string, runs }: Paragraph): ReadonlyArray<Run.Run> {
   const result: Array<Run.Run> = [];
   let lastFont: Font | undefined;
   let lastSize: number | undefined;
@@ -139,9 +141,9 @@ const substituteFonts = ({ string, runs }: Paragraph): ReadonlyArray<Run.Run> =>
     );
   }
   return result;
-};
+}
 
-const preprocessRuns = (target: Paragraph): Paragraph => {
+function preprocessRuns(target: Paragraph): Paragraph {
   const { string } = target;
   const scripts = string === '' ? [] : itemize(string);
   const fonts = substituteFonts(target);
@@ -153,7 +155,7 @@ const preprocessRuns = (target: Paragraph): Paragraph => {
       ...fonts,
     ]),
   };
-};
+}
 
 const unhyphenatedScripts = ['Han', 'Hiragana', 'Katakana', 'Bopomofo'];
 const ideograph = unhyphenatedScripts.map((script) => `\\p{sc=${script}}`).join('');
@@ -162,13 +164,15 @@ const ideographSegment = new RegExp(
   'gu',
 );
 
-const splitIdeographs = (word: string): ReadonlyArray<string> => word.match(ideographSegment) ?? [];
+function splitIdeographs(word: string): ReadonlyArray<string> {
+  return word.match(ideographSegment) ?? [];
+}
 
-const hyphenOf = (
+function hyphenOf(
   text: string,
   hyphen: '-' | null | undefined,
   defaultHyphen: '-' | null,
-): '-' | null => {
+): '-' | null {
   if (text.trim() === '') {
     return null;
   }
@@ -176,23 +180,24 @@ const hyphenOf = (
     return text.endsWith('-') ? null : defaultHyphen;
   }
   return hyphen === null ? null : '-';
-};
+}
 
-const isUnhyphenated = (run: Run.Run | undefined) =>
-  unhyphenatedScripts.includes(run?.attributes.script ?? '');
+function isUnhyphenated(run: Run.Run | undefined) {
+  return unhyphenatedScripts.includes(run?.attributes.script ?? '');
+}
 
-const usesFallback = (run: Run.Run, source: Paragraph) => {
+function usesFallback(run: Run.Run, source: Paragraph) {
   const styled = source.runs[Run.runIndexAt(run.start, source.runs)];
   return styled !== undefined && Run.fontOf(run) !== Run.fontOf(styled);
-};
+}
 
-const continuesWord = (
+function continuesWord(
   last: AttributedString.Syllable,
   first: AttributedString.Syllable,
   around: ReadonlyArray<Run.Run | undefined>,
   source: Paragraph,
   whole: boolean,
-) => {
+) {
   return (
     last.string.trim() !== '' &&
     first.string.trim() !== '' &&
@@ -200,11 +205,10 @@ const continuesWord = (
     (around.some((run) => run !== undefined && usesFallback(run, source)) ||
       (whole && !around.some((run) => run?.attributes.attachment)))
   );
-};
+}
 
-const wrapWords =
-  (options: Options, source: Paragraph) =>
-  (target: Paragraph): Paragraph => {
+function wrapWords(options: Options, source: Paragraph) {
+  return (target: Paragraph): Paragraph => {
     const syllables: Array<AttributedString.Syllable> = [];
     const fragments: Array<Run.Run & { readonly string: string }> = [];
     let offset = 0;
@@ -264,74 +268,82 @@ const wrapWords =
     });
     return { string: fragments.map(({ string }) => string).join(''), runs, syllables };
   };
+}
 
-const generateGlyphs = (target: Paragraph): Paragraph => ({
-  ...target,
-  runs: target.runs.map((run) => {
-    const font = Run.fontOf(run);
-    if (run.attributes.font === undefined || font === undefined) {
-      return { ...run, glyphs: [], stringIndices: [], glyphIndices: [], positions: [] };
-    }
-    const { glyphs, positions } = font.layout(target.string.slice(run.start, run.end));
-    const runScale = Run.scale(run);
-    const spacing = run.attributes.characterSpacing || 0;
-    const unit = 1000 / font.unitsPerEm;
-    const yOffset =
-      run.attributes.verticalAlign === 'sub'
-        ? -0.2
-        : run.attributes.verticalAlign === 'super'
-          ? 0.4
-          : run.attributes.yOffset || 0;
-    return {
-      ...run,
-      attributes:
-        run.attributes.verticalAlign === 'sub' || run.attributes.verticalAlign === 'super'
-          ? { ...run.attributes, yOffset }
-          : run.attributes,
-      glyphs,
-      stringIndices: Run.resolveStringIndices(glyphs),
-      glyphIndices: Run.resolveGlyphIndices(glyphs),
-      positions: positions.map((position, index): Position => ({
-        xAdvance: position.xAdvance * runScale + (Run.isMarkGlyph(glyphs[index + 1]) ? 0 : spacing),
-        yAdvance: position.yAdvance * runScale,
-        xOffset: position.xOffset * unit,
-        yOffset: position.yOffset * unit + yOffset * 1000,
-        advanceWidth: position.advanceWidth,
-      })),
-    };
-  }),
-});
+function generateGlyphs(target: Paragraph): Paragraph {
+  return {
+    ...target,
+    runs: target.runs.map((run) => {
+      const font = Run.fontOf(run);
+      if (run.attributes.font === undefined || font === undefined) {
+        return { ...run, glyphs: [], stringIndices: [], glyphIndices: [], positions: [] };
+      }
+      const { glyphs, positions } = font.layout(target.string.slice(run.start, run.end));
+      const runScale = Run.scale(run);
+      const spacing = run.attributes.characterSpacing || 0;
+      const unit = 1000 / font.unitsPerEm;
+      const yOffset =
+        run.attributes.verticalAlign === 'sub'
+          ? -0.2
+          : run.attributes.verticalAlign === 'super'
+            ? 0.4
+            : run.attributes.yOffset || 0;
+      return {
+        ...run,
+        attributes:
+          run.attributes.verticalAlign === 'sub' || run.attributes.verticalAlign === 'super'
+            ? { ...run.attributes, yOffset }
+            : run.attributes,
+        glyphs,
+        stringIndices: Run.resolveStringIndices(glyphs),
+        glyphIndices: Run.resolveGlyphIndices(glyphs),
+        positions: positions.map((position, index): Position => ({
+          xAdvance:
+            position.xAdvance * runScale + (Run.isMarkGlyph(glyphs[index + 1]) ? 0 : spacing),
+          yAdvance: position.yAdvance * runScale,
+          xOffset: position.xOffset * unit,
+          yOffset: position.yOffset * unit + yOffset * 1000,
+          advanceWidth: position.advanceWidth,
+        })),
+      };
+    }),
+  };
+}
 
-const resolveAttachments = (target: Paragraph): Paragraph => ({
-  ...target,
-  runs: target.runs.map((run) => {
-    const { attachment } = run.attributes;
-    if (!attachment) {
-      return run;
-    }
-    return {
-      ...run,
-      positions: run.positions.map((position, index) =>
-        attachment.width && run.glyphs[index]?.codePoints.includes(Run.objectReplacementCode)
-          ? { ...position, xAdvance: attachment.width }
-          : position,
-      ),
-    };
-  }),
-});
+function resolveAttachments(target: Paragraph): Paragraph {
+  return {
+    ...target,
+    runs: target.runs.map((run) => {
+      const { attachment } = run.attributes;
+      if (!attachment) {
+        return run;
+      }
+      return {
+        ...run,
+        positions: run.positions.map((position, index) =>
+          attachment.width && run.glyphs[index]?.codePoints.includes(Run.objectReplacementCode)
+            ? { ...position, xAdvance: attachment.width }
+            : position,
+        ),
+      };
+    }),
+  };
+}
 
-const processParagraph = (options: Options) => (paragraph: Paragraph) =>
-  resolveAttachments(generateGlyphs(wrapWords(options, paragraph)(preprocessRuns(paragraph))));
+function processParagraph(options: Options) {
+  return (paragraph: Paragraph) =>
+    resolveAttachments(generateGlyphs(wrapWords(options, paragraph)(preprocessRuns(paragraph))));
+}
 
 interface Area extends AttributedString.Rect {
   readonly exclusions: ReadonlyArray<Exclusion>;
 }
 
-const layoutParagraph = (
+function layoutParagraph(
   area: Area,
   paragraph: Paragraph,
   options: Options,
-): ReadonlyArray<Placed> => {
+): ReadonlyArray<Placed> {
   const indent = paragraph.runs[0]?.attributes.indent || 0;
   const { exclusions, ...bounds } = area;
   const rects = [...lineRects(bounds, exclusions, AttributedString.height(paragraph))];
@@ -357,12 +369,13 @@ const layoutParagraph = (
     y += height;
     return { string: line.string, runs: line.runs, box };
   });
-};
+}
 
-const blockHeight = (lines: ReadonlyArray<Placed>) =>
-  lines.reduce((total, line) => total + line.box.height, 0);
+function blockHeight(lines: ReadonlyArray<Placed>) {
+  return lines.reduce((total, line) => total + line.box.height, 0);
+}
 
-const truncate = (lines: ReadonlyArray<Placed>): ReadonlyArray<Placed> => {
+function truncate(lines: ReadonlyArray<Placed>): ReadonlyArray<Placed> {
   const last = lines.at(-1);
   if (last === undefined) {
     return lines;
@@ -374,9 +387,9 @@ const truncate = (lines: ReadonlyArray<Placed>): ReadonlyArray<Placed> => {
   }
   const glyph = font.glyph(font.code(0x2026));
   return [...lines.slice(0, -1), AttributedString.appendGlyph(glyph, trimmed)];
-};
+}
 
-const sliceAtHeight = (height: number, lines: ReadonlyArray<Placed>) => {
+function sliceAtHeight(height: number, lines: ReadonlyArray<Placed>) {
   const result: Array<Placed> = [];
   let total = 0;
   for (const line of lines) {
@@ -387,13 +400,13 @@ const sliceAtHeight = (height: number, lines: ReadonlyArray<Placed>) => {
     result.push(line);
   }
   return result;
-};
+}
 
-const typeset = (
+function typeset(
   container: Container,
   paragraphs: ReadonlyArray<Paragraph>,
   options: Options,
-): ReadonlyArray<ReadonlyArray<Placed>> => {
+): ReadonlyArray<ReadonlyArray<Placed>> {
   const result: Array<ReadonlyArray<Placed>> = [];
   let remaining = container.maxLines ?? Infinity;
   let area: Area = {
@@ -421,11 +434,11 @@ const typeset = (
     }
   }
   return result;
-};
+}
 
 const alignments: Readonly<Record<string, number>> = { center: 0.5, right: 1 };
 
-const adjustOverflow = (line: Placed): Overflowed => {
+function adjustOverflow(line: Placed): Overflowed {
   const overflowLeft = AttributedString.leadingOffset(line);
   const overflowRight = AttributedString.trailingOffset(line);
   const { box } = line;
@@ -435,9 +448,9 @@ const adjustOverflow = (line: Placed): Overflowed => {
     overflowLeft,
     overflowRight,
   };
-};
+}
 
-const align = (line: Overflowed, alignment: string | undefined): Overflowed => {
+function align(line: Overflowed, alignment: string | undefined): Overflowed {
   const width = AttributedString.advanceWidth(line);
   const factor = alignments[alignment ?? ''] || 0;
   const { box } = line;
@@ -445,9 +458,9 @@ const align = (line: Overflowed, alignment: string | undefined): Overflowed => {
   return alignment === 'justify' || width > box.width
     ? { ...aligned, runs: justify(aligned) }
     : aligned;
-};
+}
 
-const decorationLines = (line: Overflowed): ReadonlyArray<AttributedString.DecorationLine> => {
+function decorationLines(line: Overflowed): ReadonlyArray<AttributedString.DecorationLine> {
   let x = line.overflowLeft;
   const maxX = AttributedString.advanceWidth(line) - line.overflowRight;
   const lines: Array<AttributedString.DecorationLine> = [];
@@ -478,9 +491,9 @@ const decorationLines = (line: Overflowed): ReadonlyArray<AttributedString.Decor
     x += width;
   }
   return lines;
-};
+}
 
-const finalize = (line: Overflowed): TextLine => {
+function finalize(line: Overflowed): TextLine {
   const runs = line.runs.map((run): Run.MeasuredRun => ({
     ...run,
     height: Run.height(run),
@@ -497,25 +510,26 @@ const finalize = (line: Overflowed): TextLine => {
     descent: Math.max(0, ...runs.map((run) => run.descent)),
     xAdvance: runs.reduce((total, run) => total + run.xAdvance, 0),
   };
-};
+}
 
-const finalizeBlock = (lines: ReadonlyArray<Placed>): ReadonlyArray<TextLine> =>
-  lines.map((line, index) => {
+function finalizeBlock(lines: ReadonlyArray<Placed>): ReadonlyArray<TextLine> {
+  return lines.map((line, index) => {
     const attributes = line.runs[0]?.attributes;
     const alignment = index === lines.length - 1 ? attributes?.alignLastLine : attributes?.align;
     const withoutNewLine = line.string.at(-1) === '\n' ? AttributedString.dropLast(line) : line;
     return finalize(align(adjustOverflow(withoutNewLine), alignment));
   });
+}
 
-export const layoutText = (
+export function layoutText(
   target: Paragraph,
   container: Container,
   options: Options,
-): ReadonlyArray<TextLine> => {
+): ReadonlyArray<TextLine> {
   const styled = {
     ...target,
     runs: target.runs.map((run) => ({ ...run, attributes: withDefaults(run.attributes) })),
   };
   const paragraphs = splitParagraphs(styled).map(processParagraph(options));
   return typeset(container, paragraphs, options).flatMap(finalizeBlock);
-};
+}

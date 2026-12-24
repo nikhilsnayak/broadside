@@ -5,8 +5,8 @@ import { metadata } from '../shared/metadata.ts';
 import { longText, sampleText } from './data.ts';
 import { styles } from './styles.ts';
 
-const widthCard = (h: Pdf.H<never>, label: string, width: number) =>
-  h.view
+function widthCard(h: Pdf.H<never>, label: string, width: number) {
+  return h.view
     .style({ flex: 1 })
     .children(
       h.view
@@ -16,14 +16,16 @@ const widthCard = (h: Pdf.H<never>, label: string, width: number) =>
           h.view.style({ width }).children(h.text.style(styles.ellipsisText).children(sampleText)),
         ),
     );
+}
 
-const linesCard = (h: Pdf.H<never>, maxLines: number) =>
-  h.view
+function linesCard(h: Pdf.H<never>, maxLines: number) {
+  return h.view
     .style(styles.card)
     .children(
       h.text.style(styles.label).children(`Max Lines: ${maxLines}`),
       h.text.style({ ...styles.ellipsisText, maxLines }).children(longText),
     );
+}
 
 export const Ellipsis = Pdf.template({ name: 'Ellipsis' }).make({
   view: (h) =>

@@ -28,45 +28,56 @@ interface Laid {
   readonly flow: FlowView<Typeset>;
 }
 
-const layOut = (sheet: Sheet, root: StyledView, height: number | undefined): Effect.Effect<Laid> =>
-  Effect.map(relayout(sheet, root, height), (flow) => ({ sheet, flow }));
+function layOut(sheet: Sheet, root: StyledView, height: number | undefined): Effect.Effect<Laid> {
+  return Effect.map(relayout(sheet, root, height), (flow) => ({ sheet, flow }));
+}
 
 type Item = Flow<Typeset>;
 
 const safetyThreshold = 0.001;
 
-const isFixed = (node: Item) => node.placement._tag === 'Fixed';
+function isFixed(node: Item) {
+  return node.placement._tag === 'Fixed';
+}
 
-const allFixed = (nodes: ReadonlyArray<Item>) => nodes.every(isFixed);
+function allFixed(nodes: ReadonlyArray<Item>) {
+  return nodes.every(isFixed);
+}
 
-const canWrap = (node: Item) => node.placement._tag === 'Flowing' && node.placement.wrap;
+function canWrap(node: Item) {
+  return node.placement._tag === 'Flowing' && node.placement.wrap;
+}
 
-const tagOf = (node: Item) => node._tag.toLowerCase();
+function tagOf(node: Item) {
+  return node._tag.toLowerCase();
+}
 
-const moved = (node: Item): Item =>
-  node.placement._tag === 'Fixed'
+function moved(node: Item): Item {
+  return node.placement._tag === 'Fixed'
     ? node
     : {
         ...node,
         placement: { ...node.placement, break: false, wrap: node._tag !== 'Image' },
       };
+}
 
-const furthestEnd = (nodes: ReadonlyArray<Item>) =>
-  nodes.length === 0 ? undefined : Math.max(...nodes.map(({ box }) => box.top + box.height));
+function furthestEnd(nodes: ReadonlyArray<Item>) {
+  return nodes.length === 0 ? undefined : Math.max(...nodes.map(({ box }) => box.top + box.height));
+}
 
-const endOfPresence = (child: Item, future: ReadonlyArray<Item>) => {
+function endOfPresence(child: Item, future: ReadonlyArray<Item>) {
   const ahead = child.placement._tag === 'Flowing' ? child.placement.minPresenceAhead : 0;
   const end = child.box.top + child.box.height + child.box.marginBottom + ahead;
   const furthest = furthestEnd(future.filter((node) => !isFixed(node)));
   return furthest === undefined ? end : Math.min(end, furthest);
-};
+}
 
-const shouldBreak = (
+function shouldBreak(
   child: Item,
   future: ReadonlyArray<Item>,
   height: number,
   previous: ReadonlyArray<Item>,
-) => {
+) {
   if (child.placement._tag === 'Fixed') {
     return false;
   }
@@ -77,9 +88,9 @@ const shouldBreak = (
     (shouldSplit && !canWrap(child)) ||
     (!shouldSplit && endOfPresence(child, future) > height && improves)
   );
-};
+}
 
-const lineTop = (lines: Typeset['lines'], index: number) => {
+function lineTop(lines: Typeset['lines'], index: number) {
   const first = lines[0];
   const last = lines.at(-1);
   if (first === undefined || last === undefined || index <= 0) {
@@ -87,9 +98,9 @@ const lineTop = (lines: Typeset['lines'], index: number) => {
   }
   const line = lines[index];
   return line === undefined ? last.box.y - first.box.y + last.box.height : line.box.y - first.box.y;
-};
+}
 
-const lineIndexAtHeight = (lines: Typeset['lines'], height: number) => {
+function lineIndexAtHeight(lines: Typeset['lines'], height: number) {
   for (let i = 0; i < lines.length; i++) {
     const bottom = lineTop(lines, i) + (lines[i]?.box.height ?? 0);
     if (bottom > height + safetyThreshold) {
@@ -97,9 +108,9 @@ const lineIndexAtHeight = (lines: Typeset['lines'], height: number) => {
     }
   }
   return lines.length;
-};
+}
 
-const lineBreak = (node: FlowText<Typeset>, height: number, force: boolean) => {
+function lineBreak(node: FlowText<Typeset>, height: number, force: boolean) {
   const { orphans, widows } = node.lineBreaks;
   const count = node.text.lines.length;
   const sliced = lineIndexAtHeight(node.text.lines, height - node.box.top);
@@ -122,35 +133,39 @@ const lineBreak = (node: FlowText<Typeset>, height: number, force: boolean) => {
     return count - widows;
   }
   return sliced;
-};
+}
 
-const bottomless = <N extends Item>(node: N): N => ({
-  ...node,
-  style: {
-    ...node.style,
-    marginBottom: 0,
-    paddingBottom: 0,
-    borderBottomWidth: 0,
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
-  },
-  corners: { ...node.corners, bottomLeft: 0, bottomRight: 0 },
-});
+function bottomless<N extends Item>(node: N): N {
+  return {
+    ...node,
+    style: {
+      ...node.style,
+      marginBottom: 0,
+      paddingBottom: 0,
+      borderBottomWidth: 0,
+      borderBottomLeftRadius: 0,
+      borderBottomRightRadius: 0,
+    },
+    corners: { ...node.corners, bottomLeft: 0, bottomRight: 0 },
+  };
+}
 
-const topless = <N extends Item>(node: N): N => ({
-  ...node,
-  style: {
-    ...node.style,
-    marginTop: 0,
-    paddingTop: 0,
-    borderTopWidth: 0,
-    borderTopLeftRadius: 0,
-    borderTopRightRadius: 0,
-  },
-  corners: { ...node.corners, topLeft: 0, topRight: 0 },
-});
+function topless<N extends Item>(node: N): N {
+  return {
+    ...node,
+    style: {
+      ...node.style,
+      marginTop: 0,
+      paddingTop: 0,
+      borderTopWidth: 0,
+      borderTopLeftRadius: 0,
+      borderTopRightRadius: 0,
+    },
+    corners: { ...node.corners, topLeft: 0, topRight: 0 },
+  };
+}
 
-const splitText = (node: FlowText<Typeset>, height: number, force: boolean) => {
+function splitText(node: FlowText<Typeset>, height: number, force: boolean) {
   const index = lineBreak(node, height, force);
   const { lines } = node.text;
   const current: FlowText<Typeset> = {
@@ -166,15 +181,15 @@ const splitText = (node: FlowText<Typeset>, height: number, force: boolean) => {
     exclusions: [],
   };
   return [current, next] as const;
-};
+}
 
-const splitView = (
+function splitView(
   node: FlowView<Typeset>,
   height: number,
   contentArea: number,
   force: boolean,
   warnings: Array<string>,
-): readonly [FlowView<Typeset>, FlowView<Typeset>] => {
+): readonly [FlowView<Typeset>, FlowView<Typeset>] {
   const top = node.box.top;
   const nextHeight = node.box.height - (height - top);
   const [current, next] = splitNodes(height - top, contentArea, node.children, force, warnings);
@@ -191,17 +206,19 @@ const splitView = (
       children: next,
     },
   ];
-};
+}
 
-const childrenOf = (node: Item): ReadonlyArray<Item> => (node._tag === 'View' ? node.children : []);
+function childrenOf(node: Item): ReadonlyArray<Item> {
+  return node._tag === 'View' ? node.children : [];
+}
 
-const splitNodes = (
+function splitNodes(
   height: number,
   contentArea: number,
   nodes: ReadonlyArray<Item>,
   force: boolean,
   warnings: Array<string>,
-): readonly [ReadonlyArray<Item>, ReadonlyArray<Item>] => {
+): readonly [ReadonlyArray<Item>, ReadonlyArray<Item>] {
   const current: Array<Item> = [];
   const next: Array<Item> = [];
   for (const [i, child] of nodes.entries()) {
@@ -262,10 +279,10 @@ const splitNodes = (
     current.push(child);
   }
   return [current, next];
-};
+}
 
-const sizeOf = (nodes: ReadonlyArray<Item>): number =>
-  nodes.reduce((total, node) => {
+function sizeOf(nodes: ReadonlyArray<Item>): number {
+  return nodes.reduce((total, node) => {
     if (node.placement._tag === 'Fixed') {
       return total;
     }
@@ -277,6 +294,7 @@ const sizeOf = (nodes: ReadonlyArray<Item>): number =>
           : 0;
     return total + 1 + held + Number(node.placement.break) + Number(!node.placement.wrap);
   }, 0);
+}
 
 interface Split {
   readonly current: ReadonlyArray<Item>;
@@ -284,18 +302,18 @@ interface Split {
   readonly warnings: ReadonlyArray<string>;
 }
 
-const attempt = (
+function attempt(
   height: number,
   contentArea: number,
   nodes: ReadonlyArray<Item>,
   force: boolean,
-): Split => {
+): Split {
   const warnings: Array<string> = [];
   const [current, next] = splitNodes(height, contentArea, nodes, force, warnings);
   return { current, next, warnings };
-};
+}
 
-const whole = (nodes: ReadonlyArray<Item>): Split => {
+function whole(nodes: ReadonlyArray<Item>): Split {
   const index = nodes.findIndex((node) => !isFixed(node));
   const child = nodes[index];
   return child === undefined
@@ -305,33 +323,37 @@ const whole = (nodes: ReadonlyArray<Item>): Split => {
         next: nodes.filter((node, i) => i > index || isFixed(node)),
         warnings: [tagOf(child)],
       };
-};
+}
 
-const finished = ({ next }: Split) => next.length === 0 || allFixed(next);
+function finished({ next }: Split) {
+  return next.length === 0 || allFixed(next);
+}
 
-const isDynamic = (node: Item): boolean =>
-  node._tag !== 'Image' && (node.dynamic !== undefined || childrenOf(node).some(isDynamic));
+function isDynamic(node: Item): boolean {
+  return node._tag !== 'Image' && (node.dynamic !== undefined || childrenOf(node).some(isDynamic));
+}
 
-const resolveText = <E>(
+function resolveText<E>(
   sheet: Sheet,
   resolver: Resolver<E>,
   page: PageNumbers,
   node: StyledText,
   dynamic: Dynamic,
-): Effect.Effect<Styled, E> =>
-  Effect.map(resolver.text(dynamic, page, sheet), (children) => ({
+): Effect.Effect<Styled, E> {
+  return Effect.map(resolver.text(dynamic, page, sheet), (children) => ({
     ...node,
     paragraph: paragraphOf(sheet.scope, node.paragraph.hyphenation, children, node.style),
     typeset: undefined,
   }));
+}
 
-const resolveView = <E>(
+function resolveView<E>(
   sheet: Sheet,
   resolver: Resolver<E>,
   page: PageNumbers,
   node: StyledView,
-): Effect.Effect<StyledView, E> =>
-  Effect.map(
+): Effect.Effect<StyledView, E> {
+  return Effect.map(
     Effect.flatMap(
       node.dynamic === undefined
         ? Effect.succeed(node.children)
@@ -342,13 +364,14 @@ const resolveView = <E>(
     ),
     (children) => ({ ...node, children }),
   );
+}
 
-const resolveNode = <E>(
+function resolveNode<E>(
   sheet: Sheet,
   resolver: Resolver<E>,
   page: PageNumbers,
   node: Styled,
-): Effect.Effect<Styled, E> => {
+): Effect.Effect<Styled, E> {
   switch (node._tag) {
     case 'View':
       return resolveView(sheet, resolver, page, node);
@@ -359,7 +382,7 @@ const resolveNode = <E>(
     case 'Image':
       return Effect.succeed(node);
   }
-};
+}
 
 const resolveDynamicPage = Effect.fnUntraced(function* <E>(
   resolver: Resolver<E>,
@@ -373,10 +396,12 @@ const resolveDynamicPage = Effect.fnUntraced(function* <E>(
   return yield* layOut(sheet, root, flow.box.height);
 });
 
-const withChildren = (page: FlowView<Typeset>, children: ReadonlyArray<Item>): StyledView => ({
-  ...restyleView({ ...page, children: [] }),
-  children: children.map(restyle),
-});
+function withChildren(page: FlowView<Typeset>, children: ReadonlyArray<Item>): StyledView {
+  return {
+    ...restyleView({ ...page, children: [] }),
+    children: children.map(restyle),
+  };
+}
 
 interface LaidSplit {
   readonly split: Split;

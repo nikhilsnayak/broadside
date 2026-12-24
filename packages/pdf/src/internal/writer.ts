@@ -121,11 +121,15 @@ const infoKeys = [
   'ModificationDate',
 ] as const satisfies ReadonlyArray<keyof Info>;
 
-const upperFirst = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+function upperFirst(value: string) {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
 
-const lines = (text: ReadonlyArray<string>) => text.map((line) => `${line}\n`).join('');
+function lines(text: ReadonlyArray<string>) {
+  return text.map((line) => `${line}\n`).join('');
+}
 
-const concat = (chunks: ReadonlyArray<Uint8Array>) => {
+function concat(chunks: ReadonlyArray<Uint8Array>) {
   const out = new Uint8Array(chunks.reduce((length, chunk) => length + chunk.length, 0));
   let offset = 0;
   for (const chunk of chunks) {
@@ -133,14 +137,14 @@ const concat = (chunks: ReadonlyArray<Uint8Array>) => {
     offset += chunk.length;
   }
   return out;
-};
+}
 
-const fileId = (
+function fileId(
   md5: (data: Uint8Array) => Uint8Array,
   info: Info,
   entries: ReadonlyArray<readonly [string, string | Date]>,
-) =>
-  md5(
+) {
+  return md5(
     new TextEncoder().encode(
       lines([
         String(info.CreationDate.getTime()),
@@ -148,6 +152,7 @@ const fileId = (
       ]),
     ),
   );
+}
 
 interface Allocated {
   readonly ref: PdfRef;
@@ -155,12 +160,12 @@ interface Allocated {
   readonly children: ReadonlyArray<Allocated>;
 }
 
-const outlineObjects = (
+function outlineObjects(
   ref: () => PdfRef,
   outline: PdfRef,
   kids: ReadonlyArray<PdfRef>,
   items: ReadonlyArray<OutlineItem>,
-) => {
+) {
   const allocate = (item: OutlineItem): Allocated => ({
     ref: ref(),
     item,
@@ -213,9 +218,9 @@ const outlineObjects = (
   };
   allocated.forEach((each, i) => end(each, outline, allocated[i - 1]?.ref, allocated[i + 1]?.ref));
   return { written, root: links(allocated, false) };
-};
+}
 
-const objects = (document: Document) => {
+function objects(document: Document) {
   let lastId = 0;
   const ref = () => new PdfRef(++lastId);
   const pages = ref();
@@ -379,9 +384,9 @@ const objects = (document: Document) => {
   );
 
   return { written, root, info, entries };
-};
+}
 
-const finish = (object: IndirectObject, compress: boolean): Effect.Effect<IndirectObject> => {
+function finish(object: IndirectObject, compress: boolean): Effect.Effect<IndirectObject> {
   if (object.stream === undefined) {
     return Effect.succeed(object);
   }
@@ -394,9 +399,9 @@ const finish = (object: IndirectObject, compress: boolean): Effect.Effect<Indire
       stream: bytes,
     })),
   );
-};
+}
 
-const serialize = (written: ReadonlyArray<IndirectObject>, trailer: Dictionary) => {
+function serialize(written: ReadonlyArray<IndirectObject>, trailer: Dictionary) {
   const out: Array<Uint8Array> = [];
   let offset = 0;
   const push = (chunk: Uint8Array) => {
@@ -438,7 +443,7 @@ const serialize = (written: ReadonlyArray<IndirectObject>, trailer: Dictionary) 
   line(String(xref));
   line('%%EOF');
   return concat(out);
-};
+}
 
 export const write = Effect.fnUntraced(function* (document: Document, options: Options) {
   const md5 = Digest.md5.implementation;

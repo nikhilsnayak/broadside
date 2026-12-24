@@ -6,13 +6,15 @@ import * as Component from 'effect/ui/Component';
 import * as Head from 'effect/ui/Head';
 import * as Renderer from 'effect/ui/Renderer';
 
-const at = (
+function at(
   path: string,
   entries: ReadonlyArray<EmailHead.Entry>,
   ...children: ReadonlyArray<Head.Tree<EmailHead.Entry>>
-): Head.Tree<EmailHead.Entry> => ({ path, entries, children });
+): Head.Tree<EmailHead.Entry> {
+  return { path, entries, children };
+}
 
-const fold = (tree: Head.Tree<EmailHead.Entry>) => {
+function fold(tree: Head.Tree<EmailHead.Entry>) {
   const conflicts: Array<Head.Conflict> = [];
   const head = EmailHead.merge(tree, {
     onConflict: (conflict) => {
@@ -20,7 +22,7 @@ const fold = (tree: Head.Tree<EmailHead.Entry>) => {
     },
   });
   return { head, conflicts: conflicts.map((conflict) => [conflict.slot, conflict.paths]) };
-};
+}
 
 describe('merge', () => {
   it("folds the same head and conflicts whatever the siblings' order", () => {

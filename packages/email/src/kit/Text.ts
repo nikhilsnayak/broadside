@@ -14,10 +14,11 @@ import { join, parse, tokens } from '../internal/style.ts';
 
 type Side = 'top' | 'right' | 'bottom' | 'left';
 
-const valueOf = (declaration: string): string =>
-  declaration.slice(declaration.indexOf(':') + 1).trim();
+function valueOf(declaration: string): string {
+  return declaration.slice(declaration.indexOf(':') + 1).trim();
+}
 
-const shorthand = (value: string): ReadonlyArray<readonly [Side, string | undefined]> => {
+function shorthand(value: string): ReadonlyArray<readonly [Side, string | undefined]> {
   const [a, b, c, d, ...rest] = tokens(value);
   if (a === undefined || rest.length > 0) {
     return [
@@ -41,9 +42,9 @@ const shorthand = (value: string): ReadonlyArray<readonly [Side, string | undefi
     ['bottom', c ?? a],
     ['left', d ?? b],
   ];
-};
+}
 
-const margins = (declarations: ReadonlyMap<string, string>): Map<Side, string | undefined> => {
+function margins(declarations: ReadonlyMap<string, string>): Map<Side, string | undefined> {
   let result = new Map<Side, string | undefined>([
     ['top', declarations.has('margin-top') ? undefined : '16px'],
     ['right', undefined],
@@ -62,7 +63,7 @@ const margins = (declarations: ReadonlyMap<string, string>): Map<Side, string | 
     }
   }
   return result;
-};
+}
 
 const withMargins = memoize((style) => {
   const declarations = parse(style);
@@ -117,11 +118,12 @@ const withMargins = memoize((style) => {
  * @category components
  * @since 0.1.0
  */
-export const Text = <Msg>(h: Pick<Email.Tags<Msg>, 'p'>): Email.Element<Msg, never, 'p'> =>
-  h.p.style({ fontSize: '14px', lineHeight: '24px' }).forward((node) => {
+export function Text<Msg>(h: Pick<Email.Tags<Msg>, 'p'>): Email.Element<Msg, never, 'p'> {
+  return h.p.style({ fontSize: '14px', lineHeight: '24px' }).forward((node) => {
     const { style, ...attrs } = node.elementAttrs;
     const written = withMargins(style ?? '');
     return View.withFields(node, {
       elementAttrs: { ...attrs, ...(written === undefined ? {} : { style: written }) },
     });
   });
+}

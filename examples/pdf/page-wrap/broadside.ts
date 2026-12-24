@@ -7,10 +7,12 @@ import { metadata } from '../shared/metadata.ts';
 import chapters from './chapters.json' with { type: 'json' };
 import { styles } from './styles.ts';
 
-const hr = (h: Pdf.H<never>) => h.view.style(styles.hr);
+function hr(h: Pdf.H<never>) {
+  return h.view.style(styles.hr);
+}
 
-const chapterHeading = (h: Pdf.H<never>, number: string, title: string, breakBefore: boolean) =>
-  h.view
+function chapterHeading(h: Pdf.H<never>, number: string, title: string, breakBefore: boolean) {
+  return h.view
     .props({ break: breakBefore })
     .style(styles.chapterHeading)
     .children(
@@ -19,6 +21,7 @@ const chapterHeading = (h: Pdf.H<never>, number: string, title: string, breakBef
       h.text.style(styles.chapterTitle).children(title),
       h.view.style(styles.chapterRule),
     );
+}
 
 export const PageWrap = Pdf.template({ name: 'PageWrap' }).make({
   view: (h) =>

@@ -20,28 +20,39 @@ export interface Jpeg {
   readonly data: Uint8Array<ArrayBuffer>;
 }
 
-const at = (bytes: Uint8Array, index: number) => bytes[index] ?? 0;
+function at(bytes: Uint8Array, index: number) {
+  return bytes[index] ?? 0;
+}
 
-const uint16 = (bytes: Uint8Array, index: number) => (at(bytes, index) << 8) | at(bytes, index + 1);
+function uint16(bytes: Uint8Array, index: number) {
+  return (at(bytes, index) << 8) | at(bytes, index + 1);
+}
 
-const uint16LE = (bytes: Uint8Array, index: number) =>
-  at(bytes, index) | (at(bytes, index + 1) << 8);
+function uint16LE(bytes: Uint8Array, index: number) {
+  return at(bytes, index) | (at(bytes, index + 1) << 8);
+}
 
-const uint32 = (bytes: Uint8Array, index: number) =>
-  ((uint16(bytes, index) << 16) | uint16(bytes, index + 2)) >>> 0;
+function uint32(bytes: Uint8Array, index: number) {
+  return ((uint16(bytes, index) << 16) | uint16(bytes, index + 2)) >>> 0;
+}
 
-const uint32LE = (bytes: Uint8Array, index: number) =>
-  (uint16LE(bytes, index) | (uint16LE(bytes, index + 2) << 16)) >>> 0;
+function uint32LE(bytes: Uint8Array, index: number) {
+  return (uint16LE(bytes, index) | (uint16LE(bytes, index + 2) << 16)) >>> 0;
+}
 
-const ascii = (bytes: Uint8Array, from: number, to: number) =>
-  String.fromCharCode(...bytes.subarray(from, to));
+function ascii(bytes: Uint8Array, from: number, to: number) {
+  return String.fromCharCode(...bytes.subarray(from, to));
+}
 
-export const isJpeg = (bytes: Uint8Array) => bytes.length >= 2 && uint16(bytes, 0) === 0xffd8;
+export function isJpeg(bytes: Uint8Array) {
+  return bytes.length >= 2 && uint16(bytes, 0) === 0xffd8;
+}
 
-const isOrientation = (value: number): value is Orientation =>
-  Number.isInteger(value) && value >= 1 && value <= 8;
+function isOrientation(value: number): value is Orientation {
+  return Number.isInteger(value) && value >= 1 && value <= 8;
+}
 
-const exifOrientation = (data: Uint8Array): Orientation | undefined => {
+function exifOrientation(data: Uint8Array): Orientation | undefined {
   if (data.length < 20) {
     return undefined;
   }
@@ -104,7 +115,7 @@ const exifOrientation = (data: Uint8Array): Orientation | undefined => {
     pos += segmentLength;
   }
   return undefined;
-};
+}
 
 const frames = new Set([
   0xffc0, 0xffc1, 0xffc2, 0xffc3, 0xffc5, 0xffc6, 0xffc7, 0xffc8, 0xffc9, 0xffca, 0xffcb, 0xffcc,
@@ -117,7 +128,7 @@ const colorSpaces: Readonly<Record<number, ColorSpace>> = {
   4: 'DeviceCMYK',
 };
 
-export const parseJpeg = (data: Uint8Array<ArrayBuffer>): Result.Result<Jpeg, DecodeError> => {
+export function parseJpeg(data: Uint8Array<ArrayBuffer>): Result.Result<Jpeg, DecodeError> {
   if (!isJpeg(data)) {
     return corrupt('SOI not found in JPEG');
   }
@@ -161,32 +172,34 @@ export const parseJpeg = (data: Uint8Array<ArrayBuffer>): Result.Result<Jpeg, De
     orientation: exifOrientation(data) ?? 1,
     data,
   });
-};
+}
 
-export const embedJpeg = (jpeg: Jpeg): ImageObjects => ({
-  objects: (ref) => {
-    const image = ref();
-    return {
-      ref: image,
-      objects: [
-        {
-          ref: image,
-          value: {
-            Type: 'XObject',
-            Subtype: 'Image',
-            BitsPerComponent: jpeg.bits,
-            Width: jpeg.width,
-            Height: jpeg.height,
-            ColorSpace: jpeg.colorSpace,
-            Filter: 'DCTDecode',
-            Decode:
-              jpeg.colorSpace === 'DeviceCMYK'
-                ? [1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0]
-                : undefined,
+export function embedJpeg(jpeg: Jpeg): ImageObjects {
+  return {
+    objects: (ref) => {
+      const image = ref();
+      return {
+        ref: image,
+        objects: [
+          {
+            ref: image,
+            value: {
+              Type: 'XObject',
+              Subtype: 'Image',
+              BitsPerComponent: jpeg.bits,
+              Width: jpeg.width,
+              Height: jpeg.height,
+              ColorSpace: jpeg.colorSpace,
+              Filter: 'DCTDecode',
+              Decode:
+                jpeg.colorSpace === 'DeviceCMYK'
+                  ? [1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0]
+                  : undefined,
+            },
+            stream: jpeg.data,
           },
-          stream: jpeg.data,
-        },
-      ],
-    };
-  },
-});
+        ],
+      };
+    },
+  };
+}

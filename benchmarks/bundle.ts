@@ -5,7 +5,9 @@ import { build, type InlineConfig, type Plugin, type Rolldown } from 'vite-plus'
 
 const root = fileURLToPath(new URL('./', import.meta.url));
 
-const nameOf = (file: string) => file.replace(/\.tsx?$/u, '');
+function nameOf(file: string) {
+  return file.replace(/\.tsx?$/u, '');
+}
 
 const published = {
   '@broadside/email/kit': fileURLToPath(
@@ -38,15 +40,15 @@ const shared = {
   oxc: { jsx: { development: false } },
 } satisfies InlineConfig;
 
-const outputOf = (result: Awaited<ReturnType<typeof build>>) => {
+function outputOf(result: Awaited<ReturnType<typeof build>>) {
   const [only, ...rest] = Array.isArray(result) ? result : [result];
   return only !== undefined && rest.length === 0 && 'output' in only
     ? Effect.succeed(only.output)
     : Effect.die(new Error('Expected one build output'));
-};
+}
 
-export const browserBundle = (file: string) =>
-  Effect.promise(() =>
+export function browserBundle(file: string) {
+  return Effect.promise(() =>
     build({
       ...shared,
       build: {
@@ -60,19 +62,21 @@ export const browserBundle = (file: string) =>
       },
     }),
   ).pipe(Effect.flatMap(outputOf));
+}
 
-export const loaded = (
+export function loaded(
   output: ReadonlyArray<Rolldown.OutputChunk | Rolldown.OutputAsset>,
   lazy: ReadonlyArray<string>,
-) =>
-  output.filter(
+) {
+  return output.filter(
     (file) =>
       file.type === 'asset' ||
       !file.moduleIds.every((id) => lazy.some((path) => id.includes(`/node_modules/${path}`))),
   );
+}
 
-export const nodeBundles = (files: ReadonlyArray<string>) =>
-  Effect.promise(() =>
+export function nodeBundles(files: ReadonlyArray<string>) {
+  return Effect.promise(() =>
     build({
       ...shared,
       build: {
@@ -89,3 +93,4 @@ export const nodeBundles = (files: ReadonlyArray<string>) =>
   ).pipe(
     Effect.as(new Map(files.map((file) => [file, `${root}dist/node/${nameOf(file)}.js`] as const))),
   );
+}

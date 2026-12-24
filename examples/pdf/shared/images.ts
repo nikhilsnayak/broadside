@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 
-const dataUrl = (name: string, type: string) =>
-  `data:${type};base64,${readFileSync(new URL(`./images/${name}`, import.meta.url)).toString('base64')}`;
+function dataUrl(name: string, type: string) {
+  return `data:${type};base64,${readFileSync(new URL(`./images/${name}`, import.meta.url)).toString('base64')}`;
+}
 
 export const images = {
   landscape: dataUrl('landscape.jpg', 'image/jpeg'),

@@ -5,13 +5,14 @@ import { metadata } from '../shared/metadata.ts';
 import { origins } from './data.ts';
 import { styles } from './styles.ts';
 
-const box = (h: Pdf.H<never>, origin: string) =>
-  h.view
+function box(h: Pdf.H<never>, origin: string) {
+  return h.view
     .style(styles.cell)
     .children(
       h.text.style(styles.label).children(origin),
       h.view.props({ debug: true }).style({ ...styles.box, transformOrigin: origin }),
     );
+}
 
 export const TransformOrigin = Pdf.template({ name: 'TransformOrigin' }).make({
   view: (h) =>

@@ -178,11 +178,12 @@ export interface Assets {
   readonly load: (request: AssetRequest) => Effect.Effect<Uint8Array, AssetError>;
 }
 
-const failed = (uri: string, cause: unknown) =>
-  new AssetError({
+function failed(uri: string, cause: unknown) {
+  return new AssetError({
     source: AssetSource.Location({ uri }),
     reason: new LoadError({ message: reasonOf(cause), cause }),
   });
+}
 
 const fetched: Assets = {
   load: ({ uri, method, headers, body, credentials }) =>
@@ -334,7 +335,7 @@ export interface FontFaces {
   readonly italic?: FontWeights;
 }
 
-const decodeUrl = (uri: string): Effect.Effect<Uint8Array, AssetErrorReason> => {
+function decodeUrl(uri: string): Effect.Effect<Uint8Array, AssetErrorReason> {
   const [, data] = /^data:[^,]*;base64,(.*)$/s.exec(uri) ?? [];
   return data === undefined
     ? Effect.fail(new UnsupportedError({ message: 'it is not a base64 data URL' }))
@@ -342,11 +343,11 @@ const decodeUrl = (uri: string): Effect.Effect<Uint8Array, AssetErrorReason> => 
         Effect.fromResult(decodeBase64(data)),
         ({ message }) => new CorruptError({ message }),
       );
-};
+}
 
-const readFont = (
+function readFont(
   src: AssetInput,
-): Effect.Effect<readonly [bytes: Uint8Array, source: AssetSource], AssetError> => {
+): Effect.Effect<readonly [bytes: Uint8Array, source: AssetSource], AssetError> {
   if (src instanceof Uint8Array) {
     return Effect.succeed([src, AssetSource.Bytes()]);
   }
@@ -362,7 +363,7 @@ const readFont = (
     Assets.use((assets) => assets.load(request)),
     (bytes) => [bytes, AssetSource.Location({ uri: request.uri })],
   );
-};
+}
 
 const loadFace = Effect.fnUntraced(function* (
   parse: ParseFont,
@@ -378,8 +379,8 @@ const loadFace = Effect.fnUntraced(function* (
   return { font: () => font, style, weight };
 });
 
-const loadFamily = (parse: ParseFont, family: string, { normal, italic }: FontFaces) =>
-  Effect.forEach(
+function loadFamily(parse: ParseFont, family: string, { normal, italic }: FontFaces) {
+  return Effect.forEach(
     [
       ...Object.entries(normal).map(([weight, src]) => ['normal', weight, src] as const),
       ...Object.entries(italic ?? {}).map(([weight, src]) => ['italic', weight, src] as const),
@@ -387,6 +388,7 @@ const loadFamily = (parse: ParseFont, family: string, { normal, italic }: FontFa
     ([style, weight, src]) => loadFace(parse, family, style, Number(weight), src),
     { concurrency: 'unbounded' },
   ).pipe(Effect.map((faces) => [family, faces] as const));
+}
 
 /**
  * Loads font files for the renders it is provided to.
@@ -449,10 +451,10 @@ const loadFamily = (parse: ParseFont, family: string, { normal, italic }: FontFa
  * @category layers
  * @since 0.1.0
  */
-export const layerFonts = (
+export function layerFonts(
   families: Readonly<Record<string, FontFaces>>,
-): Layer.Layer<never, AssetError> =>
-  Layer.effect(
+): Layer.Layer<never, AssetError> {
+  return Layer.effect(
     Fonts,
     Effect.gen(function* () {
       const parse = yield* fontParser;
@@ -464,3 +466,4 @@ export const layerFonts = (
       return fontResolver(new Map(loaded));
     }),
   );
+}

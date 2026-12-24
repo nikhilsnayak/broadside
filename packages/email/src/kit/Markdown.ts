@@ -170,8 +170,9 @@ const written = memoize((style: Email.Style): string =>
     .join(';'),
 );
 
-const css = (style: Email.Style | undefined): string | undefined =>
-  style === undefined ? undefined : written(style) || undefined;
+function css(style: Email.Style | undefined): string | undefined {
+  return style === undefined ? undefined : written(style) || undefined;
+}
 
 const alignments: Readonly<Record<Md.Alignment, string | undefined>> = {
   None: undefined,
@@ -259,10 +260,10 @@ type Tags =
  * @category components
  * @since 0.1.0
  */
-export const Markdown = <Msg>(
+export function Markdown<Msg>(
   h: Pick<Email.Tags<Msg>, Tags>,
   options: { readonly props: MarkdownProps },
-): Email.Element<Msg, never, 'div'> => {
+): Email.Element<Msg, never, 'div'> {
   const { markdownCustomStyles, source } = options.props;
   const styles: MarkdownStyles = { ...defaults, ...markdownCustomStyles };
   const { document } = MarkdownParser.parseMarkdownLenient(source, {
@@ -429,4 +430,4 @@ export const Markdown = <Msg>(
     const { style, ...attrs } = node.elementAttrs;
     return h.div.attrs({ ...attrs, style }).children(...content, ...View.build(node, []).children);
   });
-};
+}

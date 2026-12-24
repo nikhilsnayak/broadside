@@ -42,11 +42,11 @@ export interface WatermarkProps {
  * @category components
  * @since 0.1.0
  */
-export const Watermark = <Msg>(
+export function Watermark<Msg>(
   h: Pick<Pdf.Tags<Msg>, 'view' | 'text'>,
   options: { readonly props: WatermarkProps },
-): Pdf.Element<Msg, never, 'view', Pdf.ViewProps> =>
-  h.view
+): Pdf.Element<Msg, never, 'view', Pdf.ViewProps> {
+  return h.view
     .props({ fixed: true })
     .style({
       position: 'absolute',
@@ -61,3 +61,4 @@ export const Watermark = <Msg>(
       opacity: 0.2,
     })
     .children(h.text.style({ transform: 'rotate(-45deg)' }).children(options.props.text));
+}

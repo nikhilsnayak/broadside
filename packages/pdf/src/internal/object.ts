@@ -54,46 +54,52 @@ const escapes: Record<string, string> = {
   ')': '\\)',
 };
 
-const pad = (value: number, length: number) => String(value).padStart(length, '0');
+function pad(value: number, length: number) {
+  return String(value).padStart(length, '0');
+}
 
-const hex = (bytes: Uint8Array) =>
-  Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+function hex(bytes: Uint8Array) {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
 
-export const latin1 = (text: string) => {
+export function latin1(text: string) {
   const bytes = new Uint8Array(text.length);
   for (let index = 0; index < text.length; index++) {
     bytes[index] = text.charCodeAt(index) & 0xff;
   }
   return bytes;
-};
+}
 
-const utf16be = (text: string) => {
+function utf16be(text: string) {
   let out = '\xFE\xFF';
   for (let i = 0; i < text.length; i++) {
     const code = text.charCodeAt(i);
     out += String.fromCharCode(code >> 8, code & 0xff);
   }
   return out;
-};
+}
 
-const literal = (text: string) => {
+function literal(text: string) {
   const unicode = Array.from(text).some((char) => char.charCodeAt(0) > 0x7f);
   const bytes = unicode ? utf16be(text) : text;
   return `(${bytes.replace(/[\n\r\t\b\f()\\]/g, (char) => escapes[char] ?? char)})`;
-};
+}
 
-const date = (value: Date) =>
-  `(D:${pad(value.getUTCFullYear(), 4)}${pad(value.getUTCMonth() + 1, 2)}${pad(value.getUTCDate(), 2)}` +
-  `${pad(value.getUTCHours(), 2)}${pad(value.getUTCMinutes(), 2)}${pad(value.getUTCSeconds(), 2)}Z)`;
+function date(value: Date) {
+  return (
+    `(D:${pad(value.getUTCFullYear(), 4)}${pad(value.getUTCMonth() + 1, 2)}${pad(value.getUTCDate(), 2)}` +
+    `${pad(value.getUTCHours(), 2)}${pad(value.getUTCMinutes(), 2)}${pad(value.getUTCSeconds(), 2)}Z)`
+  );
+}
 
-export const number = (value: number) => {
+export function number(value: number) {
   if (value > -1e21 && value < 1e21) {
     return Math.round(value * 1e6) / 1e6;
   }
   throw new Error(`unsupported number: ${value}`);
-};
+}
 
-const nameTree = (tree: NameTree) => {
+function nameTree(tree: NameTree) {
   const entries = tree.entries.toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const first = entries[0];
   const last = entries.at(-1);
@@ -105,19 +111,20 @@ const nameTree = (tree: NameTree) => {
     ([key, value]) => `    ${convert(new PdfString(key))} ${convert(value)}`,
   );
   return ['<<', ...limits, '  /Names [', ...names, ']', '>>'].join('\n');
-};
+}
 
 const special = /[^!-~]|[#%()<>[\]{}/]/gu;
 
-const name = (value: string) =>
-  `/${value.replace(special, (char) =>
+function name(value: string) {
+  return `/${value.replace(special, (char) =>
     Array.from(
       new TextEncoder().encode(char),
       (byte) => `#${byte.toString(16).padStart(2, '0')}`,
     ).join(''),
   )}`;
+}
 
-export const convert = (value: Value): string => {
+export function convert(value: Value): string {
   if (typeof value === 'string') {
     return name(value);
   }
@@ -152,4 +159,4 @@ export const convert = (value: Value): string => {
     ),
     '>>',
   ].join('\n');
-};
+}

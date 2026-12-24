@@ -1,14 +1,18 @@
 import type { Article, Item } from './schemas.ts';
 
-export const price = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+export function price(cents: number) {
+  return `$${(cents / 100).toFixed(2)}`;
+}
 
-export const total = (items: ReadonlyArray<Item>) =>
-  price(items.reduce((sum, item) => sum + item.cents, 0));
+export function total(items: ReadonlyArray<Item>) {
+  return price(items.reduce((sum, item) => sum + item.cents, 0));
+}
 
-export const pairs = <A>(values: ReadonlyArray<A>): ReadonlyArray<ReadonlyArray<A>> =>
-  Array.from({ length: Math.ceil(values.length / 2) }, (_, index) =>
+export function pairs<A>(values: ReadonlyArray<A>): ReadonlyArray<ReadonlyArray<A>> {
+  return Array.from({ length: Math.ceil(values.length / 2) }, (_, index) =>
     values.slice(index * 2, index * 2 + 2),
   );
+}
 
 export const items: ReadonlyArray<Item> = [
   {

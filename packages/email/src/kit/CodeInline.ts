@@ -28,6 +28,8 @@ import type * as Email from '../Email.ts';
  * @category components
  * @since 0.1.0
  */
-export const CodeInline = <Msg>(
+export function CodeInline<Msg>(
   h: Pick<Email.Tags<Msg>, 'code'>,
-): Email.Element<Msg, never, 'code'> => h.code;
+): Email.Element<Msg, never, 'code'> {
+  return h.code;
+}

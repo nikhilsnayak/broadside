@@ -4,12 +4,12 @@ import * as Stream from 'effect/Stream';
 
 import { CorruptError } from '../PdfAssets.ts';
 
-const through = <E>(
+function through<E>(
   bytes: Uint8Array<ArrayBuffer>,
   transform: CompressionStream | DecompressionStream,
   onError: (cause: unknown) => E,
-): Effect.Effect<Uint8Array<ArrayBuffer>, E> =>
-  Effect.suspend(() => {
+): Effect.Effect<Uint8Array<ArrayBuffer>, E> {
+  return Effect.suspend(() => {
     const writer = transform.writable.getWriter();
     const write = Effect.tryPromise({
       try: () => Promise.all([writer.write(bytes), writer.close()]),
@@ -20,17 +20,22 @@ const through = <E>(
     );
     return Effect.map(Effect.all([read, write], { concurrency: 2 }), ([out]) => out);
   });
+}
 
-export const deflate = (bytes: Uint8Array<ArrayBuffer>): Effect.Effect<Uint8Array<ArrayBuffer>> =>
-  through(bytes, new CompressionStream('deflate'), (cause) => new Cause.UnknownError(cause)).pipe(
-    Effect.orDie,
-  );
+export function deflate(bytes: Uint8Array<ArrayBuffer>): Effect.Effect<Uint8Array<ArrayBuffer>> {
+  return through(
+    bytes,
+    new CompressionStream('deflate'),
+    (cause) => new Cause.UnknownError(cause),
+  ).pipe(Effect.orDie);
+}
 
-export const inflate = (
+export function inflate(
   bytes: Uint8Array<ArrayBuffer>,
-): Effect.Effect<Uint8Array<ArrayBuffer>, CorruptError> =>
-  through(
+): Effect.Effect<Uint8Array<ArrayBuffer>, CorruptError> {
+  return through(
     bytes,
     new DecompressionStream('deflate'),
     (cause) => new CorruptError({ message: 'its compressed PNG data is corrupt', cause }),
   );
+}

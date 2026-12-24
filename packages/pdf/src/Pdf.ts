@@ -1253,7 +1253,7 @@ export interface Definition<Name extends string, Props> {
  * @category constructors
  * @since 0.1.0
  */
-export const template = <const Name extends string, Props = {}>({
+export function template<const Name extends string, Props = {}>({
   name,
   props,
 }: {
@@ -1261,13 +1261,15 @@ export const template = <const Name extends string, Props = {}>({
   readonly name: Name;
   /** The Schema of the props. None by default. */
   readonly props?: Schema.Codec<Props, any> | undefined;
-}): Definition<Name, Props> => ({
-  make: ({ view }) =>
-    Component.define({
-      name,
-      props,
-      model: Schema.Struct({}),
-      message: Schema.Never,
-      elements: vocabulary,
-    }).make({ init: () => ({}), update: {}, view }),
-});
+}): Definition<Name, Props> {
+  return {
+    make: ({ view }) =>
+      Component.define({
+        name,
+        props,
+        model: Schema.Struct({}),
+        message: Schema.Never,
+        elements: vocabulary,
+      }).make({ init: () => ({}), update: {}, view }),
+  };
+}

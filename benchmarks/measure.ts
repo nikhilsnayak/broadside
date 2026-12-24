@@ -5,13 +5,16 @@ import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner';
 export const warmup = { renders: 20, milliseconds: 1000 };
 export const samples = 50;
 
-const cold = (file: string) => `
+function cold(file: string) {
+  return `
 const start = performance.now();
 const { main } = await import(${JSON.stringify(file)});
 await main();
 console.log(performance.now() - start);`;
+}
 
-const warm = (file: string, document: string) => `
+function warm(file: string, document: string) {
+  return `
 const { documents } = await import(${JSON.stringify(file)});
 const render = documents[${JSON.stringify(document)}];
 const warming = performance.now();
@@ -26,6 +29,7 @@ for (let index = 0; index < ${samples}; index++) {
 }
 times.sort((a, b) => a - b);
 console.log((times[${samples / 2 - 1}] + times[${samples / 2}]) / 2);`;
+}
 
 const run = Effect.fnUntraced(function* (script: string) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -42,6 +46,10 @@ const run = Effect.fnUntraced(function* (script: string) {
   return Number(output);
 });
 
-export const coldStart = (file: string) => run(cold(file));
+export function coldStart(file: string) {
+  return run(cold(file));
+}
 
-export const warmRender = (file: string, document: string) => run(warm(file, document));
+export function warmRender(file: string, document: string) {
+  return run(warm(file, document));
+}

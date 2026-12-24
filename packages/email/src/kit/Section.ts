@@ -61,11 +61,11 @@ export interface SectionProps {
  * @category components
  * @since 0.1.0
  */
-export const Section = <Msg>(
+export function Section<Msg>(
   h: Pick<Email.Tags<Msg>, 'table' | 'tbody' | 'tr' | 'td'>,
   options: { readonly props?: SectionProps | undefined } = {},
-): Email.Element<Msg, never, 'table'> =>
-  h.table.forward((node) => {
+): Email.Element<Msg, never, 'table'> {
+  return h.table.forward((node) => {
     const { style, ...attrs } = node.elementAttrs;
     const table = new Map<string, string>();
     const cell = new Map<string, string>();
@@ -93,3 +93,4 @@ export const Section = <Msg>(
         ),
       );
   });
+}

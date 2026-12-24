@@ -27,7 +27,7 @@ export type Exclusion = (
   | { readonly type: 'polygon'; readonly points: ReadonlyArray<Point> }
 ) & { readonly extend?: 'left' | 'right' | undefined };
 
-export const translate = (shape: Exclusion, dx: number, dy: number): Exclusion => {
+export function translate(shape: Exclusion, dx: number, dy: number): Exclusion {
   switch (shape.type) {
     case 'ellipse':
       return { ...shape, cx: shape.cx + dx, cy: shape.cy + dy };
@@ -39,21 +39,21 @@ export const translate = (shape: Exclusion, dx: number, dy: number): Exclusion =
     case 'rect':
       return { ...shape, x: shape.x + dx, y: shape.y + dy };
   }
-};
+}
 
 interface Interval {
   readonly x0: number;
   readonly x1: number;
 }
 
-const ellipseInterval = (
+function ellipseInterval(
   cx: number,
   cy: number,
   rx: number,
   ry: number,
   y0: number,
   y1: number,
-): Interval | null => {
+): Interval | null {
   if (y1 <= cy - ry || y0 >= cy + ry) {
     return null;
   }
@@ -61,9 +61,9 @@ const ellipseInterval = (
   const t = ry === 0 ? 0 : (y - cy) / ry;
   const halfWidth = rx * Math.sqrt(1 - t * t);
   return { x0: cx - halfWidth, x1: cx + halfWidth };
-};
+}
 
-const polygonInterval = (points: ReadonlyArray<Point>, y0: number, y1: number) => {
+function polygonInterval(points: ReadonlyArray<Point>, y0: number, y1: number) {
   const xs: Array<number> = [];
   for (const [index, a] of points.entries()) {
     const b = points[(index + 1) % points.length] ?? a;
@@ -77,9 +77,9 @@ const polygonInterval = (points: ReadonlyArray<Point>, y0: number, y1: number) =
     }
   }
   return xs.length === 0 ? null : { x0: Math.min(...xs), x1: Math.max(...xs) };
-};
+}
 
-const bandInterval = (shape: Exclusion, y0: number, y1: number): Interval | null => {
+function bandInterval(shape: Exclusion, y0: number, y1: number): Interval | null {
   let interval: Interval | null;
   if (shape.type === 'ellipse') {
     interval = ellipseInterval(shape.cx, shape.cy, shape.rx, shape.ry, y0, y1);
@@ -92,9 +92,9 @@ const bandInterval = (shape: Exclusion, y0: number, y1: number): Interval | null
         : { x0: shape.x, x1: shape.x + shape.width };
   }
   return interval === null || interval.x1 - interval.x0 <= 0 ? null : interval;
-};
+}
 
-const maxY = (shape: Exclusion) => {
+function maxY(shape: Exclusion) {
   if (shape.type === 'ellipse') {
     return shape.cy + shape.ry;
   }
@@ -102,9 +102,9 @@ const maxY = (shape: Exclusion) => {
     return Math.max(-Infinity, ...shape.points.map((point) => point.y));
   }
   return shape.y + shape.height;
-};
+}
 
-const fragmentsOf = (rect: Rect, shapes: ReadonlyArray<Exclusion>) => {
+function fragmentsOf(rect: Rect, shapes: ReadonlyArray<Exclusion>) {
   let fragments: ReadonlyArray<Rect> = [rect];
   for (const shape of shapes) {
     const interval = bandInterval(shape, rect.y, rect.y + rect.height);
@@ -126,13 +126,13 @@ const fragmentsOf = (rect: Rect, shapes: ReadonlyArray<Exclusion>) => {
     });
   }
   return fragments;
-};
+}
 
-export const lineRects = (
+export function lineRects(
   rect: Rect,
   exclusions: ReadonlyArray<Exclusion>,
   height: number,
-): ReadonlyArray<Rect> => {
+): ReadonlyArray<Rect> {
   if (exclusions.length === 0 || !(height > 0)) {
     return [rect];
   }
@@ -144,4 +144,4 @@ export const lineRects = (
     current = { ...current, y: current.y + height, height: current.height - height };
   }
   return [...rects, current];
-};
+}

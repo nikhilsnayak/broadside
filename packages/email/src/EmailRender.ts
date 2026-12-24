@@ -216,13 +216,14 @@ export const renderParts = Effect.fnUntraced(function* <
   };
 });
 
-const prerender = <Name extends string, Props, Model, Msg, Events, R, RP>(
+function prerender<Name extends string, Props, Model, Msg, Events, R, RP>(
   component: Component.Members<Name, Props, Model, Msg, Events, R, Email.Elements, any>,
   props: Component.PropsInput<Props, never, RP>,
-) =>
-  Renderer.prerender(component, props, { budget: 'Infinity', elements: [Email.name] }).pipe(
+) {
+  return Renderer.prerender(component, props, { budget: 'Infinity', elements: [Email.name] }).pipe(
     Effect.filterOrFail(
       (rendered) => rendered.failures.length === 0,
       (rendered) => new RenderError({ failures: rendered.failures }),
     ),
   );
+}

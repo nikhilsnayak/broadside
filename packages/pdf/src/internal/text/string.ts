@@ -52,7 +52,7 @@ export interface Fragment {
   readonly attributes: Run.Attributes;
 }
 
-export const fromFragments = (fragments: ReadonlyArray<Fragment>): AttributedString => {
+export function fromFragments(fragments: ReadonlyArray<Fragment>): AttributedString {
   let offset = 0;
   const runs = fragments.map((fragment) => {
     const start = offset;
@@ -60,12 +60,13 @@ export const fromFragments = (fragments: ReadonlyArray<Fragment>): AttributedStr
     return Run.run(start, offset, fragment.attributes);
   });
   return { string: fragments.map((fragment) => fragment.string).join(''), runs };
-};
+}
 
-export const length = ({ runs }: AttributedString) =>
-  (runs.at(-1)?.end ?? 0) - (runs[0]?.start ?? 0);
+export function length({ runs }: AttributedString) {
+  return (runs.at(-1)?.end ?? 0) - (runs[0]?.start ?? 0);
+}
 
-export const slice = <T extends AttributedString>(start: number, end: number, target: T): T => {
+export function slice<T extends AttributedString>(start: number, end: number, target: T): T {
   if (target.string.length === 0) {
     return target;
   }
@@ -81,49 +82,53 @@ export const slice = <T extends AttributedString>(start: number, end: number, ta
     return Run.subtract(start, sliced);
   });
   return { ...target, string: target.string.slice(start, end), runs };
-};
+}
 
-export const advanceWidth = ({ runs }: AttributedString) =>
-  runs.reduce((total, run) => total + Run.advanceWidth(run), 0);
+export function advanceWidth({ runs }: AttributedString) {
+  return runs.reduce((total, run) => total + Run.advanceWidth(run), 0);
+}
 
-export const advanceWidthBetween = (start: number, end: number, target: AttributedString) =>
-  Run.filter(start, end, target.runs).reduce(
+export function advanceWidthBetween(start: number, end: number, target: AttributedString) {
+  return Run.filter(start, end, target.runs).reduce(
     (total, run) => total + Run.advanceWidthBetween(start, end, run),
     0,
   );
+}
 
-export const height = ({ runs }: AttributedString) =>
-  runs.reduce((highest, run) => Math.max(highest, Run.height(run)), 0);
+export function height({ runs }: AttributedString) {
+  return runs.reduce((highest, run) => Math.max(highest, Run.height(run)), 0);
+}
 
-export const ascent = ({ runs }: AttributedString) =>
-  runs.reduce((highest, run) => Math.max(highest, Run.ascent(run)), 0);
+export function ascent({ runs }: AttributedString) {
+  return runs.reduce((highest, run) => Math.max(highest, Run.ascent(run)), 0);
+}
 
-const append = (codePoint: number, target: AttributedString): AttributedString => {
+function append(codePoint: number, target: AttributedString): AttributedString {
   const last = target.runs.at(-1) ?? Run.emptyRun();
   return {
     ...target,
     string: target.string + String.fromCodePoint(codePoint),
     runs: [...target.runs.slice(0, -1), Run.append(codePoint, last)],
   };
-};
+}
 
-export const appendGlyph = <T extends AttributedString>(
+export function appendGlyph<T extends AttributedString>(
   glyph: Parameters<typeof Run.appendGlyph>[0],
   target: T,
-): T => {
+): T {
   const last = target.runs.at(-1) ?? Run.emptyRun();
   return {
     ...target,
     string: target.string + String.fromCodePoint(...(glyph?.codePoints ?? [])),
     runs: [...target.runs.slice(0, -1), Run.appendGlyph(glyph, last)],
   };
-};
+}
 
-export const insertGlyph = (
+export function insertGlyph(
   index: number,
   codePoint: number,
   target: AttributedString,
-): AttributedString => {
+): AttributedString {
   const runIndex = Run.runIndexAt(index, target.runs);
   if (runIndex === -1) {
     return append(codePoint, target);
@@ -140,17 +145,19 @@ export const insertGlyph = (
           : run,
     ),
   };
-};
+}
 
-export const dropLast = <T extends AttributedString>(target: T): T => ({
-  ...target,
-  string: target.string.slice(0, -1),
-  runs: target.runs.map((run, index) =>
-    index === target.runs.length - 1 ? Run.dropLast(run) : run,
-  ),
-});
+export function dropLast<T extends AttributedString>(target: T): T {
+  return {
+    ...target,
+    string: target.string.slice(0, -1),
+    runs: target.runs.map((run, index) =>
+      index === target.runs.length - 1 ? Run.dropLast(run) : run,
+    ),
+  };
+}
 
-export const trim = <T extends AttributedString>(target: T): T => {
+export function trim<T extends AttributedString>(target: T): T {
   const start = target.string.search(/\S/);
   let end = -1;
   for (let index = target.string.length - 1; index >= 0; index -= 1) {
@@ -160,9 +167,9 @@ export const trim = <T extends AttributedString>(target: T): T => {
     }
   }
   return slice(start, end + 1, target);
-};
+}
 
-export const leadingOffset = ({ runs }: AttributedString) => {
+export function leadingOffset({ runs }: AttributedString) {
   let offset = 0;
   for (const run of runs) {
     offset += Run.leadingOffset(run);
@@ -171,9 +178,9 @@ export const leadingOffset = ({ runs }: AttributedString) => {
     }
   }
   return offset;
-};
+}
 
-export const trailingOffset = ({ runs }: AttributedString) => {
+export function trailingOffset({ runs }: AttributedString) {
   let offset = 0;
   for (const run of runs.toReversed()) {
     offset += Run.trailingOffset(run);
@@ -182,4 +189,4 @@ export const trailingOffset = ({ runs }: AttributedString) => {
     }
   }
   return offset;
-};
+}

@@ -35,8 +35,8 @@ const previewPadding = ' ‌​‍﻿';
 
 const special = /["&'<>]/u;
 
-const escape = (text: string): string =>
-  special.test(text)
+function escape(text: string): string {
+  return special.test(text)
     ? text.replaceAll(/["&'<>]/gu, (char) => {
         switch (char) {
           case '"': {
@@ -57,18 +57,22 @@ const escape = (text: string): string =>
         }
       })
     : text;
+}
 
 const validName =
   // oxlint-disable-next-line no-misleading-character-class
   /^[:A-Z_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD][:A-Z_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\-.0-9\u00B7\u0300-\u036F\u203F-\u2040]*$/u;
 
-export const written = (tag: string, name: string, value: string): boolean =>
-  validName.test(name) &&
-  !(name.length > 2 && /^on/iu.test(name)) &&
-  !(value === '' && (name === 'src' || (name === 'href' && tag !== 'a'))) &&
-  !blockedAttribute(name, value);
+export function written(tag: string, name: string, value: string): boolean {
+  return (
+    validName.test(name) &&
+    !(name.length > 2 && /^on/iu.test(name)) &&
+    !(value === '' && (name === 'src' || (name === 'href' && tag !== 'a'))) &&
+    !blockedAttribute(name, value)
+  );
+}
 
-const attributes = (tag: string, attrs: Readonly<Record<string, string>>): string => {
+function attributes(tag: string, attrs: Readonly<Record<string, string>>): string {
   let out = '';
   for (const [name, value] of Object.entries(attrs)) {
     if (written(tag, name, value)) {
@@ -76,12 +80,15 @@ const attributes = (tag: string, attrs: Readonly<Record<string, string>>): strin
     }
   }
   return out;
-};
+}
 
-const nodes = (list: ReadonlyArray<Renderer.ServerNode>): string => list.map(node).join('');
+function nodes(list: ReadonlyArray<Renderer.ServerNode>): string {
+  return list.map(node).join('');
+}
 
-const textOf = (list: ReadonlyArray<Renderer.ServerNode>): string =>
-  list.map((from) => (from._tag === 'Text' ? from.text : textOf(from.children))).join('');
+function textOf(list: ReadonlyArray<Renderer.ServerNode>): string {
+  return list.map((from) => (from._tag === 'Text' ? from.text : textOf(from.children))).join('');
+}
 
 const textWriters: ReadonlyMap<string, (text: string) => string> = new Map([
   ['style', rawText.style],
@@ -90,13 +97,13 @@ const textWriters: ReadonlyMap<string, (text: string) => string> = new Map([
   ['textarea', escape],
 ]);
 
-const inner = (from: Extract<Renderer.ServerNode, { readonly _tag: 'Element' }>): string => {
+function inner(from: Extract<Renderer.ServerNode, { readonly _tag: 'Element' }>): string {
   const write = textWriters.get(from.tag);
   const content = write === undefined ? nodes(from.children) : write(textOf(from.children));
   return newlineTags.has(from.tag) && content.startsWith('\n') ? `\n${content}` : content;
-};
+}
 
-const node = (from: Renderer.ServerNode): string => {
+function node(from: Renderer.ServerNode): string {
   switch (from._tag) {
     case 'Text': {
       return escape(from.text);
@@ -112,9 +119,9 @@ const node = (from: Renderer.ServerNode): string => {
       return voidTags.has(from.tag) ? `${open}/>` : `${open}>${inner(from)}</${from.tag}>`;
     }
   }
-};
+}
 
-const fontCss = (font: EmailHead.Font): string => {
+function fontCss(font: EmailHead.Font): string {
   const src =
     font.webFont === undefined
       ? ''
@@ -132,14 +139,15 @@ const fontCss = (font: EmailHead.Font): string => {
       font-family: '${font.fontFamily}', ${font.fallbackFontFamily.join(', ')};
     }
   `;
-};
+}
 
-const meta = (entry: EmailHead.Meta): string =>
-  entry.name === undefined
+function meta(entry: EmailHead.Meta): string {
+  return entry.name === undefined
     ? `<meta property="${escape(entry.property ?? '')}" content="${escape(entry.content)}"/>`
     : `<meta name="${escape(entry.name)}" content="${escape(entry.content)}"/>`;
+}
 
-const head = (value: EmailHead.EmailHead): string => {
+function head(value: EmailHead.EmailHead): string {
   const title = EmailHead.head.title(value);
   const titleTag = title === undefined ? '' : `<title>${escape(title)}</title>`;
   return [
@@ -152,9 +160,9 @@ const head = (value: EmailHead.EmailHead): string => {
     ...value.styles.map((entry) => `<style>${rawText.headStyle(entry.css)}</style>`),
     '</head>',
   ].join('');
-};
+}
 
-const preview = (entry: EmailHead.Preview | undefined): string => {
+function preview(entry: EmailHead.Preview | undefined): string {
   if (entry === undefined) {
     return '';
   }
@@ -163,23 +171,25 @@ const preview = (entry: EmailHead.Preview | undefined): string => {
       ? `<div>${previewPadding.repeat(previewMaxLength - entry.text.length)}</div>`
       : '';
   return `<div style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0" data-skip-in-text="true">${escape(entry.text)}${padding}</div>`;
-};
+}
 
-export const roots = (
+export function roots(
   list: ReadonlyArray<Renderer.ServerNode>,
-): ReadonlyArray<Exclude<Renderer.ServerNode, { readonly _tag: 'Range' }>> =>
-  list.flatMap((from) => (from._tag === 'Range' ? roots(from.children) : [from]));
+): ReadonlyArray<Exclude<Renderer.ServerNode, { readonly _tag: 'Range' }>> {
+  return list.flatMap((from) => (from._tag === 'Range' ? roots(from.children) : [from]));
+}
 
-const body = (list: ReadonlyArray<Renderer.ServerNode>, value: EmailHead.EmailHead): string => {
+function body(list: ReadonlyArray<Renderer.ServerNode>, value: EmailHead.EmailHead): string {
   const found = roots(list);
   const [only] = found;
   return found.length === 1 && only?._tag === 'Element' && only.tag === 'body'
     ? `<body${attributes('body', only.attrs)}>${preview(value.preview)}${nodes(only.children)}</body>`
     : `<body>${preview(value.preview)}${nodes(found)}</body>`;
-};
+}
 
-export const document = (
+export function document(
   list: ReadonlyArray<Renderer.ServerNode>,
   value: EmailHead.EmailHead,
-): string =>
-  `${doctype}<html dir="${escape(value.html.dir ?? 'ltr')}" lang="${escape(value.html.lang ?? 'en')}">${head(value)}${body(list, value)}</html>`;
+): string {
+  return `${doctype}<html dir="${escape(value.html.dir ?? 'ltr')}" lang="${escape(value.html.lang ?? 'en')}">${head(value)}${body(list, value)}</html>`;
+}

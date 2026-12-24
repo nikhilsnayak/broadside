@@ -4,7 +4,9 @@ import { List } from '@broadside/pdf/kit';
 import { metadata } from '../shared/metadata.ts';
 import { styles } from './styles.ts';
 
-const letters = (index: number) => `${String.fromCharCode(97 + index)})`;
+function letters(index: number) {
+  return `${String.fromCharCode(97 + index)})`;
+}
 
 export const ListExample = Pdf.template({ name: 'ListExample' }).make({
   view: (h) =>

@@ -46,8 +46,8 @@ import type * as Email from '../Email.ts';
  * @category components
  * @since 0.1.0
  */
-export const Img = <Msg>(h: Pick<Email.Tags<Msg>, 'img'>): Email.VoidElement<Msg, never, 'img'> =>
-  h.img
+export function Img<Msg>(h: Pick<Email.Tags<Msg>, 'img'>): Email.VoidElement<Msg, never, 'img'> {
+  return h.img
     .style({ display: 'block', outline: 'none', border: 'none', textDecoration: 'none' })
     .forward((node) => {
       const { alt, height, src, style, width, ...attrs } = node.elementAttrs;
@@ -56,3 +56,4 @@ export const Img = <Msg>(h: Pick<Email.Tags<Msg>, 'img'>): Email.VoidElement<Msg
       );
       return View.withFields(node, { elementAttrs: { ...attrs, ...Object.fromEntries(last) } });
     });
+}

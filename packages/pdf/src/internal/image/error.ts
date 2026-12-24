@@ -5,4 +5,6 @@ import type { UnsupportedError } from '../../PdfAssets.ts';
 
 export type DecodeError = UnsupportedError | CorruptError;
 
-export const corrupt = (message: string) => Result.fail(new CorruptError({ message }));
+export function corrupt(message: string) {
+  return Result.fail(new CorruptError({ message }));
+}

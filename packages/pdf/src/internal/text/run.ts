@@ -57,65 +57,87 @@ export interface MeasuredRun extends Run {
   readonly descent: number;
 }
 
-export const run = (start: number, end: number, attributes: Attributes): Run => ({
-  start,
-  end,
-  attributes,
-  glyphs: [],
-  positions: [],
-  stringIndices: [],
-  glyphIndices: [],
-});
+export function run(start: number, end: number, attributes: Attributes): Run {
+  return {
+    start,
+    end,
+    attributes,
+    glyphs: [],
+    positions: [],
+    stringIndices: [],
+    glyphIndices: [],
+  };
+}
 
-export const emptyRun = (): Run => run(0, 0, {});
+export function emptyRun(): Run {
+  return run(0, 0, {});
+}
 
-const length = (target: Run) => target.end - target.start;
+function length(target: Run) {
+  return target.end - target.start;
+}
 
-export const add = (index: number, target: Run): Run => ({
-  ...target,
-  start: target.start + index,
-  end: target.end + index,
-});
+export function add(index: number, target: Run): Run {
+  return {
+    ...target,
+    start: target.start + index,
+    end: target.end + index,
+  };
+}
 
-export const subtract = (index: number, target: Run): Run => add(-index, target);
+export function subtract(index: number, target: Run): Run {
+  return add(-index, target);
+}
 
-export const fontOf = (target: Run): Font | undefined => target.attributes.font?.[0];
+export function fontOf(target: Run): Font | undefined {
+  return target.attributes.font?.[0];
+}
 
-export const scale = (target: Run) => {
+export function scale(target: Run) {
   if (target.attributes.scale) {
     return target.attributes.scale;
   }
   const unitsPerEm = fontOf(target)?.unitsPerEm;
   return unitsPerEm ? (target.attributes.fontSize || 12) / unitsPerEm : 0;
-};
+}
 
-export const ascent = (target: Run) =>
-  Math.max(
+export function ascent(target: Run) {
+  return Math.max(
     target.attributes.attachment?.height || 0,
     (fontOf(target)?.ascent || 0) * scale(target),
   );
+}
 
-export const descent = (target: Run) => scale(target) * (fontOf(target)?.descent || 0);
+export function descent(target: Run) {
+  return scale(target) * (fontOf(target)?.descent || 0);
+}
 
-const lineGap = (target: Run) => (fontOf(target)?.lineGap || 0) * scale(target);
+function lineGap(target: Run) {
+  return (fontOf(target)?.lineGap || 0) * scale(target);
+}
 
-export const height = (target: Run) =>
-  target.attributes.lineHeight || lineGap(target) + ascent(target) - descent(target);
+export function height(target: Run) {
+  return target.attributes.lineHeight || lineGap(target) + ascent(target) - descent(target);
+}
 
-const sumAdvances = (positions: ReadonlyArray<Position>) =>
-  positions.reduce((total, position) => total + (position.xAdvance || 0), 0);
+function sumAdvances(positions: ReadonlyArray<Position>) {
+  return positions.reduce((total, position) => total + (position.xAdvance || 0), 0);
+}
 
-export const advanceWidth = (target: Run) => sumAdvances(target.positions);
+export function advanceWidth(target: Run) {
+  return sumAdvances(target.positions);
+}
 
-const normalize = (indices: ReadonlyArray<number>): ReadonlyArray<number> => {
+function normalize(indices: ReadonlyArray<number>): ReadonlyArray<number> {
   const [first] = indices;
   return first === undefined ? [] : indices.map((value) => value - first);
-};
+}
 
-export const resolveStringIndices = (glyphs: ReadonlyArray<Glyph>): ReadonlyArray<number> =>
-  glyphs.flatMap((glyph, index) => glyph.codePoints.map(() => index));
+export function resolveStringIndices(glyphs: ReadonlyArray<Glyph>): ReadonlyArray<number> {
+  return glyphs.flatMap((glyph, index) => glyph.codePoints.map(() => index));
+}
 
-export const resolveGlyphIndices = (glyphs: ReadonlyArray<Glyph>): ReadonlyArray<number> => {
+export function resolveGlyphIndices(glyphs: ReadonlyArray<Glyph>): ReadonlyArray<number> {
   const result: Array<number> = [];
   let current = 0;
   for (const [index, glyph] of glyphs.entries()) {
@@ -124,9 +146,9 @@ export const resolveGlyphIndices = (glyphs: ReadonlyArray<Glyph>): ReadonlyArray
     current += count;
   }
   return result;
-};
+}
 
-const glyphIndexAt = (index: number, target: Run) => {
+function glyphIndexAt(index: number, target: Run) {
   const indices = target.glyphIndices;
   const lastIndex = indices.at(-1);
   if (lastIndex !== undefined && index > lastIndex) {
@@ -145,18 +167,18 @@ const glyphIndexAt = (index: number, target: Run) => {
     }
   }
   return result;
-};
+}
 
-const firstGlyphIndexAt = (index: number, target: Run) => {
+function firstGlyphIndexAt(index: number, target: Run) {
   const indices = target.glyphIndices;
   let result = glyphIndexAt(index, target);
   while (result > 0 && result < indices.length && indices[result - 1] === indices[result]) {
     result -= 1;
   }
   return result;
-};
+}
 
-const offset = (index: number, target: Run) => {
+function offset(index: number, target: Run) {
   const value = target.stringIndices[index];
   if (value === undefined) {
     return 0;
@@ -166,14 +188,14 @@ const offset = (index: number, target: Run) => {
     result += 1;
   }
   return result;
-};
+}
 
-const sliceGlyph = (
+function sliceGlyph(
   start: number,
   end: number,
   font: Font | undefined,
   glyph: Glyph | undefined,
-): ReadonlyArray<Glyph> => {
+): ReadonlyArray<Glyph> {
   if (glyph === undefined || start === end) {
     return [];
   }
@@ -181,19 +203,19 @@ const sliceGlyph = (
     return [glyph];
   }
   return font.layout(String.fromCodePoint(...glyph.codePoints.slice(start, end))).glyphs;
-};
+}
 
-const glyphPosition =
-  (runScale: number) =>
-  (glyph: Glyph): Position => ({
+function glyphPosition(runScale: number) {
+  return (glyph: Glyph): Position => ({
     xAdvance: glyph.advanceWidth * runScale,
     yAdvance: 0,
     xOffset: 0,
     yOffset: 0,
     advanceWidth: glyph.advanceWidth,
   });
+}
 
-export const slice = (start: number, end: number, target: Run): Run => {
+export function slice(start: number, end: number, target: Run): Run {
   const runScale = scale(target);
   const font = fontOf(target);
   const startIndex = firstGlyphIndexAt(start, target);
@@ -226,11 +248,13 @@ export const slice = (start: number, end: number, target: Run): Run => {
       ...endGlyphs.map(position),
     ],
   };
-};
+}
 
-export const dropLast = (target: Run) => slice(0, target.end - target.start - 1, target);
+export function dropLast(target: Run) {
+  return slice(0, target.end - target.start - 1, target);
+}
 
-export const appendGlyph = (glyph: Glyph | undefined, target: Run): Run => {
+export function appendGlyph(glyph: Glyph | undefined, target: Run): Run {
   if (glyph === undefined) {
     return target;
   }
@@ -253,12 +277,13 @@ export const appendGlyph = (glyph: Glyph | undefined, target: Run): Run => {
       },
     ],
   };
-};
+}
 
-export const append = (codePoint: number, target: Run): Run =>
-  appendGlyph(fontOf(target)?.glyph(codePoint), target);
+export function append(codePoint: number, target: Run): Run {
+  return appendGlyph(fontOf(target)?.glyph(codePoint), target);
+}
 
-const concat = (a: Run, b: Run): Run => {
+function concat(a: Run, b: Run): Run {
   const lastIndex = a.stringIndices.at(-1) || 0;
   return {
     ...a,
@@ -275,57 +300,61 @@ const concat = (a: Run, b: Run): Run => {
       ...b.glyphIndices.map((index) => index + a.stringIndices.length),
     ]),
   };
-};
+}
 
-export const insert = (index: number, codePoint: number, target: Run): Run => {
+export function insert(index: number, codePoint: number, target: Run): Run {
   const glyph = fontOf(target)?.glyph(codePoint);
   if (glyph === undefined) {
     return target;
   }
   return concat(appendGlyph(glyph, slice(0, index, target)), slice(index, Infinity, target));
-};
+}
 
-export const advanceWidthBetween = (start: number, end: number, target: Run) => {
+export function advanceWidthBetween(start: number, end: number, target: Run) {
   const from = Math.max(0, firstGlyphIndexAt(start - target.start, target));
   const to = Math.max(0, firstGlyphIndexAt(end - target.start, target));
   return sumAdvances(target.positions.slice(from, to));
-};
+}
 
-export const isWhiteSpaceGlyph = (glyph: Glyph | undefined) =>
-  glyph?.codePoints.includes(32) ?? false;
+export function isWhiteSpaceGlyph(glyph: Glyph | undefined) {
+  return glyph?.codePoints.includes(32) ?? false;
+}
 
 const nonSpacing = /^[\p{Mn}\p{Me}]+$/u;
 
-export const isMarkGlyph = (glyph: Glyph | undefined) =>
-  glyph !== undefined && nonSpacing.test(String.fromCodePoint(...glyph.codePoints));
+export function isMarkGlyph(glyph: Glyph | undefined) {
+  return glyph !== undefined && nonSpacing.test(String.fromCodePoint(...glyph.codePoints));
+}
 
-export const isWhiteSpace = (target: Run) =>
-  target.glyphs.length > 0 && target.glyphs.every(isWhiteSpaceGlyph);
+export function isWhiteSpace(target: Run) {
+  return target.glyphs.length > 0 && target.glyphs.every(isWhiteSpaceGlyph);
+}
 
-export const leadingOffset = (target: Run) => {
+export function leadingOffset(target: Run) {
   const leading = target.glyphs.findIndex((glyph) => !isWhiteSpaceGlyph(glyph));
   return sumAdvances(leading === -1 ? target.positions : target.positions.slice(0, leading));
-};
+}
 
-export const trailingOffset = (target: Run) => {
+export function trailingOffset(target: Run) {
   const glyphs = target.glyphs.toReversed();
   const positions = target.positions.toReversed();
   const trailing = glyphs.findIndex((glyph) => !isWhiteSpaceGlyph(glyph));
   return sumAdvances(trailing === -1 ? positions : positions.slice(0, trailing));
-};
+}
 
-export const runIndexAt = (index: number, runs: ReadonlyArray<Run>) =>
-  runs.findIndex((target) => target.start <= index && index < target.end);
+export function runIndexAt(index: number, runs: ReadonlyArray<Run>) {
+  return runs.findIndex((target) => target.start <= index && index < target.end);
+}
 
-export const filter = (start: number, end: number, runs: ReadonlyArray<Run>) => {
+export function filter(start: number, end: number, runs: ReadonlyArray<Run>) {
   const startIndex = runIndexAt(start, runs);
   const endIndex = Math.max(runIndexAt(end - 1, runs), startIndex);
   return runs.slice(startIndex, endIndex + 1);
-};
+}
 
 type Point = readonly ['start' | 'end', number, Attributes, number];
 
-const flattenEmpty = (runs: ReadonlyArray<Run>): ReadonlyArray<Run> => {
+function flattenEmpty(runs: ReadonlyArray<Run>): ReadonlyArray<Run> {
   const groups: Array<Array<Run>> = [];
   for (const target of runs) {
     (groups[target.start] ??= []).push(target);
@@ -341,9 +370,9 @@ const flattenEmpty = (runs: ReadonlyArray<Run>): ReadonlyArray<Run> => {
         emptyRun(),
       ),
     );
-};
+}
 
-const flattenRegular = (runs: ReadonlyArray<Run>): ReadonlyArray<Run> => {
+function flattenRegular(runs: ReadonlyArray<Run>): ReadonlyArray<Run> {
   const points: Array<Point> = runs
     .flatMap((target, index): ReadonlyArray<Point> => [
       ['start', target.start, target.attributes, index],
@@ -370,10 +399,11 @@ const flattenRegular = (runs: ReadonlyArray<Run>): ReadonlyArray<Run> => {
     start = at;
   }
   return result;
-};
+}
 
-export const flatten = (runs: ReadonlyArray<Run>): ReadonlyArray<Run> =>
-  [
+export function flatten(runs: ReadonlyArray<Run>): ReadonlyArray<Run> {
+  return [
     ...flattenEmpty(runs.filter((target) => target.start === target.end)),
     ...flattenRegular(runs.filter((target) => target.start !== target.end)),
   ].sort((a, b) => a.start - b.start || a.end - b.end);
+}

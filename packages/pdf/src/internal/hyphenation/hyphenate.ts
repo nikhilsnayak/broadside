@@ -17,9 +17,11 @@ interface Trie {
   readonly anchored: Array<Pattern>;
 }
 
-const node = (): Trie => ({ children: new Map(), plain: [], anchored: [] });
+function node(): Trie {
+  return { children: new Map(), plain: [], anchored: [] };
+}
 
-const insert = (root: Trie, source: string) => {
+function insert(root: Trie, source: string) {
   const levels: Array<number> = [];
   let text = '';
   let anchorStart = false;
@@ -60,7 +62,7 @@ const insert = (root: Trie, source: string) => {
   }
   const entry = { levels, anchorStart, anchorEnd, length: text.length };
   (anchorStart || anchorEnd ? current.anchored : current.plain).push(entry);
-};
+}
 
 const trie = (() => {
   let built: Trie | undefined;
@@ -77,15 +79,15 @@ const trie = (() => {
 
 const nonLetter = /\s|[!-@[-`{-~–-‼]/;
 
-const raise = (levels: Uint8Array, at: number, pattern: Pattern) => {
+function raise(levels: Uint8Array, at: number, pattern: Pattern) {
   for (const [offset, level] of pattern.levels.entries()) {
     if (level > (levels[at + offset] ?? 0)) {
       levels[at + offset] = level;
     }
   }
-};
+}
 
-const splitWord = (word: string): ReadonlyArray<string> => {
+function splitWord(word: string): ReadonlyArray<string> {
   const length = word.length;
   if (length < 5) {
     return [word];
@@ -129,9 +131,9 @@ const splitWord = (word: string): ReadonlyArray<string> => {
   }
   parts.push(word.slice(from));
   return parts;
-};
+}
 
-const splitToken = (token: string): ReadonlyArray<string> => {
+function splitToken(token: string): ReadonlyArray<string> {
   if (!nonLetter.test(token)) {
     return splitWord(token);
   }
@@ -154,7 +156,7 @@ const splitToken = (token: string): ReadonlyArray<string> => {
     index = end;
   }
   return parts;
-};
+}
 
 const softHyphen = '\u00ad';
 const afterDash = /(?<=[^-]-)(?=[^-])/;
@@ -163,7 +165,7 @@ export type Hyphenate = (word: string) => ReadonlyArray<string>;
 
 export const splitAtDashes: Hyphenate = (word) => word.replaceAll(softHyphen, '').split(afterDash);
 
-export const hyphenator = (): Hyphenate => {
+export function hyphenator(): Hyphenate {
   const cache = new Map<string, ReadonlyArray<string>>();
   const syllables = (word: string): ReadonlyArray<string> => {
     let parts = cache.get(word);
@@ -182,4 +184,4 @@ export const hyphenator = (): Hyphenate => {
     }
     return word.split(afterDash).flatMap((part) => syllables(part));
   };
-};
+}

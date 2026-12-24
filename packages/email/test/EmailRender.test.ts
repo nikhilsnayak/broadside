@@ -23,10 +23,13 @@ import * as Feature from 'effect/ui/Feature';
 import * as Head from 'effect/ui/Head';
 import * as UiSchema from 'effect/ui/UiSchema';
 
-const pad = (count: number) => ' ‌​‍﻿'.repeat(count);
+function pad(count: number) {
+  return ' ‌​‍﻿'.repeat(count);
+}
 
-const withoutReactMarkers = (html: string) =>
-  html.replaceAll(/<!--(?:\$|\/\$|html|head|body| )-->/gu, '');
+function withoutReactMarkers(html: string) {
+  return html.replaceAll(/<!--(?:\$|\/\$|html|head|body| )-->/gu, '');
+}
 
 const reactEmail = {
   minimal: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/></head><body><!--$--><!--html--><!--head--><!--body--><p>x</p><!--/$--></body></html>`,
@@ -62,13 +65,16 @@ const reactEmail = {
   attributeRules: `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html dir="ltr" lang="en"><head><meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/><meta name="x-apple-disable-message-reformatting"/></head><body><!--$--><!--html--><!--head--><!--body--><a href="" title="a &quot;b&quot; &amp; c&#x27;s &lt;d&gt;">a</a><img alt="none"/><p data-ok="y">p</p><!--/$--></body></html>`,
 };
 
-const template = (
+function template(
   view: (h: Email.H<never>) => View.Content<never, never>,
   head: () => ReadonlyArray<EmailHead.Entry> = () => [],
-) => Email.template({ name: 'Template' }).make({ head, view });
+) {
+  return Email.template({ name: 'Template' }).make({ head, view });
+}
 
-const rendered = (...args: Parameters<typeof template>) =>
-  EmailRender.render(template(...args), {});
+function rendered(...args: Parameters<typeof template>) {
+  return EmailRender.render(template(...args), {});
+}
 
 describe("react-email's output", () => {
   it.effect('a bare email', () =>
@@ -203,8 +209,9 @@ describe("react-email's output", () => {
   );
 });
 
-const documentOf = (body: string) =>
-  `${withoutReactMarkers(reactEmail.minimal).split('<body>')[0]}${body}</html>`;
+function documentOf(body: string) {
+  return `${withoutReactMarkers(reactEmail.minimal).split('<body>')[0]}${body}</html>`;
+}
 
 describe('render', () => {
   it.effect('puts a root that is not a body in a body', () =>

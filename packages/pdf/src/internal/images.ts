@@ -25,12 +25,12 @@ export interface LoadedImage {
   readonly objects: ImageObjects;
 }
 
-const select = (candidates: ImageSet['srcSet'], target: number): ImageCandidate => {
+function select(candidates: ImageSet['srcSet'], target: number): ImageCandidate {
   const sorted = candidates.toSorted((a, b) => a.width - b.width);
   return sorted.find((candidate) => candidate.width >= target) ?? sorted.at(-1) ?? candidates[0];
-};
+}
 
-const parseLength = (value: string, container: number): number | undefined => {
+function parseLength(value: string, container: number): number | undefined {
   const match = /^(-?\d*\.?\d+)\s*(px|pt|in|mm|cm|vw|%)?$/i.exec(value.trim());
   if (match === null) {
     return undefined;
@@ -52,9 +52,9 @@ const parseLength = (value: string, container: number): number | undefined => {
     default:
       return scalar;
   }
-};
+}
 
-const matchesCondition = (condition: string, container: number) => {
+function matchesCondition(condition: string, container: number) {
   const match =
     /\(\s*(min-width|max-width)\s*:\s*(-?\d*\.?\d+)\s*(px|pt|in|mm|cm|vw|%)?\s*\)/i.exec(condition);
   if (match === null) {
@@ -66,9 +66,9 @@ const matchesCondition = (condition: string, container: number) => {
   }
   const feature = match[1]?.toLowerCase();
   return feature === 'min-width' ? container >= threshold : container <= threshold;
-};
+}
 
-const parseSizes = (sizes: string | number | undefined, container: number) => {
+function parseSizes(sizes: string | number | undefined, container: number) {
   if (sizes === undefined) {
     return undefined;
   }
@@ -85,12 +85,15 @@ const parseSizes = (sizes: string | number | undefined, container: number) => {
     }
   }
   return undefined;
-};
+}
 
-const isSet = (src: ImageSrc): src is ImageSet => typeof src === 'object' && 'srcSet' in src;
+function isSet(src: ImageSrc): src is ImageSet {
+  return typeof src === 'object' && 'srcSet' in src;
+}
 
-const sourceOf = (src: ImageSrc, pageWidth: number): AssetInput =>
-  isSet(src) ? select(src.srcSet, parseSizes(src.sizes, pageWidth) || pageWidth).src : src;
+function sourceOf(src: ImageSrc, pageWidth: number): AssetInput {
+  return isSet(src) ? select(src.srcSet, parseSizes(src.sizes, pageWidth) || pageWidth).src : src;
+}
 
 type Format = 'png' | 'jpeg';
 
@@ -102,7 +105,7 @@ const formats: Readonly<Record<string, Format | 'svg'>> = {
   'svg+xml': 'svg',
 };
 
-const loadedJpeg = (jpeg: Jpeg): LoadedImage => {
+function loadedJpeg(jpeg: Jpeg): LoadedImage {
   const turned = jpeg.orientation > 4;
   return {
     width: turned ? jpeg.height : jpeg.width,
@@ -110,10 +113,10 @@ const loadedJpeg = (jpeg: Jpeg): LoadedImage => {
     orientation: jpeg.orientation,
     objects: embedJpeg(jpeg),
   };
-};
+}
 
-const decodePng = (bytes: Uint8Array<ArrayBuffer>) =>
-  Effect.fromResult(parsePng(bytes)).pipe(
+function decodePng(bytes: Uint8Array<ArrayBuffer>) {
+  return Effect.fromResult(parsePng(bytes)).pipe(
     Effect.flatMap((png) =>
       Effect.map(embedPng(png), (objects): LoadedImage => ({
         width: png.width,
@@ -123,12 +126,13 @@ const decodePng = (bytes: Uint8Array<ArrayBuffer>) =>
       })),
     ),
   );
+}
 
-const decode = (
+function decode(
   input: Uint8Array,
   source: AssetSource,
   format?: Format,
-): Effect.Effect<LoadedImage, AssetError> => {
+): Effect.Effect<LoadedImage, AssetError> {
   const bytes = owned(input);
   const kind = format ?? (isJpeg(bytes) ? 'jpeg' : isPng(bytes) ? 'png' : undefined);
   if (kind === undefined) {
@@ -144,7 +148,7 @@ const decode = (
       ? Effect.fromResult(Result.map(parseJpeg(bytes), loadedJpeg))
       : decodePng(bytes);
   return Effect.mapError(decoded, (reason) => new AssetError({ source, reason }));
-};
+}
 
 const dataUrl = Effect.fnUntraced(function* (uri: string) {
   const source = AssetSource.DataUrl({ prefix: dataUrlPrefix(uri) });
@@ -169,23 +173,28 @@ const dataUrl = Effect.fnUntraced(function* (uri: string) {
   return yield* decode(bytes, source, format);
 });
 
-const requestOf = (source: string | AssetRequest): AssetRequest => ({
-  method: 'GET',
-  headers: {},
-  body: undefined,
-  credentials: undefined,
-  ...(typeof source === 'string' ? { uri: source } : source),
-});
+function requestOf(source: string | AssetRequest): AssetRequest {
+  return {
+    method: 'GET',
+    headers: {},
+    body: undefined,
+    credentials: undefined,
+    ...(typeof source === 'string' ? { uri: source } : source),
+  };
+}
 
-const load = (request: AssetRequest) =>
-  request.uri.startsWith('data:')
+function load(request: AssetRequest) {
+  return request.uri.startsWith('data:')
     ? dataUrl(request.uri)
     : Effect.flatMap(
         Assets.use((assets) => assets.load(request)),
         (bytes) => decode(bytes, AssetSource.Location({ uri: request.uri })),
       );
+}
 
-const pageWidthOf = (page: Page<ImageSrc>) => pageSize(page.props, dpiOf(page.props)).width;
+function pageWidthOf(page: Page<ImageSrc>) {
+  return pageSize(page.props, dpiOf(page.props)).width;
+}
 
 export interface ImageLoader {
   readonly tree: (tree: Tree<ImageSrc>) => Effect.Effect<Tree, AssetError>;

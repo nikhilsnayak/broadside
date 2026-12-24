@@ -42,8 +42,8 @@ import type * as Email from '../Email.ts';
  * @category components
  * @since 0.1.0
  */
-export const Link = <Msg>(h: Pick<Email.Tags<Msg>, 'a'>): Email.Element<Msg, never, 'a'> =>
-  h.a.style({ color: '#067df7', textDecorationLine: 'none' }).forward((node) => {
+export function Link<Msg>(h: Pick<Email.Tags<Msg>, 'a'>): Email.Element<Msg, never, 'a'> {
+  return h.a.style({ color: '#067df7', textDecorationLine: 'none' }).forward((node) => {
     const { style, target, ...attrs } = node.elementAttrs;
     return View.withFields(node, {
       elementAttrs: {
@@ -53,3 +53,4 @@ export const Link = <Msg>(h: Pick<Email.Tags<Msg>, 'a'>): Email.Element<Msg, nev
       },
     });
   });
+}

@@ -7,32 +7,36 @@ import { styles as values } from './styles.ts';
 
 const styles = StyleSheet.create(values);
 
-const Box = ({ origin }: { origin: string }) => (
-  <View style={styles.cell}>
-    <Text style={styles.label}>{origin}</Text>
-    <View style={[styles.box, { transformOrigin: origin }]} debug />
-  </View>
-);
+function Box({ origin }: { origin: string }) {
+  return (
+    <View style={styles.cell}>
+      <Text style={styles.label}>{origin}</Text>
+      <View style={[styles.box, { transformOrigin: origin }]} debug />
+    </View>
+  );
+}
 
-export const TransformOrigin = () => (
-  <Document {...metadata}>
-    <Page style={styles.page}>
-      <Text style={styles.title}>Transform Origin</Text>
-      <Text style={styles.subtitle}>
-        All supported transformOrigin values — keywords, numbers, pairs, and units
-      </Text>
-
-      <View style={styles.grid}>
-        {origins.map((origin) => (
-          <Box key={origin} origin={origin} />
-        ))}
-      </View>
-
-      <View style={styles.footer}>
-        <Text style={styles.footerText}>
-          Each box has its transformOrigin set to the value shown in its label
+export function TransformOrigin() {
+  return (
+    <Document {...metadata}>
+      <Page style={styles.page}>
+        <Text style={styles.title}>Transform Origin</Text>
+        <Text style={styles.subtitle}>
+          All supported transformOrigin values — keywords, numbers, pairs, and units
         </Text>
-      </View>
-    </Page>
-  </Document>
-);
+
+        <View style={styles.grid}>
+          {origins.map((origin) => (
+            <Box key={origin} origin={origin} />
+          ))}
+        </View>
+
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>
+            Each box has its transformOrigin set to the value shown in its label
+          </Text>
+        </View>
+      </Page>
+    </Document>
+  );
+}

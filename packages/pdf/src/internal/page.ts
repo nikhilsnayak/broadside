@@ -57,7 +57,7 @@ const sizes: Readonly<Record<StandardPageSize, readonly [number, number]>> = {
   ID1: [153, 243],
 };
 
-const toPoints = (value: Length | undefined, dpi: number): number | undefined => {
+function toPoints(value: Length | undefined, dpi: number): number | undefined {
   if (!value || value === 'auto') {
     return undefined;
   }
@@ -81,21 +81,25 @@ const toPoints = (value: Length | undefined, dpi: number): number | undefined =>
     default:
       return scalar;
   }
-};
+}
 
 export interface Size {
   readonly width: number;
   readonly height: number | undefined;
 }
 
-const measured = (width: Length, height: Length | undefined, dpi: number): Size => ({
-  width: toPoints(width, dpi) ?? 0,
-  height: toPoints(height, dpi),
-});
+function measured(width: Length, height: Length | undefined, dpi: number): Size {
+  return {
+    width: toPoints(width, dpi) ?? 0,
+    height: toPoints(height, dpi),
+  };
+}
 
-export const dpiOf = (props: PageProps): number => props.dpi || 72;
+export function dpiOf(props: PageProps): number {
+  return props.dpi || 72;
+}
 
-export const pageSize = ({ size = 'A4', orientation }: PageProps, dpi: number): Size => {
+export function pageSize({ size = 'A4', orientation }: PageProps, dpi: number): Size {
   const { width, height } =
     typeof size === 'string'
       ? measured(...sizes[size.toUpperCase() as StandardPageSize], dpi)
@@ -105,4 +109,4 @@ export const pageSize = ({ size = 'A4', orientation }: PageProps, dpi: number): 
           ? measured(size.width, size.height, dpi)
           : measured(size[0], size[1], dpi);
   return orientation === 'landscape' ? { width: height ?? 0, height: width } : { width, height };
-};
+}

@@ -7,9 +7,11 @@ import wrapAssembly from './yoga/src/wrapAssembly.js';
 
 export * from './yoga/src/generated/YGEnums.js';
 
-const instantiateWasm = (imports, receive) => {
+function instantiateWasm(imports, receive) {
   receive(new WebAssembly.Instance(wasm, imports));
   return {};
-};
+}
 
-export const loadYoga = async () => wrapAssembly(await load({ instantiateWasm }));
+export async function loadYoga() {
+  return wrapAssembly(await load({ instantiateWasm }));
+}

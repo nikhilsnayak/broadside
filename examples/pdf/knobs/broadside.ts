@@ -4,8 +4,8 @@ import { Pdf } from '@broadside/pdf';
 import { metadata } from '../shared/metadata.ts';
 import { styles } from './styles.ts';
 
-const slider = (h: Pdf.H<never>, value: number) =>
-  h.view
+function slider(h: Pdf.H<never>, value: number) {
+  return h.view
     .style(styles.sliderRow)
     .children(
       h.text.style(styles.valueLabel).children(`${value}%`),
@@ -19,6 +19,7 @@ const slider = (h: Pdf.H<never>, value: number) =>
         ),
       h.text.style(styles.endLabel).children('100%'),
     );
+}
 
 export const Knobs = Pdf.template({ name: 'Knobs' }).make({
   view: (h) =>

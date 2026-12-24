@@ -13,19 +13,19 @@ const urlAttributes: ReadonlySet<string> = new Set([
   'data',
 ]);
 
-const scheme = (url: string): string | undefined => {
+function scheme(url: string): string | undefined {
   const colon = url.indexOf(':');
   if (colon === -1) {
     return undefined;
   }
   const found = url.slice(0, colon).replaceAll(ignored, '');
   return schemePattern.test(found) ? found.toLowerCase() : undefined;
-};
+}
 
-export const blockedAttribute = (name: string, value: string): boolean => {
+export function blockedAttribute(name: string, value: string): boolean {
   if (!urlAttributes.has(name.toLowerCase())) {
     return false;
   }
   const found = scheme(value);
   return found === 'javascript' || found === 'vbscript';
-};
+}

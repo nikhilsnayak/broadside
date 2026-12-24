@@ -5,7 +5,9 @@ import { images } from '../shared/images.ts';
 import { metadata } from '../shared/metadata.ts';
 import { styles } from './styles.ts';
 
-const page = (h: Pdf.H<never>) => h.page.props({ size: 'A4' }).style(styles.page);
+function page(h: Pdf.H<never>) {
+  return h.page.props({ size: 'A4' }).style(styles.page);
+}
 
 export const GoTo = Pdf.template({ name: 'GoTo' }).make({
   view: (h) =>

@@ -5,13 +5,14 @@ import { metadata } from '../shared/metadata.ts';
 import { dutchWord, finnishWord, germanWord, widths } from './data.ts';
 import { styles } from './styles.ts';
 
-const fullWidth = (h: Pdf.H<never>, label: string, word: string) =>
-  h.view
+function fullWidth(h: Pdf.H<never>, label: string, word: string) {
+  return h.view
     .style(styles.card)
     .children(h.text.style(styles.label).children(label), h.text.style(styles.text).children(word));
+}
 
-const constrained = (h: Pdf.H<never>, label: string, word: string) =>
-  h.view
+function constrained(h: Pdf.H<never>, label: string, word: string) {
+  return h.view
     .style(styles.card)
     .children(
       h.text.style(styles.label).children(label),
@@ -28,9 +29,10 @@ const constrained = (h: Pdf.H<never>, label: string, word: string) =>
           ),
         ),
     );
+}
 
-const rowCard = (h: Pdf.H<never>, label: string, width: number) =>
-  h.view
+function rowCard(h: Pdf.H<never>, label: string, width: number) {
+  return h.view
     .style(styles.rowCard)
     .children(
       h.text.style(styles.label).children(label),
@@ -38,6 +40,7 @@ const rowCard = (h: Pdf.H<never>, label: string, width: number) =>
         .style({ ...styles.constrainedBox, width })
         .children(h.text.style(styles.textSmall).children(finnishWord)),
     );
+}
 
 export const SoftHyphens = Pdf.template({ name: 'SoftHyphens' }).make({
   view: (h) =>

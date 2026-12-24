@@ -31,8 +31,8 @@ const headingsAsWritten = {
   })),
 };
 
-const comparable = (html: string) =>
-  html
+function comparable(html: string) {
+  return html
     .replaceAll(/<!--(?:\$|\/\$|html|head|body| )-->/gu, '')
     .replaceAll(' data-id="__react-email-column"', '')
     .replaceAll(' data-id="react-email-markdown"', '')
@@ -41,6 +41,7 @@ const comparable = (html: string) =>
     .replaceAll(' hidden>', ' hidden="">')
     .replaceAll('&#8202;', ' ')
     .replaceAll('&#8203;', '​');
+}
 
 describe('the examples render as their react-email twins do', () => {
   for (const example of examples) {

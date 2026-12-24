@@ -23,13 +23,18 @@ const counterparts = {
   'Courier-BoldOblique': 'NotoSansMono-Bold',
 } as const satisfies Record<StandardFontName, keyof typeof symbols>;
 
-const symbolFont = (name: keyof typeof symbols, { ascent, ascender, descent, lineGap }: Font) => ({
-  ...embeddedFont(create(Result.getOrThrow(Base64.decode(symbols[name]))) as EmbeddableFont, name),
-  ascent,
-  ascender,
-  descent,
-  lineGap,
-});
+function symbolFont(name: keyof typeof symbols, { ascent, ascender, descent, lineGap }: Font) {
+  return {
+    ...embeddedFont(
+      create(Result.getOrThrow(Base64.decode(symbols[name]))) as EmbeddableFont,
+      name,
+    ),
+    ascent,
+    ascender,
+    descent,
+    lineGap,
+  };
+}
 
 export const symbolFonts: ReadonlyMap<Font, Font> = new Map(
   (Object.keys(counterparts) as ReadonlyArray<StandardFontName>).map((name) => {

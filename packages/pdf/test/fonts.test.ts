@@ -7,51 +7,64 @@ import * as Effect from 'effect/Effect';
 import * as Exit from 'effect/Exit';
 import * as Layer from 'effect/Layer';
 
-const file = (name: string) =>
-  new Uint8Array(readFileSync(new URL(`./fixtures/fonts/${name}`, import.meta.url)));
+function file(name: string) {
+  return new Uint8Array(readFileSync(new URL(`./fixtures/fonts/${name}`, import.meta.url)));
+}
 
 const regular = file('NotoSans-Regular.ttf');
 
-const withoutTable = (tag: string) => {
+function withoutTable(tag: string) {
   const bytes = regular.slice();
   const at = new TextDecoder('latin1').decode(bytes).indexOf(tag);
   bytes.set(new TextEncoder().encode('none'), at);
   return bytes;
-};
+}
 
-const damagedGlyphs = () => {
+function damagedGlyphs() {
   const bytes = regular.slice();
   const view = new DataView(bytes.buffer);
   const at = new TextDecoder('latin1').decode(bytes).indexOf('glyf');
   const start = view.getUint32(at + 8);
   const length = view.getUint32(at + 12);
   return bytes.fill(0xff, start + length / 2, start + length);
-};
+}
 
 const Sans = PdfAssets.layerFonts({
   Sans: { normal: { 400: file('NotoSans-Regular.ttf'), 700: file('NotoSans-Bold.ttf') } },
   Roboto: { normal: { 400: file('Roboto-Regular.ttf') } },
 });
 
-const render = (view: (h: Pdf.H<never>) => Pdf.NoTextInput<never>) =>
-  PdfRender.render(
+function render(view: (h: Pdf.H<never>) => Pdf.NoTextInput<never>) {
+  return PdfRender.render(
     Pdf.template({ name: 'Fonts' }).make({
       view: (h) => h.document.children(h.page.children(view(h))),
     }),
     {},
     { compress: false },
   ).pipe(Effect.map((bytes) => new TextDecoder('latin1').decode(bytes)));
+}
 
-const draw = (style: Pdf.Style, text: string) => render((h) => h.text.style(style).children(text));
+function draw(style: Pdf.Style, text: string) {
+  return render((h) => h.text.style(style).children(text));
+}
 
-const baseFonts = (pdf: string) =>
-  Array.from(pdf.matchAll(/\/Subtype \/Type[01]\n\/BaseFont \/(\S+)/gu), ([, name]) => name);
+function baseFonts(pdf: string) {
+  return Array.from(pdf.matchAll(/\/Subtype \/Type[01]\n\/BaseFont \/(\S+)/gu), ([, name]) => name);
+}
 
-const textLines = (pdf: string) =>
-  Array.from(pdf.matchAll(/\/(F\d+) \S+ Tf\n\[(.*)\] TJ/gu), ([, font, glyphs]) => [font, glyphs]);
+function textLines(pdf: string) {
+  return Array.from(pdf.matchAll(/\/(F\d+) \S+ Tf\n\[(.*)\] TJ/gu), ([, font, glyphs]) => [
+    font,
+    glyphs,
+  ]);
+}
 
-const origins = (pdf: string) =>
-  Array.from(pdf.matchAll(/^1 0 0 1 (\S+) (\S+) Tm$/gmu), ([, x, y]) => [Number(x), Number(y)]);
+function origins(pdf: string) {
+  return Array.from(pdf.matchAll(/^1 0 0 1 (\S+) (\S+) Tm$/gmu), ([, x, y]) => [
+    Number(x),
+    Number(y),
+  ]);
+}
 
 describe('PdfAssets.layerFonts', () => {
   it.effect('embeds the font a text uses, holding the characters drawn', () =>

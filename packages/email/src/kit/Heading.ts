@@ -45,10 +45,10 @@ const number = /^-?(\d+(\.\d*)?|\.\d+)$/u;
 const length =
   /^auto$|^-?(\d+(\.\d*)?|\.\d+)(px|em|rem|%|vh|vw|vmin|vmax|svh|svw|lvh|lvw|dvh|dvw|in|cm|mm|pt|pc|q|ex|ch|cap|ic|lh|rlh|vi|vb|cqw|cqh|cqi|cqb|cqmin|cqmax)?$/u;
 
-const space = (
+function space(
   value: number | string | undefined,
   properties: ReadonlyArray<Margin>,
-): ReadonlyArray<readonly [Margin, string]> => {
+): ReadonlyArray<readonly [Margin, string]> {
   if (value === undefined) {
     return [];
   }
@@ -61,10 +61,10 @@ const space = (
   }
   const resolved = tokens.map((token) => (number.test(token) ? `${token}px` : token)).join(' ');
   return properties.map((property) => [property, resolved] as const);
-};
+}
 
-const marginOf = (props: HeadingProps): Partial<Record<Margin, string>> =>
-  Object.fromEntries([
+function marginOf(props: HeadingProps): Partial<Record<Margin, string>> {
+  return Object.fromEntries([
     ...space(props.m, ['margin']),
     ...space(props.mx, ['marginLeft', 'marginRight']),
     ...space(props.my, ['marginTop', 'marginBottom']),
@@ -73,6 +73,7 @@ const marginOf = (props: HeadingProps): Partial<Record<Margin, string>> =>
     ...space(props.mb, ['marginBottom']),
     ...space(props.ml, ['marginLeft']),
   ]);
+}
 
 /**
  * A heading: an `<h1>`, or the tag `as` names, with the margins its props
@@ -105,10 +106,10 @@ const marginOf = (props: HeadingProps): Partial<Record<Margin, string>> =>
  * @category components
  * @since 0.1.0
  */
-export const Heading = <Msg>(
+export function Heading<Msg>(
   h: Pick<Email.Tags<Msg>, HeadingTag>,
   options: { readonly props?: HeadingProps | undefined } = {},
-): Email.Element<Msg, never, HeadingTag> => {
+): Email.Element<Msg, never, HeadingTag> {
   const props = options.props ?? {};
   const heading: Email.Element<Msg, never, HeadingTag> = h[props.as ?? 'h1'];
   return heading.style(marginOf(props)).forward((node) => {
@@ -117,4 +118,4 @@ export const Heading = <Msg>(
       ? node
       : View.withFields(node, { elementAttrs: { ...attrs, style } });
   });
-};
+}

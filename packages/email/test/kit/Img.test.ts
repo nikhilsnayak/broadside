@@ -4,10 +4,11 @@ import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 import type { View } from 'effect/ui';
 
-const bodyOf = (view: (h: Email.H<never>) => View.Content<never, never>) =>
-  EmailRender.render(Email.template({ name: 'Probe' }).make({ view }), {}).pipe(
+function bodyOf(view: (h: Email.H<never>) => View.Content<never, never>) {
+  return EmailRender.render(Email.template({ name: 'Probe' }).make({ view }), {}).pipe(
     Effect.map((html) => html.slice(html.indexOf('<body'), html.indexOf('</html>'))),
   );
+}
 
 describe('Img', () => {
   it.effect('is a block without a border, with an empty alt', () =>

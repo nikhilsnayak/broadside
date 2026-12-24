@@ -8,8 +8,9 @@ import type { Template } from './utils/render.ts';
 const lorem =
   'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.';
 
-const page = (h: Pdf.H<never>, style: Pdf.Style, size: Pdf.PageSize = [400, 600]) =>
-  h.page.props({ size }).style({ padding: 20, ...style });
+function page(h: Pdf.H<never>, style: Pdf.Style, size: Pdf.PageSize = [400, 600]) {
+  return h.page.props({ size }).style({ padding: 20, ...style });
+}
 
 describe("react-pdf 4.9.2's text", () => {
   it.effect('standard fonts, sizes and kerning', () =>

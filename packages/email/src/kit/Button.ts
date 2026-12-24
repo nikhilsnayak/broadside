@@ -15,7 +15,7 @@ type Side = 'top' | 'right' | 'bottom' | 'left';
 
 const sides: ReadonlyArray<Side> = ['top', 'right', 'bottom', 'left'];
 
-const pixels = (token: string): number | undefined => {
+function pixels(token: string): number | undefined {
   const match = /^([\d.]+)(px|pt|em|rem|%)$/u.exec(token);
   if (match === null) {
     return /^[+-]?(?:0+(?:\.0+)?|\.0+)$/u.test(token) ? 0 : undefined;
@@ -37,9 +37,9 @@ const pixels = (token: string): number | undefined => {
       return value;
     }
   }
-};
+}
 
-const shorthand = (value: string): ReadonlyArray<readonly [Side, number | undefined]> => {
+function shorthand(value: string): ReadonlyArray<readonly [Side, number | undefined]> {
   const [top, right, bottom, left, ...rest] = tokens(value);
   if (top === undefined || rest.length > 0) {
     return sides.map((side) => [side, undefined] as const);
@@ -50,9 +50,9 @@ const shorthand = (value: string): ReadonlyArray<readonly [Side, number | undefi
     ['bottom', pixels(bottom ?? top)],
     ['left', pixels(left ?? right ?? top)],
   ];
-};
+}
 
-const padding = (declarations: ReadonlyMap<string, string>): Map<Side, number | undefined> => {
+function padding(declarations: ReadonlyMap<string, string>): Map<Side, number | undefined> {
   const out = new Map<Side, number | undefined>();
   for (const [property, declaration] of declarations) {
     const value = declaration.slice(declaration.indexOf(':') + 1).trim();
@@ -68,9 +68,9 @@ const padding = (declarations: ReadonlyMap<string, string>): Map<Side, number | 
     }
   }
   return out;
-};
+}
 
-const spaces = (width: number): readonly [number, number] => {
+function spaces(width: number): readonly [number, number] {
   if (width === 0) {
     return [0, 0];
   }
@@ -79,10 +79,11 @@ const spaces = (width: number): readonly [number, number] => {
     count++;
   }
   return [width / count / 2, count];
-};
+}
 
-const points = (px: number | undefined): number | undefined =>
-  px === undefined ? undefined : (px * 3) / 4;
+function points(px: number | undefined): number | undefined {
+  return px === undefined ? undefined : (px * 3) / 4;
+}
 
 /**
  * A button: an `<a>` shown as an inline block, that opens in a new tab and
@@ -131,10 +132,10 @@ const points = (px: number | undefined): number | undefined =>
  * @category components
  * @since 0.1.0
  */
-export const Button = <Msg>(
+export function Button<Msg>(
   h: Pick<Email.Tags<Msg>, 'a' | 'i' | 'span' | 'mso'>,
-): Email.Element<Msg, never, 'a'> =>
-  h.a
+): Email.Element<Msg, never, 'a'> {
+  return h.a
     .style({
       lineHeight: '100%',
       textDecoration: 'none',
@@ -191,3 +192,4 @@ export const Button = <Msg>(
           ),
         );
     });
+}

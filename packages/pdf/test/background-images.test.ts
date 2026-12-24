@@ -17,14 +17,17 @@ const assets = Layer.succeed(PdfAssets.Assets, {
     ),
 });
 
-const page = (h: Pdf.H<never>) =>
-  h.page.props({ size: [200, 300] }).style({ padding: 20, fontSize: 10 });
+function page(h: Pdf.H<never>) {
+  return h.page.props({ size: [200, 300] }).style({ padding: 20, fontSize: 10 });
+}
 
-const img = (h: Pdf.H<never>, name: string, style: Pdf.Style = {}) =>
-  h.image.props({ src: `https://img.test/${name}` }).style(style);
+function img(h: Pdf.H<never>, name: string, style: Pdf.Style = {}) {
+  return h.image.props({ src: `https://img.test/${name}` }).style(style);
+}
 
-const bg = (h: Pdf.H<never>, name: string, style: Pdf.Style = {}) =>
-  h.imageBackground.props({ src: `https://img.test/${name}` }).style(style);
+function bg(h: Pdf.H<never>, name: string, style: Pdf.Style = {}) {
+  return h.imageBackground.props({ src: `https://img.test/${name}` }).style(style);
+}
 
 describe("react-pdf 4.9.2's image backgrounds", () => {
   it.effect('fill the content box over the background and borders, fitted and clipped', () =>

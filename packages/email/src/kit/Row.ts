@@ -45,10 +45,10 @@ import type * as Email from '../Email.ts';
  * @category components
  * @since 0.1.0
  */
-export const Row = <Msg>(
+export function Row<Msg>(
   h: Pick<Email.Tags<Msg>, 'table' | 'tbody' | 'tr'>,
-): Email.Element<Msg, never, 'table'> =>
-  h.table.forward((node) => {
+): Email.Element<Msg, never, 'table'> {
+  return h.table.forward((node) => {
     const { style, ...attrs } = node.elementAttrs;
     return h.table
       .attrs({
@@ -67,3 +67,4 @@ export const Row = <Msg>(
           .children(h.tr.style({ width: '100%' }).children(...View.build(node, []).children)),
       );
   });
+}

@@ -17,18 +17,20 @@ const watermark = {
   opacity: 0.2,
 } as const;
 
-export const WatermarkExample = () => (
-  <Document {...metadata}>
-    <Page size="A5" style={styles.page}>
-      <View fixed style={{ ...watermark, ...styles.draft }}>
-        <Text style={{ transform: 'rotate(-45deg)' }}>DRAFT</Text>
-      </View>
-      <Text style={styles.title}>Services agreement</Text>
-      {paragraphs.map((paragraph) => (
-        <Text key={paragraph} style={styles.paragraph}>
-          {paragraph}
-        </Text>
-      ))}
-    </Page>
-  </Document>
-);
+export function WatermarkExample() {
+  return (
+    <Document {...metadata}>
+      <Page size="A5" style={styles.page}>
+        <View fixed style={{ ...watermark, ...styles.draft }}>
+          <Text style={{ transform: 'rotate(-45deg)' }}>DRAFT</Text>
+        </View>
+        <Text style={styles.title}>Services agreement</Text>
+        {paragraphs.map((paragraph) => (
+          <Text key={paragraph} style={styles.paragraph}>
+            {paragraph}
+          </Text>
+        ))}
+      </Page>
+    </Document>
+  );
+}

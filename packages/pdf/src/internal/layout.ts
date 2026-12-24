@@ -208,11 +208,11 @@ const inheritable = [
 
 const inheritableInText = [...inheritable, 'backgroundColor'] as const;
 
-const inherit = (
+function inherit(
   style: Resolved,
   from: Resolved,
   keys: ReadonlyArray<(typeof inheritableInText)[number]>,
-): Resolved => {
+): Resolved {
   const inherited: Record<string, unknown> = {};
   for (const key of keys) {
     if (key in from) {
@@ -228,14 +228,14 @@ const inherit = (
   return 'textDecoration' in style || 'textDecoration' in from
     ? { ...inherited, ...style, textDecoration: decoration }
     : { ...inherited, ...style };
-};
+}
 
-const inline = (
+function inline(
   container: Container,
   node: Pick<Span, 'link' | 'children'>,
   style: Resolved,
   parentLink: string | undefined,
-): Inline => {
+): Inline {
   const link = parentLink || node.link?.target;
   const own = node.link === undefined ? style : inherit({}, style, inheritable);
   return {
@@ -263,7 +263,7 @@ const inline = (
       );
     }),
   };
-};
+}
 
 export interface Scope {
   readonly container: Container;
@@ -272,22 +272,24 @@ export interface Scope {
   readonly missingCharacter: string | undefined;
 }
 
-export const paragraphOf = (
+export function paragraphOf(
   { container, hyphenate, fontStack, missingCharacter }: Scope,
   hyphenation: Hyphenation,
   children: ReadonlyArray<Phrase>,
   style: Resolved,
-): Paragraph => ({
-  inline: inline(container, { link: undefined, children }, style, undefined),
-  hyphenation,
-  hyphenate,
-  fontStack,
-  missingCharacter,
-  bookmarks: bookmarksOf(children),
-});
+): Paragraph {
+  return {
+    inline: inline(container, { link: undefined, children }, style, undefined),
+    hyphenation,
+    hyphenate,
+    fontStack,
+    missingCharacter,
+    bookmarks: bookmarksOf(children),
+  };
+}
 
-const bookmarksOf = (children: ReadonlyArray<Phrase>): ReadonlyArray<OutlineEntry> =>
-  children.flatMap((child) =>
+function bookmarksOf(children: ReadonlyArray<Phrase>): ReadonlyArray<OutlineEntry> {
+  return children.flatMap((child) =>
     typeof child === 'string'
       ? []
       : [
@@ -295,8 +297,9 @@ const bookmarksOf = (children: ReadonlyArray<Phrase>): ReadonlyArray<OutlineEntr
           ...(child._tag === 'Span' ? bookmarksOf(child.children) : []),
         ],
   );
+}
 
-export const styled = (scope: Scope, node: Node, parent: Resolved): Styled => {
+export function styled(scope: Scope, node: Node, parent: Resolved): Styled {
   const style = inherit(resolve(scope.container, node.style), parent, inheritable);
   const frame = {
     style,
@@ -335,14 +338,16 @@ export const styled = (scope: Scope, node: Node, parent: Resolved): Styled => {
             : [],
       };
   }
-};
+}
 
-const fixedPercent = (value: number | string | undefined, of: number) => {
+function fixedPercent(value: number | string | undefined, of: number) {
   const share = percent(value);
   return share === undefined ? value : (share / 100) * of;
-};
+}
 
-const numeric = (value: number | string | undefined) => (typeof value === 'number' ? value : 0);
+function numeric(value: number | string | undefined) {
+  return typeof value === 'number' ? value : 0;
+}
 
 type Setter = {
   readonly fixed: (value: number) => void;
@@ -350,7 +355,7 @@ type Setter = {
   readonly auto?: () => void;
 };
 
-const set = (value: number | string | undefined, setter: Setter) => {
+function set(value: number | string | undefined, setter: Setter) {
   if (value === undefined) {
     return;
   }
@@ -362,7 +367,7 @@ const set = (value: number | string | undefined, setter: Setter) => {
   } else {
     setter.fixed(value as number);
   }
-};
+}
 
 const edges = [
   ['Top', 'top', Edge.Top],
@@ -407,7 +412,7 @@ const positions: Readonly<Record<string, PositionType>> = {
   static: PositionType.Static,
 };
 
-const configure = (node: YogaNode, style: Resolved, height: number | string | undefined) => {
+function configure(node: YogaNode, style: Resolved, height: number | string | undefined) {
   set(height, {
     fixed: (v) => node.setHeight(v),
     percent: (v) => node.setHeightPercent(v),
@@ -495,7 +500,7 @@ const configure = (node: YogaNode, style: Resolved, height: number | string | un
     fixed: (v) => node.setGap(Gutter.Column, v),
     percent: (v) => node.setGapPercent(Gutter.Column, v),
   });
-};
+}
 
 const alignFactors: Readonly<Record<string, number>> = { center: 0.5, right: 1 };
 
@@ -504,20 +509,22 @@ interface Measured {
   alignOffset: number;
 }
 
-const linesWidth = (lines: ReadonlyArray<TextLine>) =>
-  Math.max(0, ...lines.map((line) => line.xAdvance));
+function linesWidth(lines: ReadonlyArray<TextLine>) {
+  return Math.max(0, ...lines.map((line) => line.xAdvance));
+}
 
-const linesHeight = (lines: ReadonlyArray<TextLine>) =>
-  lines.reduce((total, line) => total + line.box.height, 0);
+function linesHeight(lines: ReadonlyArray<TextLine>) {
+  return lines.reduce((total, line) => total + line.box.height, 0);
+}
 
-const typeset = (
+function typeset(
   style: Resolved,
   text: Paragraph,
   width: number,
   height: number,
   exclusions: ReadonlyArray<Exclusion> = [],
-) =>
-  layoutText(
+) {
+  return layoutText(
     fromFragments(fragments(text.inline, text.fontStack, text.missingCharacter)),
     {
       width,
@@ -533,10 +540,10 @@ const typeset = (
       hyphenationPenalty: text.hyphenation.hyphenationPenalty,
     },
   );
+}
 
-const measure =
-  (style: Resolved, text: Paragraph, measured: Measured) =>
-  (width: number, widthMode: MeasureMode, height: number) => {
+function measure(style: Resolved, text: Paragraph, measured: Measured) {
+  return (width: number, widthMode: MeasureMode, height: number) => {
     if (widthMode === MeasureMode.Exactly) {
       measured.lines ??= typeset(style, text, width, height);
       return { width, height: linesHeight(measured.lines) };
@@ -554,6 +561,7 @@ const measure =
     }
     return { width: Number.NaN, height: Number.NaN };
   };
+}
 
 interface BuiltView {
   readonly _tag: 'View';
@@ -585,9 +593,8 @@ interface Pass {
 
 const safetyHeight = 10;
 
-const measureImage =
-  (built: BuiltImage, pageArea: number) =>
-  (width: number, widthMode: MeasureMode, height: number, heightMode: MeasureMode) => {
+function measureImage(built: BuiltImage, pageArea: number) {
+  return (width: number, widthMode: MeasureMode, height: number, heightMode: MeasureMode) => {
     const ratio = built.node.image.width / built.node.image.height;
     const area =
       pageArea -
@@ -613,8 +620,9 @@ const measureImage =
     }
     return { width, height };
   };
+}
 
-const build = (pass: Pass, node: Styled): Built => {
+function build(pass: Pass, node: Styled): Built {
   const yogaNode = pass.create();
   switch (node._tag) {
     case 'View':
@@ -635,14 +643,14 @@ const build = (pass: Pass, node: Styled): Built => {
       return { _tag: 'Text', yogaNode, node, measured };
     }
   }
-};
+}
 
-const buildView = (
+function buildView(
   pass: Pass,
   yogaNode: YogaNode,
   node: StyledView,
   height: number | string | undefined,
-): BuiltView => {
+): BuiltView {
   configure(yogaNode, node.style, height);
   const children = node.children.map((child) => {
     const built = build(pass, child);
@@ -650,9 +658,9 @@ const buildView = (
     return built;
   });
   return { _tag: 'View', yogaNode, node, children };
-};
+}
 
-const zIndexOrder = (a: Laid, b: Laid) => {
+function zIndexOrder(a: Laid, b: Laid) {
   const za = a.style.zIndex;
   const zb = b.style.zIndex;
   if (!za && !zb) {
@@ -665,9 +673,9 @@ const zIndexOrder = (a: Laid, b: Laid) => {
     return -1;
   }
   return zb - za;
-};
+}
 
-const originOf = (style: Resolved, { left, top, width, height }: Box): Point => {
+function originOf(style: Resolved, { left, top, width, height }: Box): Point {
   const offset = (value: number | string | undefined, size: number, axis: string) => {
     const at = value ?? '50%';
     const share = percent(at);
@@ -681,9 +689,9 @@ const originOf = (style: Resolved, { left, top, width, height }: Box): Point => 
     left: left + offset(style.transformOriginX, width, 'X'),
     top: top + offset(style.transformOriginY, height, 'Y'),
   };
-};
+}
 
-const cornersOf = (style: Resolved, { width, height }: Box): Corners => {
+function cornersOf(style: Resolved, { width, height }: Box): Corners {
   const corner = (value: number | string | undefined) => {
     const share = percent(value);
     return share === undefined ? value : (share / 100) * Math.min(width, height);
@@ -694,9 +702,9 @@ const cornersOf = (style: Resolved, { width, height }: Box): Corners => {
     bottomRight: corner(style.borderBottomRightRadius),
     bottomLeft: corner(style.borderBottomLeftRadius),
   };
-};
+}
 
-const radiiOf = (corners: Corners, { width, height }: Box): Radii => {
+function radiiOf(corners: Corners, { width, height }: Box): Radii {
   const radius = (value: number | string | undefined) =>
     Math.min(typeof value === 'number' ? value : 0, 0.5 * width, 0.5 * height);
   return {
@@ -705,24 +713,24 @@ const radiiOf = (corners: Corners, { width, height }: Box): Radii => {
     bottomRight: radius(corners.bottomRight),
     bottomLeft: radius(corners.bottomLeft),
   };
-};
+}
 
 type Side = 'Top' | 'Right' | 'Bottom' | 'Left';
 
-const spacing = (
+function spacing(
   { yogaNode, node: { style, previousBox } }: Pick<Built, 'yogaNode' | 'node'>,
   kind: 'padding' | 'margin',
   side: Side,
-) => {
+) {
   const key = `${kind}${side}` as const;
   const computed =
     kind === 'padding'
       ? yogaNode.getComputedPadding(Edge[side])
       : yogaNode.getComputedMargin(Edge[side]);
   return computed || previousBox?.[key] || numeric(style[key]);
-};
+}
 
-const boxOf = (built: Built): Box => {
+function boxOf(built: Built): Box {
   const node = built.yogaNode;
   return {
     paddingTop: spacing(built, 'padding', 'Top'),
@@ -744,25 +752,29 @@ const boxOf = (built: Built): Box => {
     width: node.getComputedWidth(),
     height: node.getComputedHeight(),
   };
-};
+}
 
-const frameOf = ({ node }: Built, box: Box) => ({
-  style: node.style,
-  render: node.render,
-  placement: node.placement,
-  box,
-  corners: node.corners ?? cornersOf(node.style, box),
-});
+function frameOf({ node }: Built, box: Box) {
+  return {
+    style: node.style,
+    render: node.render,
+    placement: node.placement,
+    box,
+    corners: node.corners ?? cornersOf(node.style, box),
+  };
+}
 
-const flowOfView = (built: BuiltView): FlowView<Typeset> => ({
-  _tag: 'View',
-  ...frameOf(built, boxOf(built)),
-  dynamic: built.node.dynamic,
-  background: built.node.background,
-  children: built.children.map(flowOf),
-});
+function flowOfView(built: BuiltView): FlowView<Typeset> {
+  return {
+    _tag: 'View',
+    ...frameOf(built, boxOf(built)),
+    dynamic: built.node.dynamic,
+    background: built.node.background,
+    children: built.children.map(flowOf),
+  };
+}
 
-const flowOf = (built: Built): Flow<Typeset> => {
+function flowOf(built: Built): Flow<Typeset> {
   switch (built._tag) {
     case 'View':
       return flowOfView(built);
@@ -790,9 +802,9 @@ const flowOf = (built: Built): Flow<Typeset> => {
       };
     }
   }
-};
+}
 
-const wrapText = (flow: FlowText<Typeset>): FlowText<Typeset> => {
+function wrapText(flow: FlowText<Typeset>): FlowText<Typeset> {
   const { style, box, text, exclusions } = flow;
   if (exclusions.length === 0) {
     return flow;
@@ -805,42 +817,48 @@ const wrapText = (flow: FlowText<Typeset>): FlowText<Typeset> => {
     exclusions.map((exclusion) => translate(exclusion, 0, -(box.top + box.paddingTop))),
   );
   return { ...flow, text: { ...text, lines } };
-};
+}
 
-const finishText = (flow: FlowView<Typeset>): FlowView<Typeset> => ({
-  ...flow,
-  children: flow.children.map((child) => {
-    switch (child._tag) {
-      case 'View':
-        return finishText(child);
-      case 'Text':
-        return wrapText(child);
-      case 'Image':
-        return child;
-    }
-  }),
-});
+function finishText(flow: FlowView<Typeset>): FlowView<Typeset> {
+  return {
+    ...flow,
+    children: flow.children.map((child) => {
+      switch (child._tag) {
+        case 'View':
+          return finishText(child);
+        case 'Text':
+          return wrapText(child);
+        case 'Image':
+          return child;
+      }
+    }),
+  };
+}
 
-const finishView = (flow: FlowView<Typeset>): LaidView => ({
-  _tag: 'View',
-  style: flow.style,
-  render: flow.render,
-  box: flow.box,
-  radii: radiiOf(flow.corners, flow.box),
-  origin: originOf(flow.style, flow.box),
-  background: flow.background,
-  children: flow.children.map(finish).toSorted(zIndexOrder),
-});
+function finishView(flow: FlowView<Typeset>): LaidView {
+  return {
+    _tag: 'View',
+    style: flow.style,
+    render: flow.render,
+    box: flow.box,
+    radii: radiiOf(flow.corners, flow.box),
+    origin: originOf(flow.style, flow.box),
+    background: flow.background,
+    children: flow.children.map(finish).toSorted(zIndexOrder),
+  };
+}
 
-const frameOfFlow = (flow: Flow<Typeset>) => ({
-  style: flow.style,
-  render: flow.render,
-  box: flow.box,
-  radii: radiiOf(flow.corners, flow.box),
-  origin: originOf(flow.style, flow.box),
-});
+function frameOfFlow(flow: Flow<Typeset>) {
+  return {
+    style: flow.style,
+    render: flow.render,
+    box: flow.box,
+    radii: radiiOf(flow.corners, flow.box),
+    origin: originOf(flow.style, flow.box),
+  };
+}
 
-const finish = (flow: Flow<Typeset>): Laid => {
+function finish(flow: Flow<Typeset>): Laid {
   switch (flow._tag) {
     case 'View':
       return finishView(flow);
@@ -855,21 +873,23 @@ const finish = (flow: Flow<Typeset>): Laid => {
         bookmarks: flow.text.paragraph.bookmarks,
       };
   }
-};
+}
 
-export const restyleView = (flow: FlowView<Typeset>): StyledView => ({
-  _tag: 'View',
-  style: flow.style,
-  render: flow.render,
-  placement: flow.placement,
-  corners: flow.corners,
-  previousBox: flow.box,
-  dynamic: flow.dynamic,
-  background: flow.background,
-  children: flow.children.map(restyle),
-});
+export function restyleView(flow: FlowView<Typeset>): StyledView {
+  return {
+    _tag: 'View',
+    style: flow.style,
+    render: flow.render,
+    placement: flow.placement,
+    corners: flow.corners,
+    previousBox: flow.box,
+    dynamic: flow.dynamic,
+    background: flow.background,
+    children: flow.children.map(restyle),
+  };
+}
 
-export const restyle = (flow: Flow<Typeset>): Styled => {
+export function restyle(flow: Flow<Typeset>): Styled {
   const frame = {
     style: flow.style,
     render: flow.render,
@@ -899,7 +919,7 @@ export const restyle = (flow: Flow<Typeset>): Styled => {
         split: flow.split,
       };
   }
-};
+}
 
 export interface Sheet {
   readonly yoga: Yoga;
@@ -912,7 +932,7 @@ export interface Sheet {
   readonly paddingBottom: number;
 }
 
-const openNodes = (yoga: Yoga) => {
+function openNodes(yoga: Yoga) {
   const config = yoga.Config.create();
   config.setPointScaleFactor(0);
   const nodes: Array<YogaNode> = [];
@@ -929,14 +949,14 @@ const openNodes = (yoga: Yoga) => {
       config.free();
     },
   };
-};
+}
 
-export const relayout = (
+export function relayout(
   sheet: Sheet,
   root: StyledView,
   height: number | undefined,
-): Effect.Effect<FlowView<Typeset>> =>
-  Effect.acquireUseRelease(
+): Effect.Effect<FlowView<Typeset>> {
+  return Effect.acquireUseRelease(
     Effect.sync(() => openNodes(sheet.yoga)),
     Effect.fnUntraced(function* ({ create }) {
       let measuring: Exit.Exit<void> = Exit.void;
@@ -958,12 +978,13 @@ export const relayout = (
     }),
     ({ free }) => Effect.sync(free),
   );
+}
 
-export const preparePage = (
+export function preparePage(
   yoga: Yoga,
   resources: Omit<Scope, 'container'>,
   page: Page,
-): { readonly sheet: Sheet; readonly root: StyledView } => {
+): { readonly sheet: Sheet; readonly root: StyledView } {
   const dpi = dpiOf(page.props);
   const size = pageSize(page.props, dpi);
   const container: Container = {
@@ -1014,9 +1035,11 @@ export const preparePage = (
       children,
     },
   };
-};
+}
 
-export const finishPage = (sheet: Sheet, flow: FlowView<Typeset>): LaidPage => ({
-  ...finishView(flow),
-  dpi: sheet.dpi,
-});
+export function finishPage(sheet: Sheet, flow: FlowView<Typeset>): LaidPage {
+  return {
+    ...finishView(flow),
+    dpi: sheet.dpi,
+  };
+}

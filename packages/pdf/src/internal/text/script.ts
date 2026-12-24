@@ -15,7 +15,7 @@ const scripts = (
 
 const known = new Map<number, string | undefined>();
 
-const scriptOf = (unit: number): string | undefined => {
+function scriptOf(unit: number): string | undefined {
   if (unit >= 0xd800 && unit <= 0xf8ff) {
     return 'null';
   }
@@ -26,7 +26,7 @@ const scriptOf = (unit: number): string | undefined => {
   const script = scripts.find(([, pattern]) => pattern.test(char))?.[0];
   known.set(unit, script);
   return script;
-};
+}
 
 export interface ScriptRun {
   readonly start: number;
@@ -34,7 +34,7 @@ export interface ScriptRun {
   readonly script: string;
 }
 
-export const itemize = (text: string): ReadonlyArray<ScriptRun> => {
+export function itemize(text: string): ReadonlyArray<ScriptRun> {
   const runs: Array<ScriptRun> = [];
   let last = 'Unknown';
   let lastIndex = 0;
@@ -52,4 +52,4 @@ export const itemize = (text: string): ReadonlyArray<ScriptRun> => {
     runs.push({ start: lastIndex, end: text.length, script: last });
   }
   return runs;
-};
+}

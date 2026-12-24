@@ -160,12 +160,14 @@ type Mutable = { -readonly [K in keyof Resolved]: Resolved[K] };
 
 const valuePattern = /^(-?\d*\.?\d+)(in|mm|cm|pt|vh|vw|px|rem)?$/;
 
-export const toPoints = (
+export function toPoints(
   container: Container,
   value: string | number | undefined,
-): number | string | undefined => (typeof value === 'string' ? pointsOf(container, value) : value);
+): number | string | undefined {
+  return typeof value === 'string' ? pointsOf(container, value) : value;
+}
 
-const pointsOf = (container: Container, value: string): number | string => {
+function pointsOf(container: Container, value: string): number | string {
   const match = valuePattern.exec(value);
   if (match === null) {
     return value;
@@ -189,22 +191,23 @@ const pointsOf = (container: Container, value: string): number | string => {
     default:
       return scalar;
   }
-};
+}
 
 const percentPattern = /(-?\d+\.?\d*)%/;
 
-export const percent = (value: unknown): number | undefined => {
+export function percent(value: unknown): number | undefined {
   const match = percentPattern.exec(`${String(value)}`);
   return match === null ? undefined : Number.parseFloat(match[1] ?? '');
-};
+}
 
-const toNumber = (value: string | number) =>
-  typeof value === 'string' ? Number.parseFloat(value) : value;
+function toNumber(value: string | number) {
+  return typeof value === 'string' ? Number.parseFloat(value) : value;
+}
 
 const boxUnits = new Set(['px', 'in', 'mm', 'cm', 'pt', '%', 'vw', 'vh', 'rem', '']);
 const numberPrefix = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/i;
 
-const boxParts = (value: string | number, auto: boolean, max: number) => {
+function boxParts(value: string | number, auto: boolean, max: number) {
   const words = `${value}`.split(/\s+/).filter((word) => word !== '');
   const valid =
     words.length <= max &&
@@ -218,13 +221,13 @@ const boxParts = (value: string | number, auto: boolean, max: number) => {
       );
     });
   return valid ? words : undefined;
-};
+}
 
-const boxSides = (
+function boxSides(
   container: Container,
   prefix: 'margin' | 'padding',
   value: string | number,
-): Mutable => {
+): Mutable {
   const parts = boxParts(value, prefix === 'margin', 4);
   if (parts === undefined) {
     return {};
@@ -236,14 +239,14 @@ const boxSides = (
     [`${prefix}Bottom`]: toPoints(container, third),
     [`${prefix}Left`]: toPoints(container, fourth),
   };
-};
+}
 
-const axis = (
+function axis(
   container: Container,
   prefix: 'margin' | 'padding',
   value: string | number,
   [start, end]: readonly [string, string],
-): Mutable => {
+): Mutable {
   const parts = boxParts(value, prefix === 'margin', 2);
   if (parts === undefined) {
     return {};
@@ -253,12 +256,12 @@ const axis = (
     [`${prefix}${start}`]: toPoints(container, first),
     [`${prefix}${end}`]: toPoints(container, second),
   };
-};
+}
 
-const single = (container: Container, key: string, value: string | number): Mutable => {
+function single(container: Container, key: string, value: string | number): Mutable {
   const parts = boxParts(value, key.startsWith('margin'), 1);
   return parts === undefined ? {} : { [key]: toPoints(container, parts[0]) };
-};
+}
 
 const flexDefaults: Record<string, readonly [number, number, number | string]> = {
   auto: [1, 1, 'auto'],
@@ -266,7 +269,7 @@ const flexDefaults: Record<string, readonly [number, number, number | string]> =
   initial: [0, 1, 'auto'],
 };
 
-const flex = (container: Container, value: string | number): Mutable => {
+function flex(container: Container, value: string | number): Mutable {
   const keyword = typeof value === 'string' ? flexDefaults[value] : undefined;
   const [grow, shrink, basis] = keyword ?? [1, 1, 0];
   const parts = keyword === undefined ? `${value}`.split(' ') : [];
@@ -275,25 +278,25 @@ const flex = (container: Container, value: string | number): Mutable => {
     flexShrink: toNumber(parts[1] || shrink),
     flexBasis: toPoints(container, parts[2] || basis),
   };
-};
+}
 
-const gap = (container: Container, value: string | number): Mutable => {
+function gap(container: Container, value: string | number): Mutable {
   const [row, column = row] = `${value}`.split(' ');
   return { rowGap: toPoints(container, row), columnGap: toPoints(container, column) };
-};
+}
 
 const sides = ['Top', 'Right', 'Bottom', 'Left'] as const;
 const corners = ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'] as const;
 
-const color = (value: string) => {
+function color(value: string) {
   const text = value.trim();
   return text === '' ? undefined : parseColor(text);
-};
+}
 
 const shorthandPattern =
   /^(?<width>-?\d+(?:\.\d+)?(?:in|mm|cm|pt|vw|vh|px|rem)?)\s+(?<style>\S+)\s+(?<color>.+)$/;
 
-const border = (container: Container, key: string, value: string | number): Mutable => {
+function border(container: Container, key: string, value: string | number): Mutable {
   const match = shorthandPattern.exec(`${value}`);
   if (match === null) {
     if (key.endsWith('Color')) {
@@ -332,21 +335,23 @@ const border = (container: Container, key: string, value: string | number): Muta
       [`border${side}Width`]: points,
     })),
   ) as Mutable;
-};
+}
 
-const each = (
+function each(
   names: ReadonlyArray<string>,
   key: (name: string) => string,
   value: unknown,
-): Mutable => Object.fromEntries(names.map((name) => [key(name), value]));
+): Mutable {
+  return Object.fromEntries(names.map((name) => [key(name), value]));
+}
 
-const angle = (value: string | undefined) => {
+function angle(value: string | undefined) {
   const match = /(-?\d*\.?\d*)(\w*)?/i.exec(value ?? '');
   const degrees = Number.parseFloat(match?.[1] ?? '');
   return match?.[2] === 'rad' ? (degrees * 180) / Math.PI : degrees;
-};
+}
 
-const transformOperation = (name: string, values: ReadonlyArray<string>): Transform | undefined => {
+function transformOperation(name: string, values: ReadonlyArray<string>): Transform | undefined {
   const [first, second, third] = values;
   const float = (part: string | undefined) => Number.parseFloat(part ?? '');
   switch (name) {
@@ -390,9 +395,9 @@ const transformOperation = (name: string, values: ReadonlyArray<string>): Transf
     default:
       return undefined;
   }
-};
+}
 
-const transform = (value: string): Mutable => {
+function transform(value: string): Mutable {
   const parts = value.trim().split(/\)[ ,]|\)/);
   if (parts.length === 1) {
     return { transform: [] };
@@ -407,9 +412,9 @@ const transform = (value: string): Mutable => {
     return operation === undefined ? [] : [operation];
   });
   return { transform: operations };
-};
+}
 
-const offsetKeyword = (value: number | string | undefined) => {
+function offsetKeyword(value: number | string | undefined) {
   switch (value) {
     case 'top':
     case 'left':
@@ -422,22 +427,24 @@ const offsetKeyword = (value: number | string | undefined) => {
     default:
       return value;
   }
-};
+}
 
-const castFloat = (value: number | string | undefined) =>
-  typeof value === 'string' && /^-?(\d+\.?\d*|\d*\.\d+)$/.test(value)
+function castFloat(value: number | string | undefined) {
+  return typeof value === 'string' && /^-?(\d+\.?\d*|\d*\.\d+)$/.test(value)
     ? Number.parseFloat(value)
     : value;
+}
 
-const origin = (container: Container, value: string | number | undefined) => {
+function origin(container: Container, value: string | number | undefined) {
   const points = toPoints(container, value);
   return offsetKeyword(points) || castFloat(points);
-};
+}
 
-const objectOffset = (container: Container, value: string | number | undefined) =>
-  offsetKeyword(toPoints(container, value));
+function objectOffset(container: Container, value: string | number | undefined) {
+  return offsetKeyword(toPoints(container, value));
+}
 
-const objectPosition = (container: Container, value: string | number): Mutable => {
+function objectPosition(container: Container, value: string | number): Mutable {
   const parts = `${value}`.split(' ');
   const [x, y] =
     parts.length > 1
@@ -449,15 +456,15 @@ const objectPosition = (container: Container, value: string | number): Mutable =
     objectPositionX: objectOffset(container, x),
     objectPositionY: objectOffset(container, y),
   };
-};
+}
 
-const transformOrigin = (container: Container, value: string | number): Mutable => {
+function transformOrigin(container: Container, value: string | number): Mutable {
   const parts = `${value}`.split(' ');
   const pair = parts.length === 1 ? [parts[0], 'center'] : [parts[0], parts[1]];
   const vertical = (part: string | undefined) => part === 'top' || part === 'bottom';
   const [x, y] = vertical(pair[0]) ? [pair[1], pair[0]] : pair;
   return { transformOriginX: origin(container, x), transformOriginY: origin(container, y) };
-};
+}
 
 const fontWeights: Readonly<Record<string, number>> = {
   thin: 100,
@@ -476,7 +483,7 @@ const fontWeights: Readonly<Record<string, number>> = {
   black: 900,
 };
 
-const fontWeight = (value: string | number) => {
+function fontWeight(value: string | number) {
   if (!value) {
     return 400;
   }
@@ -487,12 +494,13 @@ const fontWeight = (value: string | number) => {
   return Object.hasOwn(fontWeights, keyword)
     ? (fontWeights[keyword] ?? 400)
     : Number.parseInt(value, 10);
-};
+}
 
-const ownFontSize = (container: Container, style: Style) =>
-  toPoints(container, style.fontSize || 18) as number;
+function ownFontSize(container: Container, style: Style) {
+  return toPoints(container, style.fontSize || 18) as number;
+}
 
-const lineHeight = (container: Container, value: string | number, style: Style) => {
+function lineHeight(container: Container, value: string | number, style: Style) {
   if (value === '') {
     return value;
   }
@@ -502,19 +510,21 @@ const lineHeight = (container: Container, value: string | number, style: Style) 
     return (share / 100) * ownFontSize(container, style);
   }
   return Number.isNaN(Number(value)) ? points : (points as number) * ownFontSize(container, style);
-};
+}
 
-const letterSpacing = (container: Container, value: string | number, style: Style) => {
+function letterSpacing(container: Container, value: string | number, style: Style) {
   const points = toPoints(container, value);
   const share = percent(points);
   return share === undefined ? points : (share / 100) * ownFontSize(container, style);
-};
+}
 
 const lengths: ReadonlySet<string> = new Set(lengthKeys);
 const colors: ReadonlySet<string> = new Set(colorKeys);
 const numbers: ReadonlySet<string> = new Set(numberKeys);
 
-const tokens = (value: string) => value.trim().split(/\s+/).filter(Boolean);
+function tokens(value: string) {
+  return value.trim().split(/\s+/).filter(Boolean);
+}
 
 const horizontalShape: Readonly<Record<string, string>> = {
   left: '0%',
@@ -527,7 +537,7 @@ const verticalShape: Readonly<Record<string, string>> = {
   bottom: '100%',
 };
 
-const position = (container: Container, at: string | undefined) => {
+function position(container: Container, at: string | undefined) {
   let [x = 'center', y = 'center'] = at === undefined ? [] : tokens(at);
   if (x === 'top' || x === 'bottom' || y === 'left' || y === 'right') {
     [x, y] = [y, x];
@@ -536,16 +546,17 @@ const position = (container: Container, at: string | undefined) => {
     cx: horizontalShape[x] ?? pointsOf(container, x),
     cy: verticalShape[y] ?? pointsOf(container, y),
   };
-};
+}
 
-const radius = (container: Container, token: string): Scalar =>
-  token === '' || token === 'closest-side'
+function radius(container: Container, token: string): Scalar {
+  return token === '' || token === 'closest-side'
     ? 'closest-side'
     : token === 'farthest-side'
       ? 'farthest-side'
       : pointsOf(container, token);
+}
 
-const shapeOutside = (container: Container, value: string): ShapeOutside | undefined => {
+function shapeOutside(container: Container, value: string): ShapeOutside | undefined {
   const match = /^([a-z-]+)\((.*)\)$/i.exec(value.trim());
   const name = match?.[1];
   const args = match?.[2] ?? '';
@@ -592,14 +603,9 @@ const shapeOutside = (container: Container, value: string): ShapeOutside | undef
     default:
       return undefined;
   }
-};
+}
 
-const expand = (
-  container: Container,
-  style: Style,
-  key: string,
-  value: string | number,
-): Mutable => {
+function expand(container: Container, style: Style, key: string, value: string | number): Mutable {
   switch (key) {
     case 'fontWeight':
       return { fontWeight: fontWeight(value) };
@@ -669,9 +675,9 @@ const expand = (
       }
       return { [key]: value };
   }
-};
+}
 
-export const resolve = (container: Container, style: Style | undefined): Resolved => {
+export function resolve(container: Container, style: Style | undefined): Resolved {
   const out: Mutable = {};
   for (const [key, value] of Object.entries(style ?? {})) {
     if (value !== undefined && value !== null) {
@@ -682,4 +688,4 @@ export const resolve = (container: Container, style: Style | undefined): Resolve
     out.position = 'absolute';
   }
   return out;
-};
+}

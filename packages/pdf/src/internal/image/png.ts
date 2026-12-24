@@ -62,29 +62,43 @@ const colorTypes: ReadonlySet<number> = new Set([0, 2, 3, 4, 6]);
 
 const opaque: Opaque = { _tag: 'Opaque' };
 
-const colorsOf = ({ colorType }: Png) => (colorType === 2 || colorType === 6 ? 3 : 1);
+function colorsOf({ colorType }: Png) {
+  return colorType === 2 || colorType === 6 ? 3 : 1;
+}
 
-const hasAlphaChannel = (png: Png): png is WithAlpha => png.colorType === 4 || png.colorType === 6;
+function hasAlphaChannel(png: Png): png is WithAlpha {
+  return png.colorType === 4 || png.colorType === 6;
+}
 
-const pixelBitlength = (png: Png) => png.bits * (colorsOf(png) + (hasAlphaChannel(png) ? 1 : 0));
+function pixelBitlength(png: Png) {
+  return png.bits * (colorsOf(png) + (hasAlphaChannel(png) ? 1 : 0));
+}
 
-const colorSpaceOf = (png: Png) => (colorsOf(png) === 1 ? 'DeviceGray' : 'DeviceRGB');
+function colorSpaceOf(png: Png) {
+  return colorsOf(png) === 1 ? 'DeviceGray' : 'DeviceRGB';
+}
 
 const signature = [137, 80, 78, 71, 13, 10, 26, 10];
 
-export const isPng = (bytes: Uint8Array) =>
-  bytes.length >= 8 && signature.every((byte, index) => bytes[index] === byte);
+export function isPng(bytes: Uint8Array) {
+  return bytes.length >= 8 && signature.every((byte, index) => bytes[index] === byte);
+}
 
-const at0 = (bytes: Uint8Array, index: number) => bytes[index] ?? 0;
+function at0(bytes: Uint8Array, index: number) {
+  return bytes[index] ?? 0;
+}
 
-const uint32 = (bytes: Uint8Array, at: number) =>
-  (((bytes[at] ?? 0) << 24) |
-    ((bytes[at + 1] ?? 0) << 16) |
-    ((bytes[at + 2] ?? 0) << 8) |
-    (bytes[at + 3] ?? 0)) >>>
-  0;
+function uint32(bytes: Uint8Array, at: number) {
+  return (
+    (((bytes[at] ?? 0) << 24) |
+      ((bytes[at + 1] ?? 0) << 16) |
+      ((bytes[at + 2] ?? 0) << 8) |
+      (bytes[at + 3] ?? 0)) >>>
+    0
+  );
+}
 
-const concat = (chunks: ReadonlyArray<Uint8Array>) => {
+function concat(chunks: ReadonlyArray<Uint8Array>) {
   const out = new Uint8Array(chunks.reduce((length, chunk) => length + chunk.length, 0));
   let offset = 0;
   for (const chunk of chunks) {
@@ -92,18 +106,18 @@ const concat = (chunks: ReadonlyArray<Uint8Array>) => {
     offset += chunk.length;
   }
   return out;
-};
+}
 
 interface Header extends Omit<Raster, 'data'> {
   readonly colorType: ColorType;
 }
 
-const pngOf = (
+function pngOf(
   header: Header,
   palette: ReadonlyArray<number>,
   trns: Uint8Array | undefined,
   data: Uint8Array<ArrayBuffer>,
-): Result.Result<Png, DecodeError> => {
+): Result.Result<Png, DecodeError> {
   const { colorType, ...raster } = header;
   switch (colorType) {
     case 0:
@@ -143,9 +157,9 @@ const pngOf = (
     case 6:
       return Result.succeed({ ...raster, data, colorType });
   }
-};
+}
 
-export const parsePng = (bytes: Uint8Array): Result.Result<Png, DecodeError> => {
+export function parsePng(bytes: Uint8Array): Result.Result<Png, DecodeError> {
   if (!isPng(bytes)) {
     return corrupt('Invalid PNG signature');
   }
@@ -205,7 +219,7 @@ export const parsePng = (bytes: Uint8Array): Result.Result<Png, DecodeError> => 
     }
     pos += size + 4;
   }
-};
+}
 
 const adam7 = [
   [0, 0, 8, 8],
@@ -217,7 +231,7 @@ const adam7 = [
   [0, 1, 1, 2],
 ] as const;
 
-const decodePixels = (png: Png, data: Uint8Array): Uint8Array<ArrayBuffer> => {
+function decodePixels(png: Png, data: Uint8Array): Uint8Array<ArrayBuffer> {
   const { width, height } = png;
   const pixelBytes = pixelBitlength(png) / 8;
   const bytesPerPixel = Math.max(1, pixelBytes);
@@ -320,23 +334,25 @@ const decodePixels = (png: Png, data: Uint8Array): Uint8Array<ArrayBuffer> => {
     }
   }
   return pixels;
-};
+}
 
-const attempt = <A>(evaluate: () => A) =>
-  Effect.try({
+function attempt<A>(evaluate: () => A) {
+  return Effect.try({
     try: evaluate,
     catch: (cause) => new CorruptError({ message: reasonOf(cause), cause }),
   });
+}
 
-const pixelsOf = (png: Png) =>
-  Effect.flatMap(inflate(png.data), (data) => attempt(() => decodePixels(png, data)));
+function pixelsOf(png: Png) {
+  return Effect.flatMap(inflate(png.data), (data) => attempt(() => decodePixels(png, data)));
+}
 
 interface Streams {
   readonly data: Uint8Array<ArrayBuffer>;
   readonly alpha?: Uint8Array<ArrayBuffer> | undefined;
 }
 
-const split = (png: WithAlpha, pixels: Uint8Array) => {
+function split(png: WithAlpha, pixels: Uint8Array) {
   const pixelCount = png.width * png.height;
   const colors = colorsOf(png);
   const data = new Uint8Array(pixelCount * colors);
@@ -354,7 +370,7 @@ const split = (png: WithAlpha, pixels: Uint8Array) => {
     i += skip;
   }
   return { data, alpha };
-};
+}
 
 const splitAlphaChannel = Effect.fnUntraced(function* (png: WithAlpha) {
   const pixels = yield* pixelsOf(png);
@@ -364,13 +380,13 @@ const splitAlphaChannel = Effect.fnUntraced(function* (png: WithAlpha) {
   return { data, alpha } satisfies Streams;
 });
 
-const alphaOf = (png: Png, alphas: ReadonlyArray<number>, pixels: Uint8Array) => {
+function alphaOf(png: Png, alphas: ReadonlyArray<number>, pixels: Uint8Array) {
   const alpha = new Uint8Array(png.width * png.height);
   for (let j = 0; j < pixels.length; j++) {
     alpha[j] = alphas[at0(pixels, j)] ?? 0;
   }
   return alpha;
-};
+}
 
 const indexedAlphaChannel = Effect.fnUntraced(function* (
   png: Indexed,
@@ -383,15 +399,16 @@ const indexedAlphaChannel = Effect.fnUntraced(function* (
   return { data, alpha: mask } satisfies Streams;
 });
 
-const plain = (png: Png): Effect.Effect<Streams, DecodeError> =>
-  png.interlaced
+function plain(png: Png): Effect.Effect<Streams, DecodeError> {
+  return png.interlaced
     ? pixelsOf(png).pipe(
         Effect.flatMap(deflate),
         Effect.map((data) => ({ data })),
       )
     : Effect.succeed({ data: png.data });
+}
 
-const streamsOf = (png: Png): Effect.Effect<Streams, DecodeError> => {
+function streamsOf(png: Png): Effect.Effect<Streams, DecodeError> {
   switch (png.colorType) {
     case 4:
     case 6:
@@ -404,9 +421,9 @@ const streamsOf = (png: Png): Effect.Effect<Streams, DecodeError> => {
     case 2:
       return png.transparency._tag === 'ColorKey' ? Effect.succeed({ data: png.data }) : plain(png);
   }
-};
+}
 
-const maskOf = (png: Png) => {
+function maskOf(png: Png) {
   switch (png.colorType) {
     case 0:
       return png.transparency._tag === 'ColorKey'
@@ -419,10 +436,10 @@ const maskOf = (png: Png) => {
     default:
       return undefined;
   }
-};
+}
 
-export const embedPng = (png: Png): Effect.Effect<ImageObjects, DecodeError> =>
-  Effect.map(streamsOf(png), ({ data, alpha }) => ({
+export function embedPng(png: Png): Effect.Effect<ImageObjects, DecodeError> {
+  return Effect.map(streamsOf(png), ({ data, alpha }) => ({
     objects: (ref) => {
       const image = ref();
       const params = hasAlphaChannel(png) ? undefined : ref();
@@ -485,3 +502,4 @@ export const embedPng = (png: Png): Effect.Effect<ImageObjects, DecodeError> =>
       };
     },
   }));
+}

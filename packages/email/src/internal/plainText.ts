@@ -80,17 +80,20 @@ interface WalkFrame {
   readonly orderedList: OrderedList | undefined;
 }
 
-const attribute = (node: ITag, name: string): string | undefined =>
-  Object.entries(node.attrs).find(([key]) => key.toLowerCase() === name)?.[1];
+function attribute(node: ITag, name: string): string | undefined {
+  return Object.entries(node.attrs).find(([key]) => key.toLowerCase() === name)?.[1];
+}
 
-const dialed = (value: string): string => value.replaceAll(/[^\d*#]/gu, '');
+function dialed(value: string): string {
+  return value.replaceAll(/[^\d*#]/gu, '');
+}
 
-const showsNumber = (text: string, href: string): boolean => {
+function showsNumber(text: string, href: string): boolean {
   const number = dialed(href);
   return /^tel:/iu.test(href) && number.length > 0 && dialed(text) === number;
-};
+}
 
-export const plainText = (tree: ReadonlyArray<Renderer.ServerNode>): string => {
+export function plainText(tree: ReadonlyArray<Renderer.ServerNode>): string {
   const blocks: Array<OpenBlock> = [
     { block: { open: 0, close: 0 }, text: [], leading: 0, stash: 0, space: false },
   ];
@@ -286,4 +289,4 @@ export const plainText = (tree: ReadonlyArray<Renderer.ServerNode>): string => {
   }
 
   return blocks[0]!.text.join('');
-};
+}

@@ -27,13 +27,18 @@ export const invoice = {
   taxRate: 0.2,
 };
 
-export const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+export function money(cents: number) {
+  return `$${(cents / 100).toFixed(2)}`;
+}
 
-export const amount = (line: Line) => line.quantity * line.cents;
+export function amount(line: Line) {
+  return line.quantity * line.cents;
+}
 
 export const subtotal = invoice.lines.reduce((sum, line) => sum + amount(line), 0);
 
 export const tax = Math.round(subtotal * invoice.taxRate);
 
-export const pageOf = (pageNumber: number, totalPages: number) =>
-  `Page ${pageNumber} of ${totalPages}`;
+export function pageOf(pageNumber: number, totalPages: number) {
+  return `Page ${pageNumber} of ${totalPages}`;
+}

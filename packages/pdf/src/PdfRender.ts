@@ -104,41 +104,45 @@ export interface Options {
   readonly missingCharacter?: string | undefined;
 }
 
-const prerender = <Name extends string, Props, Model, Msg, Events, R, RP = never>(
+function prerender<Name extends string, Props, Model, Msg, Events, R, RP = never>(
   component: Component.Members<Name, Props, Model, Msg, Events, R, Pdf.Elements, any>,
   props: Component.PropsInput<Props, never, RP>,
-) =>
-  Renderer.prerender(component, props, { budget: 'Infinity', elements: [Pdf.name] }).pipe(
+) {
+  return Renderer.prerender(component, props, { budget: 'Infinity', elements: [Pdf.name] }).pipe(
     Effect.filterOrFail(
       (result) => result.failures.length === 0,
       (result) => new RenderError({ failures: result.failures }),
     ),
     Effect.map((result) => result.nodes),
   );
+}
 
-const rendered = (view: (h: Pdf.H<never>) => View.Content<never>) =>
-  Effect.map(prerender(Pdf.template({ name: 'Render' }).make({ view }), {}), inner);
+function rendered(view: (h: Pdf.H<never>) => View.Content<never>) {
+  return Effect.map(prerender(Pdf.template({ name: 'Render' }).make({ view }), {}), inner);
+}
 
-const resolver = (images: ImageLoader, fonts: FontLoader): Resolver<RenderError | AssetError> => ({
-  view: Effect.fnUntraced(function* (dynamic, page, sheet) {
-    const output = yield* Effect.sync(() => dynamic.render(page));
-    const nodes = yield* rendered((h) => h.view.children(output as Pdf.NoTextInput<never>));
-    yield* fonts.loadFor(nodes);
-    return yield* images.nodes(
-      children(nodes, 'view', dynamic.parent),
-      sheet.scope.container.width,
-    );
-  }),
-  text: Effect.fnUntraced(function* (dynamic, page, sheet) {
-    const output = yield* Effect.sync(() => dynamic.render(page));
-    const nodes = yield* rendered((h) => h.text.children(output as View.Input<never>));
-    yield* fonts.loadFor(nodes);
-    return yield* images.phrases(
-      content(nodes, 'text', dynamic.parent),
-      sheet.scope.container.width,
-    );
-  }),
-});
+function resolver(images: ImageLoader, fonts: FontLoader): Resolver<RenderError | AssetError> {
+  return {
+    view: Effect.fnUntraced(function* (dynamic, page, sheet) {
+      const output = yield* Effect.sync(() => dynamic.render(page));
+      const nodes = yield* rendered((h) => h.view.children(output as Pdf.NoTextInput<never>));
+      yield* fonts.loadFor(nodes);
+      return yield* images.nodes(
+        children(nodes, 'view', dynamic.parent),
+        sheet.scope.container.width,
+      );
+    }),
+    text: Effect.fnUntraced(function* (dynamic, page, sheet) {
+      const output = yield* Effect.sync(() => dynamic.render(page));
+      const nodes = yield* rendered((h) => h.text.children(output as View.Input<never>));
+      yield* fonts.loadFor(nodes);
+      return yield* images.phrases(
+        content(nodes, 'text', dynamic.parent),
+        sheet.scope.container.width,
+      );
+    }),
+  };
+}
 
 /**
  * Renders a template with its props to a PDF file.

@@ -7,34 +7,36 @@ import { styles as values } from './styles.ts';
 
 const styles = StyleSheet.create(values);
 
-export const ObjectFit = () => (
-  <Document {...metadata}>
-    <Page style={styles.page}>
-      <Text style={styles.title}>Object Fit</Text>
-      <Text style={styles.subtitle}>Demonstrating contain, cover, and none modes</Text>
+export function ObjectFit() {
+  return (
+    <Document {...metadata}>
+      <Page style={styles.page}>
+        <Text style={styles.title}>Object Fit</Text>
+        <Text style={styles.subtitle}>Demonstrating contain, cover, and none modes</Text>
 
-      <View style={styles.row}>
-        <View style={styles.card}>
-          <Text style={styles.label}>Contain</Text>
-          <View style={styles.imageContainer}>
-            <Image src={images.landscape} style={[styles.image, { objectFit: 'contain' }]} />
+        <View style={styles.row}>
+          <View style={styles.card}>
+            <Text style={styles.label}>Contain</Text>
+            <View style={styles.imageContainer}>
+              <Image src={images.landscape} style={[styles.image, { objectFit: 'contain' }]} />
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.label}>Cover</Text>
+            <View style={styles.imageContainer}>
+              <Image src={images.landscape} style={[styles.image, { objectFit: 'cover' }]} />
+            </View>
           </View>
         </View>
 
-        <View style={styles.card}>
-          <Text style={styles.label}>Cover</Text>
+        <View style={styles.cardFull}>
+          <Text style={styles.label}>None</Text>
           <View style={styles.imageContainer}>
-            <Image src={images.landscape} style={[styles.image, { objectFit: 'cover' }]} />
+            <Image src={images.landscape} style={[styles.image, { objectFit: 'none' }]} />
           </View>
         </View>
-      </View>
-
-      <View style={styles.cardFull}>
-        <Text style={styles.label}>None</Text>
-        <View style={styles.imageContainer}>
-          <Image src={images.landscape} style={[styles.image, { objectFit: 'none' }]} />
-        </View>
-      </View>
-    </Page>
-  </Document>
-);
+      </Page>
+    </Document>
+  );
+}

@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 
-const dataUrl = (name: string, type: string) =>
-  `data:font/${type};base64,${readFileSync(new URL(`./fonts/${name}`, import.meta.url)).toString('base64')}`;
+function dataUrl(name: string, type: string) {
+  return `data:font/${type};base64,${readFileSync(new URL(`./fonts/${name}`, import.meta.url)).toString('base64')}`;
+}
 
 export const fonts = {
   'Noto Sans': {

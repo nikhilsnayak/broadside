@@ -83,14 +83,15 @@ const propertyName = memoize((name) =>
     .replace(/^ms-/u, '-ms-'),
 );
 
-const written = (name: string, value: string | number): string =>
-  typeof value === 'number'
+function written(name: string, value: string | number): string {
+  return typeof value === 'number'
     ? value === 0 || unitless.has(name)
       ? String(value)
       : `${value}px`
     : value.trim();
+}
 
-const split = (text: string): Array<string> => {
+function split(text: string): Array<string> {
   const out: Array<string> = [];
   let depth = 0;
   let quote: string | undefined;
@@ -114,9 +115,9 @@ const split = (text: string): Array<string> => {
   }
   out.push(text.slice(start));
   return out;
-};
+}
 
-export const parse = (text: string | undefined): Map<string, string> => {
+export function parse(text: string | undefined): Map<string, string> {
   const out = new Map<string, string>();
   for (const piece of split(text ?? '')) {
     const declaration = piece.trim();
@@ -129,15 +130,16 @@ export const parse = (text: string | undefined): Map<string, string> => {
     }
   }
   return out;
-};
+}
 
-export const join = (declarations: ReadonlyMap<string, string>): string | undefined =>
-  declarations.size === 0 ? undefined : [...declarations.values()].join(';');
+export function join(declarations: ReadonlyMap<string, string>): string | undefined {
+  return declarations.size === 0 ? undefined : [...declarations.values()].join(';');
+}
 
-export const merge = (
+export function merge(
   current: string | undefined,
   style: Readonly<Record<string, string | number | false | null | undefined>>,
-): string | undefined => {
+): string | undefined {
   const declarations = parse(current);
   for (const [name, value] of Object.entries(style)) {
     const property = propertyName(name);
@@ -148,9 +150,9 @@ export const merge = (
     }
   }
   return join(declarations);
-};
+}
 
-export const tokens = (value: string): ReadonlyArray<string> => {
+export function tokens(value: string): ReadonlyArray<string> {
   const out: Array<string> = [];
   let token = '';
   let depth = 0;
@@ -170,4 +172,4 @@ export const tokens = (value: string): ReadonlyArray<string> => {
     }
   }
   return token === '' ? out : [...out, token];
-};
+}

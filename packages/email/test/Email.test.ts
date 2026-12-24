@@ -7,14 +7,15 @@ import * as Renderer from 'effect/ui/Renderer';
 
 type View = (h: Email.H<never>) => View.Content<never, never>;
 
-const render = (view: View) =>
-  Renderer.prerender(
+function render(view: View) {
+  return Renderer.prerender(
     Email.template({ name: 'Probe' }).make({
       view,
     }),
     {},
     { budget: 0, elements: [Email.name] },
   );
+}
 
 const rootOf = Effect.fnUntraced(function* (view: View) {
   const { nodes } = yield* render(view);

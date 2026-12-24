@@ -6,7 +6,7 @@ import type { Laid, LaidPage } from './layout.ts';
 import type { OutlineEntry } from './tree.ts';
 import type { OutlineItem } from './writer.ts';
 
-export const outlineOf = (pages: ReadonlyArray<LaidPage>): ReadonlyArray<OutlineItem> => {
+export function outlineOf(pages: ReadonlyArray<LaidPage>): ReadonlyArray<OutlineItem> {
   const roots: Array<OutlineItem> = [];
   const added = new Map<OutlineEntry, Array<OutlineItem>>();
   const add = (entry: OutlineEntry, laid: Laid, page: number, height: number) => {
@@ -50,4 +50,4 @@ export const outlineOf = (pages: ReadonlyArray<LaidPage>): ReadonlyArray<Outline
   };
   pages.forEach((page, index) => walk(page, index, page.box.height));
   return roots;
-};
+}

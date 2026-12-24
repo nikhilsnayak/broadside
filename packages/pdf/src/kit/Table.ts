@@ -124,14 +124,14 @@ const items = { center: 'center', right: 'flex-end' } as const;
  * @category components
  * @since 0.1.0
  */
-export const Table = <
+export function Table<
   Msg,
   const Cols extends Columns,
   const Rows extends ReadonlyArray<TableRow<NoInfer<Cols>, Msg, unknown>>,
 >(
   h: Pick<Pdf.Tags<Msg>, 'view' | 'text'>,
   options: { readonly props: TableProps<Cols, Rows> },
-): Pdf.Element<Msg, View.Requirements<Rows[number][number]>, 'view', Pdf.ViewProps> => {
+): Pdf.Element<Msg, View.Requirements<Rows[number][number]>, 'view', Pdf.ViewProps> {
   const { columns, rows, headerStyle, rowStyle, cellStyle } = options.props;
   const cell = (column: Column, content: TableCell<Msg, unknown>) =>
     h.view
@@ -162,4 +162,4 @@ export const Table = <
         .children(...columns.map((column, at) => cell(column, row[at] ?? ''))),
     ),
   ) as Pdf.Element<Msg, View.Requirements<Rows[number][number]>, 'view', Pdf.ViewProps>;
-};
+}

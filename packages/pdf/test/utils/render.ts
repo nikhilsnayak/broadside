@@ -15,13 +15,17 @@ export const fixed = {
   producer: 'test',
 } as const;
 
-export const latin1 = (bytes: Uint8Array) =>
-  Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
+export function latin1(bytes: Uint8Array) {
+  return Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
+}
 
-export const template = (view: Template) => Pdf.template({ name: 'Template' }).make({ view });
+export function template(view: Template) {
+  return Pdf.template({ name: 'Template' }).make({ view });
+}
 
-export const render = (view: Template, options: PdfRender.Options = { compress: false }) =>
-  PdfRender.render(template(view), {}, options).pipe(Effect.map(latin1));
+export function render(view: Template, options: PdfRender.Options = { compress: false }) {
+  return PdfRender.render(template(view), {}, options).pipe(Effect.map(latin1));
+}
 
 export const drawsTheSame = Effect.fnUntraced(function* <E1, R1, E2, R2>(
   actual: Effect.Effect<string, E1, R1>,

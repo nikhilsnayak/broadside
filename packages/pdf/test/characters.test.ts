@@ -8,31 +8,36 @@ import * as Effect from 'effect/Effect';
 import { drawsTheSame, render } from './utils/render.ts';
 import type { Template } from './utils/render.ts';
 
-const draw = (style: Pdf.Style, text: string) =>
-  render((h) => h.document.children(h.page.children(h.text.style(style).children(text))));
+function draw(style: Pdf.Style, text: string) {
+  return render((h) => h.document.children(h.page.children(h.text.style(style).children(text))));
+}
 
-const file = (name: string) =>
-  Effect.promise(async () =>
+function file(name: string) {
+  return Effect.promise(async () =>
     Uint8Array.from(await readFile(new URL(`./fixtures/fonts/${name}`, import.meta.url))),
   );
+}
 const notoSans = file('NotoSans-Regular.ttf');
 const roboto = file('Roboto-Regular.ttf');
 
-const baseFonts = (pdf: string) =>
-  Array.from(
+function baseFonts(pdf: string) {
+  return Array.from(
     pdf.matchAll(/\/Subtype \/Type[01]\n\/BaseFont \/(?:\w+\+)?(\S+)/gu),
     ([, name]) => name,
   );
+}
 
-const codes = (pdf: string) =>
-  Array.from(pdf.matchAll(/<([0-9a-f]*)>/gu), ([, hex]) => hex).join('');
+function codes(pdf: string) {
+  return Array.from(pdf.matchAll(/<([0-9a-f]*)>/gu), ([, hex]) => hex).join('');
+}
 
-const below = (text: string) =>
-  render((h) =>
+function below(text: string) {
+  return render((h) =>
     h.document.children(
       h.page.children(h.text(text), h.view.props({ bookmark: { title: 'Below' } }).children()),
     ),
   ).pipe(Effect.map((pdf) => pdf.match(/\/XYZ [^\]]+/u)?.[0]));
+}
 
 describe('currency symbols the standard fonts lack', () => {
   it.effect('are drawn in the face that matches the text', () =>

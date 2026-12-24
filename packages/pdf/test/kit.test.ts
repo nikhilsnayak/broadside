@@ -9,12 +9,13 @@ import type * as View from 'effect/ui/View';
 
 import { fixed, latin1, render } from './utils/render.ts';
 
-const drawn = (pdf: string) =>
-  Array.from(pdf.matchAll(/\nstream\n([\s\S]*?)\nendstream/g), ([, content = '']) =>
+function drawn(pdf: string) {
+  return Array.from(pdf.matchAll(/\nstream\n([\s\S]*?)\nendstream/g), ([, content = '']) =>
     Array.from(content.matchAll(/<([0-9a-f]+)>/g), ([, hex = '']) =>
       Buffer.from(hex, 'hex').toString('latin1'),
     ).join(''),
   );
+}
 
 type Same<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;

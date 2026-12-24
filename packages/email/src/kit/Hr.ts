@@ -11,7 +11,7 @@ import * as View from 'effect/ui/View';
 import type * as Email from '../Email.ts';
 import { join, parse } from '../internal/style.ts';
 
-const withBorderColor = (style: string): string | undefined => {
+function withBorderColor(style: string): string | undefined {
   const declarations = parse(style);
   if (declarations.has('border-color')) {
     return style;
@@ -24,7 +24,7 @@ const withBorderColor = (style: string): string | undefined => {
     out.set(property, declaration);
   }
   return join(out);
-};
+}
 
 /**
  * A horizontal rule: an `<hr>` drawn as a 1px `#eaeaea` top border across
@@ -62,8 +62,8 @@ const withBorderColor = (style: string): string | undefined => {
  * @category components
  * @since 0.1.0
  */
-export const Hr = <Msg>(h: Pick<Email.Tags<Msg>, 'hr'>): Email.VoidElement<Msg, never, 'hr'> =>
-  h.hr
+export function Hr<Msg>(h: Pick<Email.Tags<Msg>, 'hr'>): Email.VoidElement<Msg, never, 'hr'> {
+  return h.hr
     .style({
       width: '100%',
       border: 'none',
@@ -76,3 +76,4 @@ export const Hr = <Msg>(h: Pick<Email.Tags<Msg>, 'hr'>): Email.VoidElement<Msg, 
         elementAttrs: { ...attrs, ...(written === undefined ? {} : { style: written }) },
       });
     });
+}

@@ -24,10 +24,11 @@ const builtIn = fontResolver(new Map());
 
 const currency = /(?![$¢-¥€])\p{Sc}/u;
 
-const hasCurrency = (nodes: ReadonlyArray<Renderer.ServerNode>): boolean =>
-  nodes.some((node) =>
+function hasCurrency(nodes: ReadonlyArray<Renderer.ServerNode>): boolean {
+  return nodes.some((node) =>
     node._tag === 'Text' ? currency.test(node.text) : hasCurrency(node.children),
   );
+}
 
 export interface FontLoader {
   readonly stack: FontStack;
@@ -78,7 +79,7 @@ export const fontParser: Effect.Effect<ParseFont> = Effect.map(
         : Effect.fail(unsupportedFont(family)),
 );
 
-export const failingWith = (font: Font, error: (cause: unknown) => AssetError): Font => {
+export function failingWith(font: Font, error: (cause: unknown) => AssetError): Font {
   const attempt =
     <Args extends ReadonlyArray<unknown>, A>(read: (...args: Args) => A) =>
     (...args: Args): A =>
@@ -96,4 +97,4 @@ export const failingWith = (font: Font, error: (cause: unknown) => AssetError): 
       return { encode: attempt(encode), objects: attempt(objects) };
     }),
   };
-};
+}

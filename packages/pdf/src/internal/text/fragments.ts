@@ -26,7 +26,7 @@ export interface InlineAttachment {
   readonly image: LoadedImage;
 }
 
-const transformText = (text: string, transformation: string | undefined) => {
+function transformText(text: string, transformation: string | undefined) {
   switch (transformation) {
     case 'uppercase':
       return text.toUpperCase();
@@ -39,17 +39,18 @@ const transformText = (text: string, transformation: string | undefined) => {
     default:
       return text;
   }
-};
+}
 
 const ignorable = /(?!\u00ad)[\u2028\u2029\p{Default_Ignorable_Code_Point}]/gu;
 
-const ignoreChars = (fragments: ReadonlyArray<Fragment>): ReadonlyArray<Fragment> =>
-  fragments.map(({ string, attributes }) => ({
+function ignoreChars(fragments: ReadonlyArray<Fragment>): ReadonlyArray<Fragment> {
+  return fragments.map(({ string, attributes }) => ({
     attributes,
     string: string.replace(ignorable, (char) =>
       attributes.font?.some((font) => font.hasGlyph(char.codePointAt(0) ?? 0)) ? char : '',
     ),
   }));
+}
 
 const sequence = String.raw`(?:\p{Emoji}\uFE0F\u20E3?|\p{Emoji_Modifier_Base}\p{Emoji_Modifier}?|\p{Emoji_Presentation})`;
 const tags = String.raw`\u{E0061}-\u{E007A}`;
@@ -58,8 +59,8 @@ const emoji = new RegExp(
   'gu',
 );
 
-const splitEmojis = (fragments: ReadonlyArray<Fragment>): ReadonlyArray<Fragment> =>
-  fragments.flatMap((fragment) => {
+function splitEmojis(fragments: ReadonlyArray<Fragment>): ReadonlyArray<Fragment> {
+  return fragments.flatMap((fragment) => {
     const parts: Array<Fragment> = [];
     let last = 0;
     for (const match of fragment.string.matchAll(emoji)) {
@@ -72,20 +73,21 @@ const splitEmojis = (fragments: ReadonlyArray<Fragment>): ReadonlyArray<Fragment
     }
     return parts;
   });
+}
 
-const points = (value: number | string | undefined) =>
-  typeof value === 'number' ? value : undefined;
+function points(value: number | string | undefined) {
+  return typeof value === 'number' ? value : undefined;
+}
 
-const decorated = (decoration: string | undefined, line: string) =>
-  decoration === line ||
-  decoration === 'underline line-through' ||
-  decoration === 'line-through underline';
+function decorated(decoration: string | undefined, line: string) {
+  return (
+    decoration === line ||
+    decoration === 'underline line-through' ||
+    decoration === 'line-through underline'
+  );
+}
 
-const fragmentsOf = (
-  inline: Inline,
-  fontStack: FontStack,
-  level: number,
-): ReadonlyArray<Fragment> => {
+function fragmentsOf(inline: Inline, fontStack: FontStack, level: number): ReadonlyArray<Fragment> {
   const { style } = inline;
   const color = style.color ?? black;
   const weight = style.fontWeight;
@@ -131,11 +133,14 @@ const fragmentsOf = (
     }
     return fragmentsOf(child, fontStack, level + 1);
   });
-};
+}
 
-export const fragments = (
+export function fragments(
   inline: Inline,
   fontStack: FontStack,
   missingCharacter: string | undefined,
-): ReadonlyArray<Fragment> =>
-  splitEmojis(ignoreChars(coverFragments(fragmentsOf(inline, fontStack, 0), missingCharacter)));
+): ReadonlyArray<Fragment> {
+  return splitEmojis(
+    ignoreChars(coverFragments(fragmentsOf(inline, fontStack, 0), missingCharacter)),
+  );
+}

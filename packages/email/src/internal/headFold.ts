@@ -27,19 +27,21 @@ interface Folded<H> {
   readonly slots: ReadonlyMap<string, Slot>;
 }
 
-const pathOf = (tree: Head.Tree<unknown>): string => tree.path ?? '';
+function pathOf(tree: Head.Tree<unknown>): string {
+  return tree.path ?? '';
+}
 
-const byPath = (a: Head.Tree<unknown>, b: Head.Tree<unknown>): number => {
+function byPath(a: Head.Tree<unknown>, b: Head.Tree<unknown>): number {
   const x = pathOf(a);
   const y = pathOf(b);
   return x < y ? -1 : x > y ? 1 : 0;
-};
+}
 
-export const fold = <E, H>(
+export function fold<E, H>(
   tree: Head.Tree<E>,
   folding: Folding<E, H>,
   onConflict: ((slot: string, paths: ReadonlyArray<string>) => void) | undefined,
-): H => {
+): H {
   const nothing: Folded<H> = {
     head: folding.combine({ entries: [], children: [] }, [], new Set()),
     slots: new Map(),
@@ -129,4 +131,4 @@ export const fold = <E, H>(
     }
   }
   return root.head;
-};
+}

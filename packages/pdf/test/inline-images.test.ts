@@ -18,11 +18,13 @@ const assets = Layer.succeed(PdfAssets.Assets, {
     ),
 });
 
-const page = (h: Pdf.H<never>) =>
-  h.page.props({ size: [200, 300] }).style({ padding: 20, fontSize: 10 });
+function page(h: Pdf.H<never>) {
+  return h.page.props({ size: [200, 300] }).style({ padding: 20, fontSize: 10 });
+}
 
-const img = (h: Pdf.H<never>, name: string, style: Pdf.Style = {}) =>
-  h.image.props({ src: `https://img.test/${name}` }).style(style);
+function img(h: Pdf.H<never>, name: string, style: Pdf.Style = {}) {
+  return h.image.props({ src: `https://img.test/${name}` }).style(style);
+}
 
 describe("react-pdf 4.9.2's images inside text", () => {
   it.effect('sit on the baseline, sized by their style or the font size', () =>

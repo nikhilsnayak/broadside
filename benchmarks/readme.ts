@@ -24,37 +24,44 @@ export interface Results {
   };
 }
 
-const value = (unit: Comparison['unit'], amount: number) =>
-  unit === 'kB'
+function value(unit: Comparison['unit'], amount: number) {
+  return unit === 'kB'
     ? `${amount.toFixed(1)} kB`
     : `${amount < 10 ? amount.toFixed(2) : amount.toFixed(0)} ms`;
+}
 
-const ranged = (unit: Comparison['unit'], { median, low, high }: Spread) =>
-  low === high
+function ranged(unit: Comparison['unit'], { median, low, high }: Spread) {
+  return low === high
     ? value(unit, median)
     : `${value(unit, median)} (${value(unit, low).replace(/ \w+$/u, '')}–${value(unit, high)})`;
+}
 
-const better = (unit: Comparison['unit']) => (unit === 'kB' ? 'smaller' : 'faster');
-const worse = (unit: Comparison['unit']) => (unit === 'kB' ? 'larger' : 'slower');
+function better(unit: Comparison['unit']) {
+  return unit === 'kB' ? 'smaller' : 'faster';
+}
+function worse(unit: Comparison['unit']) {
+  return unit === 'kB' ? 'larger' : 'slower';
+}
 
-const outcome = ({ unit, broadside, against }: Comparison) => {
+function outcome({ unit, broadside, against }: Comparison) {
   const result = verdict(broadside, against);
   return result === 'tie'
     ? 'tie'
     : result === 'faster'
       ? `${(against.median / broadside.median).toFixed(1)}× ${better(unit)}`
       : `${(broadside.median / against.median).toFixed(1)}× ${worse(unit)}`;
-};
+}
 
-const table = (head: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>) =>
-  [head, head.map(() => '---'), ...rows].map((row) => `| ${row.join(' | ')} |`).join('\n');
+function table(head: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>) {
+  return [head, head.map(() => '---'), ...rows].map((row) => `| ${row.join(' | ')} |`).join('\n');
+}
 
 const packages = [
   { title: 'Email', original: 'react-email' },
   { title: 'PDF', original: 'react-pdf' },
 ] as const;
 
-const summaryOf = (results: Results, original: string) => {
+function summaryOf(results: Results, original: string) {
   const of = <A extends Comparison>(comparisons: ReadonlyArray<A>) =>
     comparisons.filter((comparison) => comparison.original === original);
   const rows = [
@@ -77,9 +84,9 @@ const summaryOf = (results: Results, original: string) => {
       outcome(comparison),
     ]),
   );
-};
+}
 
-const detailsOf = (results: Results, original: string) => {
+function detailsOf(results: Results, original: string) {
   const of = <A extends Comparison>(comparisons: ReadonlyArray<A>) =>
     comparisons.filter((comparison) => comparison.original === original);
   return table(
@@ -101,9 +108,9 @@ const detailsOf = (results: Results, original: string) => {
       ]),
     ],
   );
-};
+}
 
-export const markdown = (results: Results) => {
+export function markdown(results: Results) {
   const totals = results.coldStart.added.map(
     (comparison) => `${value('ms', comparison.total.median)} for ${comparison.measure}`,
   );
@@ -122,4 +129,4 @@ ${packages.map(({ title, original }) => `#### ${title}\n\n${detailsOf(results, o
 Cold start of effect/ui alone: ${ranged('ms', results.coldStart.baseline)}.
 
 </details>`;
-};
+}

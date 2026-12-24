@@ -6,18 +6,21 @@ import { metadata } from '../shared/metadata.ts';
 import { experienceData, type Layout, skills } from './data.ts';
 import { styles } from './styles.ts';
 
-const title = (h: Pdf.H<never>, text: string) => h.text.style(styles.title).children(text);
+function title(h: Pdf.H<never>, text: string) {
+  return h.text.style(styles.title).children(text);
+}
 
-const item = (h: Pdf.H<never>, text: string) =>
-  h.view
+function item(h: Pdf.H<never>, text: string) {
+  return h.view
     .style(styles.item)
     .children(
       h.text.style(styles.bulletPoint).children('•'),
       h.text.style(styles.itemContent).children(text),
     );
+}
 
-const header = (h: Pdf.H<never>) =>
-  h.view
+function header(h: Pdf.H<never>) {
+  return h.view
     .style(styles.header)
     .children(
       h.view
@@ -35,9 +38,10 @@ const header = (h: Pdf.H<never>) =>
             .children('rowan@example.com'),
         ),
     );
+}
 
-const education = (h: Pdf.H<never>) =>
-  h.view
+function education(h: Pdf.H<never>) {
+  return h.view
     .style(styles.education)
     .children(
       title(h, 'Education'),
@@ -45,21 +49,24 @@ const education = (h: Pdf.H<never>) =>
       h.text.style(styles.degree).children('Starward Master'),
       h.text.style(styles.candidate).children('A long, long time ago'),
     );
+}
 
-const skillEntry = (h: Pdf.H<never>, name: string, entries: ReadonlyArray<string>) =>
-  h.view.children(
+function skillEntry(h: Pdf.H<never>, name: string, entries: ReadonlyArray<string>) {
+  return h.view.children(
     h.text.style(styles.skillTitle).children(name),
     ...entries.map((entry) => item(h, entry)),
   );
+}
 
-const skillSection = (h: Pdf.H<never>) =>
-  h.view.children(title(h, 'Skills'), skillEntry(h, 'Combat Abilities', skills));
+function skillSection(h: Pdf.H<never>) {
+  return h.view.children(title(h, 'Skills'), skillEntry(h, 'Combat Abilities', skills));
+}
 
-const experienceEntry = (
+function experienceEntry(
   h: Pdf.H<never>,
   { company, date, details, position }: (typeof experienceData)[number],
-) =>
-  h.view
+) {
+  return h.view
     .style(styles.entryContainer)
     .children(
       h.view
@@ -72,15 +79,17 @@ const experienceEntry = (
         ),
       ...details.map((detail) => item(h, detail)),
     );
+}
 
-const experience = (h: Pdf.H<never>, layout: Layout) =>
-  h.view
+function experience(h: Pdf.H<never>, layout: Layout) {
+  return h.view
     .style(styles.experience)
     .style(layout === 'narrow' ? styles.experienceNarrow : {})
     .children(title(h, 'Experience'), ...experienceData.map((entry) => experienceEntry(h, entry)));
+}
 
-const resumePage = (h: Pdf.H<never>, size: Pdf.PageSize, layout: Layout) =>
-  h.page
+function resumePage(h: Pdf.H<never>, size: Pdf.PageSize, layout: Layout) {
+  return h.page
     .props({ size, orientation: layout === 'landscape' ? 'landscape' : 'portrait' })
     .style(styles.page)
     .children(
@@ -105,6 +114,7 @@ const resumePage = (h: Pdf.H<never>, size: Pdf.PageSize, layout: Layout) =>
         .style(layout === 'landscape' ? styles.footerLandscape : {})
         .children('This IS the candidate you are looking for'),
     );
+}
 
 export const Resume = Pdf.template({ name: 'Resume' }).make({
   view: (h) =>

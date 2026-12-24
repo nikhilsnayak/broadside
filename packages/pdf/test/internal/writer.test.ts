@@ -667,17 +667,21 @@ const reactPdf = {
 const creationDate = new Date(Date.UTC(2026, 0, 2, 3, 4, 5));
 const info: Info = { Producer: 'test', Creator: 'test', CreationDate: creationDate };
 
-const emptyPage = (size: Page['size']): Page => ({ size, content: ['q', 'q', 'Q', 'Q'] });
+function emptyPage(size: Page['size']): Page {
+  return { size, content: ['q', 'q', 'Q', 'Q'] };
+}
 const a4 = emptyPage([Math.fround(595.28), Math.fround(841.89)]);
 
-const writeText = (document: Partial<Document>) =>
-  write({ info, pages: [a4], ...document }, { compress: false }).pipe(Effect.map(latin1));
+function writeText(document: Partial<Document>) {
+  return write({ info, pages: [a4], ...document }, { compress: false }).pipe(Effect.map(latin1));
+}
 
-const inflate = (bytes: Uint8Array<ArrayBuffer>) =>
-  Effect.promise(async () => {
+function inflate(bytes: Uint8Array<ArrayBuffer>) {
+  return Effect.promise(async () => {
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
     return latin1(new Uint8Array(await new Response(stream).arrayBuffer()));
   });
+}
 
 describe("react-pdf 4.9.2's output, for empty pages drawn as react-pdf draws them", () => {
   it.effect('a blank page', () =>

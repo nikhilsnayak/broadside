@@ -10,14 +10,17 @@ import { owned, reasonOf } from './bytes.ts';
 import type { Font, FontProgram, Glyph } from './font.ts';
 import { latin1, PdfRef, PdfString } from './object.ts';
 
-const hex = (value: number) => value.toString(16).padStart(4, '0');
+function hex(value: number) {
+  return value.toString(16).padStart(4, '0');
+}
 
-const utf16 = (codePoint: number) =>
-  Array.from({ length: codePoint > 0xffff ? 2 : 1 }, (_, index) =>
+function utf16(codePoint: number) {
+  return Array.from({ length: codePoint > 0xffff ? 2 : 1 }, (_, index) =>
     hex(String.fromCodePoint(codePoint).charCodeAt(index)),
   );
+}
 
-const toUnicode = (unicode: ReadonlyArray<ReadonlyArray<number>>) => {
+function toUnicode(unicode: ReadonlyArray<ReadonlyArray<number>>) {
   const entries = unicode.map((codePoints) => `<${codePoints.flatMap(utf16).join(' ')}>`);
   const ranges = Array.from({ length: Math.ceil(entries.length / 256) }, (_, chunk) => {
     const start = chunk * 256;
@@ -45,7 +48,7 @@ CMapName currentdict /CMap defineresource pop
 end
 end
 `;
-};
+}
 
 interface Table {
   readonly offset: number;
@@ -59,7 +62,7 @@ export interface EmbeddableFont extends fontkit.Font {
   readonly head: { readonly macStyle: { readonly italic: boolean } };
 }
 
-const flagsOf = (font: EmbeddableFont) => {
+function flagsOf(font: EmbeddableFont) {
   const familyClass = (font['OS/2']?.sFamilyClass ?? 0) >> 8;
   return (
     (font.post.isFixedPitch ? 1 : 0) |
@@ -68,9 +71,9 @@ const flagsOf = (font: EmbeddableFont) => {
     (familyClass === 10 ? 1 << 3 : 0) |
     (font.head.macStyle.italic ? 1 << 6 : 0)
   );
-};
+}
 
-const program = (font: EmbeddableFont, name: string, id: string): FontProgram => {
+function program(font: EmbeddableFont, name: string, id: string): FontProgram {
   const scale = 1000 / font.unitsPerEm;
   const subset = font.createSubset();
   const widths = [font.getGlyph(0).advanceWidth * scale];
@@ -146,15 +149,17 @@ const program = (font: EmbeddableFont, name: string, id: string): FontProgram =>
       ];
     },
   };
-};
+}
 
-const glyphOf = ({ id, codePoints, advanceWidth }: fontkit.Glyph): Glyph => ({
-  id,
-  codePoints,
-  advanceWidth,
-});
+function glyphOf({ id, codePoints, advanceWidth }: fontkit.Glyph): Glyph {
+  return {
+    id,
+    codePoints,
+    advanceWidth,
+  };
+}
 
-export const embeddedFont = (font: EmbeddableFont, family: string): Font => {
+export function embeddedFont(font: EmbeddableFont, family: string): Font {
   const name = font.postscriptName || family;
   return {
     ascent: font.ascent,
@@ -181,20 +186,23 @@ export const embeddedFont = (font: EmbeddableFont, family: string): Font => {
     },
     program: (id) => program(font, name, id),
   };
-};
+}
 
 const outlines = ['glyf', 'CFF '];
 
-export const unsupportedFont = (family: string) =>
-  new UnsupportedError({
+export function unsupportedFont(family: string) {
+  return new UnsupportedError({
     message: `the font for "${family}" isn't a TrueType, OpenType or WOFF file with TrueType or CFF outlines`,
   });
+}
 
-export const corruptFont = (family: string) => (cause: unknown) =>
-  new CorruptError({
-    message: `the font for "${family}" can't be read: ${reasonOf(cause)}`,
-    cause,
-  });
+export function corruptFont(family: string) {
+  return (cause: unknown) =>
+    new CorruptError({
+      message: `the font for "${family}" can't be read: ${reasonOf(cause)}`,
+      cause,
+    });
+}
 
 export const parseEmbedded = Effect.fnUntraced(function* (
   create: typeof fontkit.create,

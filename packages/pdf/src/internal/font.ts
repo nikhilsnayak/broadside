@@ -112,7 +112,9 @@ const winAnsi: Readonly<Record<number, number>> = {
   8722: 150,
 };
 
-const outputCode = (codePoint: number) => winAnsi[codePoint] || codePoint;
+function outputCode(codePoint: number) {
+  return winAnsi[codePoint] || codePoint;
+}
 
 const characters: ReadonlyArray<string> = [
   ...Array.from({ length: 32 }, () => '.notdef'),
@@ -140,12 +142,15 @@ const characters: ReadonlyArray<string> = [
 
 const descents = { Times: -220, Courier: -230, Helvetica: -200 } as const;
 
-const family = (name: string) =>
-  name.startsWith('Times') ? 'Times' : name.startsWith('Courier') ? 'Courier' : 'Helvetica';
+function family(name: string) {
+  return name.startsWith('Times') ? 'Times' : name.startsWith('Courier') ? 'Courier' : 'Helvetica';
+}
 
-const codePointsOf = (text: string) => Array.from(text, (char) => char.codePointAt(0) ?? 0);
+function codePointsOf(text: string) {
+  return Array.from(text, (char) => char.codePointAt(0) ?? 0);
+}
 
-const standard = (metrics: Metrics): Font => {
+function standard(metrics: Metrics): Font {
   const names = metrics.glyphNames.split(' ');
   const widths = new Map(names.map((name, index) => [name, metrics.glyphWidths[index] ?? 0]));
   const kerning = new Map<string, number>();
@@ -218,7 +223,7 @@ const standard = (metrics: Metrics): Font => {
       ],
     }),
   };
-};
+}
 
 const metrics = {
   Courier: courier,
@@ -239,14 +244,14 @@ export type StandardFontName = keyof typeof metrics;
 
 const built = new Map<StandardFontName, Font>();
 
-export const standardFont = (name: StandardFontName): Font => {
+export function standardFont(name: StandardFontName): Font {
   let font = built.get(name);
   if (font === undefined) {
     font = standard(metrics[name]);
     built.set(name, font);
   }
   return font;
-};
+}
 
 export interface Face {
   readonly font: () => Font;
@@ -254,21 +259,23 @@ export interface Face {
   readonly weight: number;
 }
 
-const variants = (
+function variants(
   regular: StandardFontName,
   bold: StandardFontName,
   italic: StandardFontName,
   boldItalic: StandardFontName,
-): ReadonlyArray<Face> => [
-  { font: () => standardFont(regular), style: 'normal', weight: 400 },
-  { font: () => standardFont(bold), style: 'normal', weight: 700 },
-  { font: () => standardFont(italic), style: 'italic', weight: 400 },
-  { font: () => standardFont(boldItalic), style: 'italic', weight: 700 },
-];
+): ReadonlyArray<Face> {
+  return [
+    { font: () => standardFont(regular), style: 'normal', weight: 400 },
+    { font: () => standardFont(bold), style: 'normal', weight: 700 },
+    { font: () => standardFont(italic), style: 'italic', weight: 400 },
+    { font: () => standardFont(boldItalic), style: 'italic', weight: 700 },
+  ];
+}
 
-const single = (name: StandardFontName): ReadonlyArray<Face> => [
-  { font: () => standardFont(name), style: 'normal', weight: 400 },
-];
+function single(name: StandardFontName): ReadonlyArray<Face> {
+  return [{ font: () => standardFont(name), style: 'normal', weight: 400 }];
+}
 
 const standardFamilies: Readonly<Record<string, ReadonlyArray<Face>>> = {
   Helvetica: variants('Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'Helvetica-BoldOblique'),
@@ -285,7 +292,9 @@ const standardFamilies: Readonly<Record<string, ReadonlyArray<Face>>> = {
   'Times-BoldItalic': single('Times-BoldItalic'),
 };
 
-const byWeight = (a: Face, b: Face) => a.weight - b.weight;
+function byWeight(a: Face, b: Face) {
+  return a.weight - b.weight;
+}
 
 export type ResolveFont = (
   family: string,
@@ -293,9 +302,8 @@ export type ResolveFont = (
   style: string | undefined,
 ) => Font;
 
-export const fontResolver =
-  (registered: ReadonlyMap<string, ReadonlyArray<Face>>): ResolveFont =>
-  (family, weight, style) => {
+export function fontResolver(registered: ReadonlyMap<string, ReadonlyArray<Face>>): ResolveFont {
+  return (family, weight, style) => {
     const faces =
       registered.get(family) ??
       (Object.hasOwn(standardFamilies, family) ? standardFamilies[family] : undefined);
@@ -326,5 +334,6 @@ export const fontResolver =
     }
     return found.font();
   };
+}
 
 export const helvetica: Font = standardFont('Helvetica');

@@ -7,7 +7,9 @@ import { fixed, matchesFixture, render } from './utils/render.ts';
 const lorem =
   'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.';
 
-const page = (h: Pdf.H<never>) => h.page.props({ size: [400, 600] }).style({ padding: 20 });
+function page(h: Pdf.H<never>) {
+  return h.page.props({ size: [400, 600] }).style({ padding: 20 });
+}
 
 describe("react-pdf 4.9.2's floats", () => {
   it.effect('left and right floats with text flowing around them', () =>

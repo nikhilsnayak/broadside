@@ -17,11 +17,18 @@ import { vi } from 'vite-plus/test';
 import { dies, fixed, matchesFixture, render } from './utils/render.ts';
 
 const directory = new URL('./fixtures/images/', import.meta.url);
-const bytes = (name: string) => new Uint8Array(readFileSync(new URL(name, directory)));
-const edge = (name: string) =>
-  new Uint8Array(readFileSync(new URL(`./fixtures/edge/${name}`, import.meta.url)));
-const url = (name: string) => `https://img.test/${name}`;
-const base64 = (name: string) => Buffer.from(bytes(name)).toString('base64');
+function bytes(name: string) {
+  return new Uint8Array(readFileSync(new URL(name, directory)));
+}
+function edge(name: string) {
+  return new Uint8Array(readFileSync(new URL(`./fixtures/edge/${name}`, import.meta.url)));
+}
+function url(name: string) {
+  return `https://img.test/${name}`;
+}
+function base64(name: string) {
+  return Buffer.from(bytes(name)).toString('base64');
+}
 
 const assets = Layer.succeed(PdfAssets.Assets, {
   load: ({ uri }) =>
@@ -47,9 +54,12 @@ const jpegs = [
 const fits = ['fill', 'contain', 'cover', 'none', 'scale-down'] as const;
 const box = { width: 60, height: 40, margin: 4, backgroundColor: '#eee' };
 
-const page = (h: Pdf.H<never>) => h.page.props({ size: [400, 600] }).style({ padding: 20 });
-const row = (h: Pdf.H<never>) =>
-  h.view.style({ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' });
+function page(h: Pdf.H<never>) {
+  return h.page.props({ size: [400, 600] }).style({ padding: 20 });
+}
+function row(h: Pdf.H<never>) {
+  return h.view.style({ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' });
+}
 
 describe("react-pdf 4.9.2's images", () => {
   it.effect('every PNG color type, bit depth, transparency and interlacing', () =>

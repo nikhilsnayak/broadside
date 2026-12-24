@@ -27,7 +27,9 @@ export interface PageNumberProps {
   readonly format?: ((page: FinalPageNumbers) => string) | undefined;
 }
 
-const fraction = (page: FinalPageNumbers) => `${page.pageNumber} / ${page.totalPages}`;
+function fraction(page: FinalPageNumbers) {
+  return `${page.pageNumber} / ${page.totalPages}`;
+}
 
 /**
  * A `fixed` `h.text` that writes each page's number, `1 / 3` by default.
@@ -55,13 +57,13 @@ const fraction = (page: FinalPageNumbers) => `${page.pageNumber} / ${page.totalP
  * @category components
  * @since 0.1.0
  */
-export const PageNumber = <Msg>(
+export function PageNumber<Msg>(
   h: Pick<Pdf.Tags<Msg>, 'text'>,
   options: { readonly props?: PageNumberProps | undefined } = {},
-): Pdf.TextElement<Msg> => {
+): Pdf.TextElement<Msg> {
   const format = options.props?.format ?? fraction;
   return h.text.props({
     fixed: true,
     render: (page) => (page._tag === 'Final' ? format(page) : ''),
   });
-};
+}

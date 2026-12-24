@@ -8,4 +8,6 @@ export const orders = Array.from({ length: 40 }, (_, index) => ({
   shipped: index % 3 !== 0,
 }));
 
-export const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+export function money(cents: number) {
+  return `$${(cents / 100).toFixed(2)}`;
+}

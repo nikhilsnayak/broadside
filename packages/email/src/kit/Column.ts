@@ -42,10 +42,11 @@ import type * as Email from '../Email.ts';
  * @category components
  * @since 0.1.0
  */
-export const Column = <Msg>(h: Pick<Email.Tags<Msg>, 'td'>): Email.Element<Msg, never, 'td'> =>
-  h.td.forward((node) => {
+export function Column<Msg>(h: Pick<Email.Tags<Msg>, 'td'>): Email.Element<Msg, never, 'td'> {
+  return h.td.forward((node) => {
     const { style, ...attrs } = node.elementAttrs;
     return style === undefined
       ? node
       : View.withFields(node, { elementAttrs: { ...attrs, style } });
   });
+}

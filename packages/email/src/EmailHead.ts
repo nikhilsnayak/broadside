@@ -184,14 +184,16 @@ export interface Dir {
  * @category constructors
  * @since 0.1.0
  */
-export const preview = (
+export function preview(
   text: string,
   options?: { readonly useTitleTag?: boolean | undefined },
-): Preview => ({
-  _tag: 'Preview',
-  text: text.slice(0, previewMaxLength),
-  useTitleTag: options?.useTitleTag ?? true,
-});
+): Preview {
+  return {
+    _tag: 'Preview',
+    text: text.slice(0, previewMaxLength),
+    useTitleTag: options?.useTitleTag ?? true,
+  };
+}
 
 /**
  * Adds a font face, and sets it on every element, followed by its fallbacks.
@@ -224,23 +226,25 @@ export const preview = (
  * @category constructors
  * @since 0.1.0
  */
-export const font = (options: {
+export function font(options: {
   readonly fontFamily: string;
   readonly fallbackFontFamily: FallbackFont | ReadonlyArray<FallbackFont>;
   readonly webFont?: { readonly url: string; readonly format: FontFormat } | undefined;
   readonly fontStyle?: string | undefined;
   readonly fontWeight?: string | number | undefined;
-}): Font => ({
-  _tag: 'Font',
-  fontFamily: options.fontFamily,
-  fallbackFontFamily:
-    typeof options.fallbackFontFamily === 'string'
-      ? [options.fallbackFontFamily]
-      : options.fallbackFontFamily,
-  webFont: options.webFont,
-  fontStyle: options.fontStyle ?? 'normal',
-  fontWeight: options.fontWeight ?? 400,
-});
+}): Font {
+  return {
+    _tag: 'Font',
+    fontFamily: options.fontFamily,
+    fallbackFontFamily:
+      typeof options.fallbackFontFamily === 'string'
+        ? [options.fallbackFontFamily]
+        : options.fallbackFontFamily,
+    webFont: options.webFont,
+    fontStyle: options.fontStyle ?? 'normal',
+    fontWeight: options.fontWeight ?? 400,
+  };
+}
 
 /**
  * Adds a `<meta>` tag. Its identity is `key`, else the `name` or `property`.
@@ -254,17 +258,19 @@ export const font = (options: {
  * @category constructors
  * @since 0.1.0
  */
-export const meta = (
+export function meta(
   options:
     | { readonly name: string; readonly content: string; readonly key?: string | undefined }
     | { readonly property: string; readonly content: string; readonly key?: string | undefined },
-): Meta => ({
-  _tag: 'Meta',
-  name: 'name' in options ? options.name : undefined,
-  property: 'property' in options ? options.property : undefined,
-  content: options.content,
-  key: options.key,
-});
+): Meta {
+  return {
+    _tag: 'Meta',
+    name: 'name' in options ? options.name : undefined,
+    property: 'property' in options ? options.property : undefined,
+    content: options.content,
+    key: options.key,
+  };
+}
 
 /**
  * Adds an inline stylesheet, such as the media queries of a responsive
@@ -293,11 +299,13 @@ export const meta = (
  * @category constructors
  * @since 0.1.0
  */
-export const style = (css: string, options?: { readonly key?: string | undefined }): Style => ({
-  _tag: 'Style',
-  css: rawText.headStyle(css),
-  key: options?.key,
-});
+export function style(css: string, options?: { readonly key?: string | undefined }): Style {
+  return {
+    _tag: 'Style',
+    css: rawText.headStyle(css),
+    key: options?.key,
+  };
+}
 
 /**
  * Sets the `lang` attribute of `<html>`. The renderer writes `"en"` when no
@@ -307,7 +315,9 @@ export const style = (css: string, options?: { readonly key?: string | undefined
  * @category constructors
  * @since 0.1.0
  */
-export const lang = (code: string): Lang => ({ _tag: 'Lang', code });
+export function lang(code: string): Lang {
+  return { _tag: 'Lang', code };
+}
 
 /**
  * Sets the `dir` attribute of `<html>`. The renderer writes `"ltr"` when no
@@ -317,7 +327,9 @@ export const lang = (code: string): Lang => ({ _tag: 'Lang', code });
  * @category constructors
  * @since 0.1.0
  */
-export const dir = (dir: 'ltr' | 'rtl'): Dir => ({ _tag: 'Dir', dir });
+export function dir(dir: 'ltr' | 'rtl'): Dir {
+  return { _tag: 'Dir', dir };
+}
 
 /**
  * The folded head of a template tree, ready to render.
@@ -372,10 +384,12 @@ export interface Reduce {
  * @category constructors
  * @since 0.1.0
  */
-export const reduce = (apply: (below: EmailHead) => EmailHead): Reduce => ({
-  _tag: 'EmailHeadReduce',
-  apply,
-});
+export function reduce(apply: (below: EmailHead) => EmailHead): Reduce {
+  return {
+    _tag: 'EmailHeadReduce',
+    apply,
+  };
+}
 
 /**
  * The head with no entries.
@@ -393,7 +407,7 @@ export const empty: EmailHead = {
   html: { lang: undefined, dir: undefined },
 };
 
-const identity = (entry: Meta | Font | Style): string => {
+function identity(entry: Meta | Font | Style): string {
   switch (entry._tag) {
     case 'Meta': {
       if (entry.key !== undefined) {
@@ -410,9 +424,9 @@ const identity = (entry: Meta | Font | Style): string => {
       return entry.key === undefined ? `style css:${entry.css}` : `style key:${entry.key}`;
     }
   }
-};
+}
 
-const slotsOf = (head: EmailHead): ReadonlyMap<string, string> => {
+function slotsOf(head: EmailHead): ReadonlyMap<string, string> {
   const out = new Map<string, string>();
   if (head.title !== undefined) {
     out.set('title', head.title);
@@ -444,13 +458,13 @@ const slotsOf = (head: EmailHead): ReadonlyMap<string, string> => {
     out.set(identity(entry), entry.css);
   }
   return out;
-};
+}
 
-const combine = (
+function combine(
   node: Head.Tree<Entry>,
   children: ReadonlyArray<EmailHead>,
   conflicted: ReadonlySet<string>,
-): EmailHead => {
+): EmailHead {
   const meta = new Map<string, Meta>();
   const fonts = new Map<string, Font>();
   const styles = new Map<string, Style>();
@@ -525,10 +539,11 @@ const combine = (
       dir: conflicted.has('dir') ? undefined : dirValue,
     },
   };
-};
+}
 
-const reducer = (entry: Entry): ((below: EmailHead) => EmailHead) | undefined =>
-  entry._tag === 'Reduce' || entry._tag === 'EmailHeadReduce' ? entry.apply : undefined;
+function reducer(entry: Entry): ((below: EmailHead) => EmailHead) | undefined {
+  return entry._tag === 'Reduce' || entry._tag === 'EmailHeadReduce' ? entry.apply : undefined;
+}
 
 /**
  * Folds a tree's entries into one `EmailHead`, applying each node's `reduce`
@@ -550,7 +565,7 @@ const reducer = (entry: Entry): ((below: EmailHead) => EmailHead) | undefined =>
  * @category combinators
  * @since 0.1.0
  */
-export const merge = (tree: Head.Tree<Entry>, options?: Head.MergeOptions): EmailHead => {
+export function merge(tree: Head.Tree<Entry>, options?: Head.MergeOptions): EmailHead {
   const onConflict = options?.onConflict;
   return headFold.fold(
     tree,
@@ -561,7 +576,7 @@ export const merge = (tree: Head.Tree<Entry>, options?: Head.MergeOptions): Emai
           onConflict(Head.conflict(slot, paths));
         },
   );
-};
+}
 
 /**
  * How the `Email` vocabulary folds its head: `merge`, and the email's title,

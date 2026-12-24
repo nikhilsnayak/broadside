@@ -46,15 +46,19 @@ interface Edge {
   readonly bottom: number;
 }
 
-const numeric = (value: number | string | undefined) => (typeof value === 'number' ? value : 0);
+function numeric(value: number | string | undefined) {
+  return typeof value === 'number' ? value : 0;
+}
 
-const sideOf = (style: Resolved): Side | undefined =>
-  style.float === 'left' || style.float === 'right' ? style.float : undefined;
+function sideOf(style: Resolved): Side | undefined {
+  return style.float === 'left' || style.float === 'right' ? style.float : undefined;
+}
 
-const scalar = (value: Scalar, reference: number) =>
-  typeof value === 'number' ? value : (Number.parseFloat(value) / 100) * reference;
+function scalar(value: Scalar, reference: number) {
+  return typeof value === 'number' ? value : (Number.parseFloat(value) / 100) * reference;
+}
 
-const axisRadius = (radius: Scalar, center: number, size: number) => {
+function axisRadius(radius: Scalar, center: number, size: number) {
   if (radius === 'closest-side') {
     return Math.min(center, size - center);
   }
@@ -62,9 +66,9 @@ const axisRadius = (radius: Scalar, center: number, size: number) => {
     return Math.max(center, size - center);
   }
   return scalar(radius, size);
-};
+}
 
-const shapeOf = (shape: ShapeOutside, { width, height }: Box): Exclusion => {
+function shapeOf(shape: ShapeOutside, { width, height }: Box): Exclusion {
   switch (shape.type) {
     case 'circle': {
       const cx = scalar(shape.cx, width);
@@ -111,9 +115,9 @@ const shapeOf = (shape: ShapeOutside, { width, height }: Box): Exclusion => {
       };
     }
   }
-};
+}
 
-const exclusionOf = (side: Side, { style, box }: Frame): Exclusion => {
+function exclusionOf(side: Side, { style, box }: Frame): Exclusion {
   const marginLeft = numeric(style.marginLeft);
   const marginRight = numeric(style.marginRight);
   if (style.shapeOutside !== undefined) {
@@ -126,9 +130,9 @@ const exclusionOf = (side: Side, { style, box }: Frame): Exclusion => {
     width: box.width + (side === 'left' ? marginRight : marginLeft),
     height: box.height + numeric(style.marginBottom),
   };
-};
+}
 
-const clearance = (style: Resolved, top: number, edges: ReadonlyArray<Edge>) => {
+function clearance(style: Resolved, top: number, edges: ReadonlyArray<Edge>) {
   const clear = style.clear;
   if (clear === undefined || clear === 'none') {
     return 0;
@@ -140,20 +144,21 @@ const clearance = (style: Resolved, top: number, edges: ReadonlyArray<Edge>) => 
     }
   }
   return Math.max(0, bottom - top);
-};
+}
 
-const moved = <T>(node: Flow<T>, offset: number): Flow<T> =>
-  offset > 0 ? { ...node, box: { ...node.box, top: node.box.top + offset } } : node;
+function moved<T>(node: Flow<T>, offset: number): Flow<T> {
+  return offset > 0 ? { ...node, box: { ...node.box, top: node.box.top + offset } } : node;
+}
 
-const placed = <T>(child: Flow<T>, side: Side, parentWidth: number): Flow<T> => {
+function placed<T>(child: Flow<T>, side: Side, parentWidth: number): Flow<T> {
   const left =
     side === 'left'
       ? numeric(child.style.marginLeft)
       : parentWidth - child.box.width - numeric(child.style.marginRight);
   return { ...child, box: { ...child.box, left } };
-};
+}
 
-export const resolveFloats = <T>(node: FlowView<T>): FlowView<T> => {
+export function resolveFloats<T>(node: FlowView<T>): FlowView<T> {
   const floats = node.children.flatMap((child) => {
     const side = sideOf(child.style);
     return side === undefined ? [] : [{ side, child: placed(child, side, node.box.width) }];
@@ -188,4 +193,4 @@ export const resolveFloats = <T>(node: FlowView<T>): FlowView<T> => {
   });
   const box = offset > 0 ? { ...node.box, height: node.box.height + offset } : node.box;
   return { ...node, box, children };
-};
+}

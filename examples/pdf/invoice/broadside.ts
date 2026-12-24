@@ -5,12 +5,14 @@ import { metadata } from '../shared/metadata.ts';
 import { amount, invoice, type Line, money, pageOf, subtotal, tax } from './data.ts';
 import { styles } from './styles.ts';
 
-const cells = (h: Pdf.H<never>, line: Line) => [
-  h.text.style(styles.description).children(line.description),
-  h.text.style(styles.number).children(String(line.quantity)),
-  h.text.style(styles.number).children(money(line.cents)),
-  h.text.style(styles.number).children(money(amount(line))),
-];
+function cells(h: Pdf.H<never>, line: Line) {
+  return [
+    h.text.style(styles.description).children(line.description),
+    h.text.style(styles.number).children(String(line.quantity)),
+    h.text.style(styles.number).children(money(line.cents)),
+    h.text.style(styles.number).children(money(amount(line))),
+  ];
+}
 
 export const Invoice = Pdf.template({ name: 'Invoice' }).make({
   view: (h) =>

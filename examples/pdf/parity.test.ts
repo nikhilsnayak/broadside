@@ -48,7 +48,9 @@ const twins: Record<(typeof examples)[number]['name'], () => ReactElement<Docume
   'duplicated-images': DuplicatedImages,
 };
 
-const latin1 = (bytes: Uint8Array) => Buffer.from(bytes).toString('latin1');
+function latin1(bytes: Uint8Array) {
+  return Buffer.from(bytes).toString('latin1');
+}
 
 describe('the examples render as their react-pdf twins do', () => {
   for (const example of examples) {

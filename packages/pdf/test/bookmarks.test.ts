@@ -17,8 +17,9 @@ const assets = Layer.succeed(PdfAssets.Assets, {
     ),
 });
 
-const page = (h: Pdf.H<never>) =>
-  h.page.props({ size: [200, 300] }).style({ padding: 20, fontSize: 10 });
+function page(h: Pdf.H<never>) {
+  return h.page.props({ size: [200, 300] }).style({ padding: 20, fontSize: 10 });
+}
 
 describe("react-pdf 4.9.2's bookmarks", () => {
   it.effect('nest entries by their elements, going to them or where they say', () =>
@@ -84,7 +85,7 @@ interface Entry {
   readonly children: ReadonlyArray<Entry>;
 }
 
-const outline = (pdf: string): ReadonlyArray<Entry> => {
+function outline(pdf: string): ReadonlyArray<Entry> {
   const objects = new Map(
     Array.from(pdf.matchAll(/(\d+) 0 obj\n<<\n([\s\S]*?)\n>>\nendobj/g), (m) => [m[1], m[2] ?? '']),
   );
@@ -117,7 +118,7 @@ const outline = (pdf: string): ReadonlyArray<Entry> => {
   };
   const catalog = [...objects.values()].find((body) => body.includes('/Type /Catalog'));
   return items(field(objects.get(field(catalog, 'Outlines') ?? ''), 'First'));
-};
+}
 
 describe('bookmarks', () => {
   it.effect('go to a nested text, honor a zero top, and add a split or fixed element once', () =>
