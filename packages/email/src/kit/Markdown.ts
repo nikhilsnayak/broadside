@@ -225,9 +225,9 @@ type Tags =
  *
  * Raw HTML, reference links and images, footnotes and any other syntax
  * outside that is written as text, so the Markdown can't add markup of its
- * own; an HTML comment is left out. So is a link or image whose URL isn't relative, `http:`, `https:`,
- * `mailto:` or `tel:`. An entity such as `&copy;` is written as its
- * character.
+ * own; an HTML comment is left out. A link or image whose URL isn't relative,
+ * `http:`, `https:`, `mailto:` or `tel:` keeps only its text. An entity such
+ * as `&copy;` is written as its character.
  *
  * **Gotchas**
  *

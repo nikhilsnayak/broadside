@@ -17,7 +17,7 @@ precedent the owning topic names and follow it; say which one a change follows.
 - `vp pack` builds `dist/` unbundled, mirroring `src/`, as effect's packages do, with declaration
   and source maps. The package ships `dist/` and `src/`, so go-to-definition lands on the source.
   `@broadside/pdf` also ships `workerd/`, its files for Cloudflare Workers.
-- The catalog gives `effect` as a range, `^4.2.1`: `catalog:` publishes the catalog's text, so it
+- The catalog gives `effect` as a range, `^4.2.2`: `catalog:` publishes the catalog's text, so it
   is the peer range users see.
 - Code imports Effect by module, `import * as Effect from 'effect/Effect'` or
   `effect/ui/Component`, never from a barrel such as `effect`, `effect/ui` or

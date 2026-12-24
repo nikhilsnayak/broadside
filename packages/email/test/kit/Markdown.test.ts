@@ -175,12 +175,12 @@ describe('Markdown', () => {
     }),
   );
 
-  it.effect('writes a link with a disallowed URL as text', () =>
+  it.effect('keeps the text of a link or image with a disallowed URL', () =>
     Effect.gen(function* () {
       const html = yield* bodyOf((h) =>
-        Markdown(h, { props: { source: '[bad](javascript:alert(1)) ok' } }),
+        Markdown(h, { props: { source: '[bad](javascript:alert(1)) ![logo](javascript:x) ok' } }),
       );
-      assert.strictEqual(html, '<body><div><p>[bad](javascript:alert(1)) ok</p>\n</div></body>');
+      assert.strictEqual(html, '<body><div><p>bad logo ok</p>\n</div></body>');
     }),
   );
 

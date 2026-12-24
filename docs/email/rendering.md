@@ -62,8 +62,9 @@ each email, so a cache would fill without ever hitting.
   output matches react-email's, with `<br/>`, `<hr/>`, `<img …/>` and `&#x27;` as everywhere else,
   and no `data-id="react-email-markdown"`. It differs where `marked` passes more through or the
   parsed document records less:
-  - Raw HTML, and a link or image whose URL `Markdown.isAllowedUrl` rejects, are written as text,
-    not markup. An HTML comment is left out. An entity is written as its character.
+  - Raw HTML is written as text, not markup. A link or image whose URL `Markdown.isAllowedUrl`
+    rejects keeps only its text. An HTML comment is left out. An entity is written as its
+    character.
   - A list is loose, with paragraphs in its items, only when an item has two paragraphs. The
     document doesn't record the blank lines that otherwise loosen a list.
   - A `markdownCustomStyles` value that is `undefined`, `null`, `false` or `""` is left out, as in
