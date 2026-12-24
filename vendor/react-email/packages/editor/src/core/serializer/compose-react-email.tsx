@@ -8,6 +8,18 @@ import { EmailMark } from './email-mark';
 import { EmailNode } from './email-node';
 import type { SerializerPlugin } from './serializer-plugin';
 
+const KEEP_LONE_EMPTY_PARAGRAPH = new Set(['listItem', 'div']);
+
+const REPEATED_SPACES = / {2,}/g;
+const KEPT_SPACE = '\uFDD0';
+
+function keepRepeatedSpaces(text: string) {
+  return text.replace(
+    REPEATED_SPACES,
+    (spaces) => `${KEPT_SPACE.repeat(spaces.length - 1)} `,
+  );
+}
+
 const NODES_WITH_INCREMENTED_CHILD_DEPTH = new Set([
   'bulletList',
   'orderedList',
@@ -85,7 +97,11 @@ export const composeReactEmail = async ({
     extensions.map((extension) => [extension.name, extension]),
   );
 
-  function parseContent(_content: JSONContent[] | undefined, depth = 0) {
+  function parseContent(
+    _content: JSONContent[] | undefined,
+    depth = 0,
+    parentType?: string,
+  ) {
     let content = _content;
     if (!content) {
       return;
@@ -98,7 +114,12 @@ export const composeReactEmail = async ({
       if (node.type !== 'paragraph' || node.content?.length) {
         return true;
       }
-      if (index !== nodes.length - 1) {
+      if (
+        index !== nodes.length - 1 ||
+        (index === 0 &&
+          parentType !== undefined &&
+          KEEP_LONE_EMPTY_PARAGRAPH.has(parentType))
+      ) {
         return true;
       }
       const previousNode = nodes[index - 1];
@@ -125,7 +146,7 @@ export const composeReactEmail = async ({
         : depth;
 
       let renderedNode: React.ReactNode = node.text ? (
-        node.text
+        keepRepeatedSpaces(node.text)
       ) : (
         <NodeComponent
           node={
@@ -139,7 +160,7 @@ export const composeReactEmail = async ({
           style={style}
           extension={emailNode}
         >
-          {parseContent(node.content, childDepth)}
+          {parseContent(node.content, childDepth, node.type)}
         </NodeComponent>
       );
       if (node.marks) {
@@ -177,7 +198,7 @@ export const composeReactEmail = async ({
   const BaseTemplate = serializerPlugin?.BaseTemplate ?? DefaultBaseTemplate;
 
   const parsedContent = parseContent(data.content);
-  const unformattedHtml = await render(
+  const renderedHtml = await render(
     <BaseTemplate
       previewText={preview}
       editor={editor}
@@ -187,9 +208,11 @@ export const composeReactEmail = async ({
     </BaseTemplate>,
   );
 
+  const unformattedHtml = renderedHtml.replaceAll(KEPT_SPACE, '&nbsp;');
+
   const [prettyHtml, text] = await Promise.all([
     shouldPrettify ? pretty(unformattedHtml) : unformattedHtml,
-    toPlainText(unformattedHtml),
+    toPlainText(renderedHtml.replaceAll(KEPT_SPACE, ' ')),
   ]);
 
   return { html: prettyHtml, text, unformattedHtml };
