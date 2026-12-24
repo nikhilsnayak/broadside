@@ -1,4 +1,6 @@
-// Ported from react-pdf's apps/examples/src/examples/link, MIT License, Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in packages/pdf/THIRD_PARTY_NOTICES.md:
+// - react-pdf: apps/examples/src/examples/link
+
 export const styles = {
   page: { backgroundColor: '#fafafa', padding: 40 },
   title: { fontSize: 18, fontWeight: 'bold', color: '#1a1a1a', marginBottom: 4 },

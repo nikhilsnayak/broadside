@@ -1,4 +1,6 @@
-// Ported from react-pdf's apps/examples/src/examples/image-background, MIT License, Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in packages/pdf/THIRD_PARTY_NOTICES.md:
+// - react-pdf: apps/examples/src/examples/image-background
+
 import { Document, ImageBackground, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 
 import { images } from '../shared/images.ts';

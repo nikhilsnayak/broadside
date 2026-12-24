@@ -1,4 +1,6 @@
-// Ported from react-pdf's apps/examples/src/examples/resume, MIT License, Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in packages/pdf/THIRD_PARTY_NOTICES.md:
+// - react-pdf: apps/examples/src/examples/resume
+
 export const styles = {
   page: { padding: 30 },
   container: { flex: 1, flexDirection: 'row' },

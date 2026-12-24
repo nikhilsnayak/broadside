@@ -1,4 +1,6 @@
-// Ported from react-pdf's apps/examples/src/examples/knobs, MIT License, Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in packages/pdf/THIRD_PARTY_NOTICES.md:
+// - react-pdf: apps/examples/src/examples/knobs
+
 export const styles = {
   page: { padding: 40, backgroundColor: '#fafafa' },
   title: { fontSize: 18, fontWeight: 'bold', color: '#1a1a1a' },

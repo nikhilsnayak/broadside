@@ -1,4 +1,6 @@
-// Ported from react-pdf's apps/site/lib/examples/quick-start.ts, MIT License, Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in packages/pdf/THIRD_PARTY_NOTICES.md:
+// - react-pdf: apps/site/lib/examples/quick-start.ts
+
 export const styles = {
   page: { padding: 48, fontSize: 11, lineHeight: 1.6, color: '#3f3f46' },
   header: {

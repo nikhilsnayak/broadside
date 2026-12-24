@@ -1,4 +1,6 @@
-// Ported from react-pdf's apps/examples/src/examples/ellipsis, MIT License, Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in packages/pdf/THIRD_PARTY_NOTICES.md:
+// - react-pdf: apps/examples/src/examples/ellipsis
+
 export const sampleText = 'The quick brown fox jumps over the lazy dog near the riverbank';
 
 export const longText =

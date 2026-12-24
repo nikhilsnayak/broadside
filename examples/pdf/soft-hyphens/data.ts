@@ -1,4 +1,6 @@
-// Ported from react-pdf's apps/examples/src/examples/soft-hyphens, MIT License, Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in packages/pdf/THIRD_PARTY_NOTICES.md:
+// - react-pdf: apps/examples/src/examples/soft-hyphens
+
 const shy = '\u00AD';
 
 export const dutchWord = `Potentieel broeikas${shy}gas${shy}emissie${shy}rapport`;

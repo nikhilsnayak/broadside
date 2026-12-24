@@ -1,4 +1,6 @@
-// Ported from react-pdf's apps/examples/src/examples/ellipsis, MIT License, Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in packages/pdf/THIRD_PARTY_NOTICES.md:
+// - react-pdf: apps/examples/src/examples/ellipsis
+
 export const styles = {
   page: { padding: 40, backgroundColor: '#fafafa', fontFamily: 'Helvetica' },
   title: { fontSize: 18, fontWeight: 700, color: '#1a1a1a', marginBottom: 4 },

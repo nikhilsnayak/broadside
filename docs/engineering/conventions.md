@@ -61,8 +61,19 @@ precedent the owning topic names and follow it; say which one a change follows.
 - Public docs, the JSDoc and the package `README.md`, describe the library's behaviour on its own
   terms. They don't name the projects it follows, such as react-email, React or `Html`; those
   belong in `docs/`. Credits are the exception.
-- Code ported or copied from another project credits it where it lands, with its license and
-  copyright: in the module's JSDoc, in the identifier's when only part of a module is ported, or in a
-  comment heading an internal module. Following a pattern or matching output isn't copying.
+- Code ported or copied from another project credits it where it lands: in the module's JSDoc, in the
+  identifier's when only part of a module is ported, or in a comment heading an internal module.
+  Following a pattern or matching output isn't copying.
+- A credit has one line per project, listing only the source files that module uses. The copyright and
+  license are in the package's `THIRD_PARTY_NOTICES.md`:
+
+  ```ts
+  // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+  // - react-pdf: packages/render/src/primitives/renderBorders.ts
+  // - pdfkit: lib/mixins/vector.js
+  ```
+
+  Font data, and other files whose terms ask for the notice in each copy, keep it in full.
+
 - The READMEs credit the projects each package ports. effect/ui is what the packages are built on,
   not a credit.

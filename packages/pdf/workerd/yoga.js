@@ -1,5 +1,5 @@
-// Follows yoga-layout's loader (dist/src/load.js), MIT License, Copyright (c) Facebook, Inc. and
-// its affiliates.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - Yoga: dist/src/load.js in yoga-layout
 
 import load from './yoga/binaries/yoga-wasm-base64-esm.js';
 import wasm from './yoga/binaries/yoga.wasm';

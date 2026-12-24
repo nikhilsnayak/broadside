@@ -1,4 +1,6 @@
-// Ported from react-pdf's apps/examples/src/examples/go-to, MIT License, Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in packages/pdf/THIRD_PARTY_NOTICES.md:
+// - react-pdf: apps/examples/src/examples/go-to
+
 import { Document, Image, Link, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 
 import { images } from '../shared/images.ts';
