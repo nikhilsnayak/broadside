@@ -1,51 +1,54 @@
-// Ported from react-pdf's justification engine (packages/textkit/src/engines/justification),
-// MIT License, Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/textkit/src/engines/justification
 
 import * as AttributedString from './attributedString.ts';
 import * as Run from './run.ts';
 
-const priorities = { whitespace: 1, letter: 2 } as const;
+const adjustmentOrder = ['whitespace', 'letter'] as const;
+
+type Kind = (typeof adjustmentOrder)[number];
+
+type PerKind = Record<Kind, number>;
+
+const growth: Readonly<PerKind> = { whitespace: 0.5, letter: 0.14453125 };
+const shrinkage: Readonly<PerKind> = { whitespace: -0.5, letter: -0.04296875 };
 
 interface Factor {
+  readonly kind: Kind;
   before: number;
   after: number;
-  readonly priority: number;
 }
 
-function factorsOf(gap: number, line: AttributedString.Placed): ReadonlyArray<Factor> {
-  const grow = gap > 0;
-  const char = grow ? 0.14453125 : -0.04296875;
-  const whitespace = grow ? 0.5 : -0.5;
+function runFactors({ glyphs }: Run.Run, limits: Readonly<PerKind>): ReadonlyArray<Factor> {
   const factors: Array<Factor> = [];
-  for (const run of line.runs) {
-    const start = factors.length;
-    for (const [index, glyph] of run.glyphs.entries()) {
-      if (Run.isWhiteSpaceGlyph(glyph)) {
-        const factor = { before: whitespace, after: whitespace, priority: priorities.whitespace };
-        if (index === run.glyphs.length - 1) {
-          factor.before = 0;
-          const previous = factors[start + index - 1];
-          if (index > 0 && previous !== undefined) {
-            previous.after = 0;
-          }
-        }
-        factors.push(factor);
-      } else if (
-        Run.isMarkGlyph(glyph) &&
-        index > 0 &&
-        !Run.isWhiteSpaceGlyph(run.glyphs[index - 1])
-      ) {
-        const previous = factors[start + index - 1];
-        factors.push({ before: 0, after: previous?.after ?? 0, priority: priorities.letter });
-        if (previous !== undefined) {
-          previous.after = 0;
-        }
-      } else {
-        factors.push({ before: char, after: char, priority: priorities.letter });
+  for (const [index, glyph] of glyphs.entries()) {
+    const previous = factors.at(-1);
+    if (Run.isWhiteSpaceGlyph(glyph)) {
+      const endsRun = index === glyphs.length - 1;
+      if (endsRun && previous !== undefined) {
+        previous.after = 0;
       }
+      factors.push({
+        kind: 'whitespace',
+        before: endsRun ? 0 : limits.whitespace,
+        after: limits.whitespace,
+      });
+    } else if (previous?.kind === 'letter' && Run.isMarkGlyph(glyph)) {
+      factors.push({ kind: 'letter', before: 0, after: previous.after });
+      previous.after = 0;
+    } else {
+      factors.push({ kind: 'letter', before: limits.letter, after: limits.letter });
     }
   }
-  const first = factors[0];
+  return factors;
+}
+
+function lineFactors(
+  runs: ReadonlyArray<Run.Run>,
+  limits: Readonly<PerKind>,
+): ReadonlyArray<Factor> {
+  const factors = runs.flatMap((run) => runFactors(run, limits));
+  const first = factors.at(0);
   const last = factors.at(-1);
   if (first !== undefined) {
     first.before = 0;
@@ -56,65 +59,52 @@ function factorsOf(gap: number, line: AttributedString.Placed): ReadonlyArray<Fa
   return factors;
 }
 
-function distancesOf(gap: number, factors: ReadonlyArray<Factor>): ReadonlyArray<number> {
-  const sums = [0, 0, 0, 0];
+function scalesFor(gap: number, factors: ReadonlyArray<Factor>): Readonly<PerKind> {
+  const sums: PerKind = { whitespace: 0, letter: 0 };
   let total = 0;
-  for (const factor of factors) {
-    const sum = factor.before + factor.after;
-    total += sum;
-    sums[factor.priority] = (sums[factor.priority] ?? 0) + sum;
+  for (const { kind, before, after } of factors) {
+    total += before + after;
+    sums[kind] += before + after;
   }
-  const scales = [0, 0, 0, 0];
-  let highest = -1;
-  let highestSum = 0;
+  const scales: PerKind = { whitespace: 0, letter: 0 };
+  const adjustable = adjustmentOrder.filter((kind) => sums[kind] !== 0);
   let remaining = gap;
-  let priority = 0;
-  for (; priority <= 3; priority += 1) {
-    const sum = sums[priority] ?? 0;
-    if (sum === 0) {
-      scales[priority] = sum;
-    } else {
-      if (highest === -1) {
-        highest = priority;
-        highestSum = sum;
-      }
-      if (Math.abs(remaining) <= Math.abs(sum)) {
-        scales[priority] = remaining / sum;
-        remaining = 0;
-        break;
-      }
-      scales[priority] = 1;
-      remaining -= sum;
+  for (const kind of adjustable) {
+    if (Math.abs(remaining) <= Math.abs(sums[kind])) {
+      scales[kind] = remaining / sums[kind];
+      return scales;
     }
+    scales[kind] = 1;
+    remaining -= sums[kind];
   }
-  for (let rest = priority + 1; rest <= 3; rest += 1) {
-    scales[rest] = 0;
+  const [first] = adjustable;
+  if (remaining > 0 && first !== undefined) {
+    scales[first] = (sums[first] + (gap - total)) / sums[first];
   }
-  if (remaining > 0 && highest > -1) {
-    scales[highest] = (highestSum + (gap - total)) / highestSum;
-  }
-  return factors.map((factor, index) => {
-    const next = factors[index + 1];
-    return (
-      factor.after * (scales[factor.priority] ?? 0) +
-      (next === undefined ? 0 : next.before * (scales[next.priority] ?? 0))
-    );
-  });
+  return scales;
 }
 
-export function justify(line: AttributedString.Placed): ReadonlyArray<Run.Run> {
+export function justify(line: AttributedString.PlacedLine): ReadonlyArray<Run.Run> {
   const gap = line.box.width - AttributedString.advanceWidth(line);
   if (gap === 0) {
     return line.runs;
   }
-  const distances = distancesOf(gap, factorsOf(gap, line));
-  let index = 0;
-  return line.runs.map((run) => ({
-    ...run,
-    positions: run.positions.map((position) => {
-      const distance = distances[index] ?? Number.NaN;
-      index += 1;
-      return { ...position, xAdvance: position.xAdvance + distance };
-    }),
-  }));
+  const factors = lineFactors(line.runs, gap > 0 ? growth : shrinkage);
+  const scales = scalesFor(gap, factors);
+  const distances = factors.map(({ kind, after }, index) => {
+    const next = factors[index + 1];
+    return after * scales[kind] + (next === undefined ? 0 : next.before * scales[next.kind]);
+  });
+  let glyphsBefore = 0;
+  return line.runs.map((run) => {
+    const runDistances = distances.slice(glyphsBefore, glyphsBefore + run.glyphs.length);
+    glyphsBefore += run.glyphs.length;
+    return {
+      ...run,
+      positions: run.positions.map((position, index) => ({
+        ...position,
+        xAdvance: position.xAdvance + (runDistances[index] ?? 0),
+      })),
+    };
+  });
 }

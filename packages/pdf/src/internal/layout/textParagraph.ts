@@ -1,18 +1,18 @@
-// Ported from react-pdf's layout (packages/layout/src: steps/resolvePageSizes,
-// steps/resolveStyles, steps/resolvePagePaddings, steps/resolvePercentHeight,
-// steps/resolveInheritance, steps/resolveDimensions, steps/resolvePercentRadius,
-// steps/resolveOrigins, steps/resolveZIndex, yoga and node), MIT License, Copyright (c)
-// 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/layout/src/text/layoutText.ts, packages/layout/src/text/linesHeight.ts,
+//   packages/layout/src/text/linesWidth.ts, packages/layout/src/text/measureText.ts
 
 import { MeasureMode } from '#yoga';
 
 import type { FontStack } from '../font/fontLoader.ts';
 import type { Hyphenate } from '../hyphenation/hyphenate.ts';
 import type { ResolvedStyle } from '../style/resolvedStyle.ts';
-import { type TextLine, fromFragments } from '../text/attributedString.ts';
+import type { TextLine } from '../text/attributedString.ts';
 import type { Exclusion } from '../text/exclusion.ts';
-import { type Inline, fragments } from '../text/fragments.ts';
+import { alignFactor } from '../text/finishLines.ts';
+import { type Inline, styledFragments } from '../text/fragments.ts';
 import { layoutText } from '../text/layoutText.ts';
+import { linesHeight } from '../text/placeLines.ts';
 import type { Hyphenation, OutlineEntry } from '../tree/nodes.ts';
 
 export interface Paragraph {
@@ -30,8 +30,6 @@ export interface Typeset {
   readonly alignOffset: number;
 }
 
-const alignFactors: Readonly<Record<string, number>> = { center: 0.5, right: 1 };
-
 export interface Measured {
   lines: ReadonlyArray<TextLine> | undefined;
   alignOffset: number;
@@ -39,10 +37,6 @@ export interface Measured {
 
 function linesWidth(lines: ReadonlyArray<TextLine>) {
   return Math.max(0, ...lines.map((line) => line.xAdvance));
-}
-
-function linesHeight(lines: ReadonlyArray<TextLine>) {
-  return lines.reduce((total, line) => total + line.box.height, 0);
 }
 
 export function typeset(
@@ -53,7 +47,7 @@ export function typeset(
   exclusions: ReadonlyArray<Exclusion> = [],
 ) {
   return layoutText(
-    fromFragments(fragments(text.inline, text.fontStack, text.missingCharacter)),
+    styledFragments(text.inline, text.fontStack, text.missingCharacter),
     {
       width,
       height: height || Infinity,
@@ -79,8 +73,7 @@ export function measure(style: ResolvedStyle, text: Paragraph, measured: Measure
     if (widthMode === MeasureMode.AtMost) {
       if (measured.lines === undefined) {
         measured.lines = typeset(style, text, width, height);
-        measured.alignOffset =
-          (width - linesWidth(measured.lines)) * (alignFactors[style.textAlign ?? ''] || 0);
+        measured.alignOffset = (width - linesWidth(measured.lines)) * alignFactor(style.textAlign);
       }
       return {
         width: Math.min(width, linesWidth(measured.lines)),

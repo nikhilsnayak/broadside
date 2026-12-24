@@ -1,6 +1,7 @@
-// Ported from react-pdf's textkit (packages/textkit/src: shape/bandInterval, shape/maxY,
-// rect/partition, layout/generateLineRects), MIT License, Copyright (c) 2017-present Diego
-// Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/textkit/src/layout/generateLineRects.ts,
+//   packages/textkit/src/rect/partition.ts, packages/textkit/src/shape/bandInterval.ts,
+//   packages/textkit/src/shape/maxY.ts
 
 import type { Rect } from './attributedString.ts';
 
@@ -9,21 +10,17 @@ interface Point {
   readonly y: number;
 }
 
+interface Ellipse {
+  readonly type: 'ellipse';
+  readonly cx: number;
+  readonly cy: number;
+  readonly rx: number;
+  readonly ry: number;
+}
+
 export type Exclusion = (
-  | {
-      readonly type: 'rect';
-      readonly x: number;
-      readonly y: number;
-      readonly width: number;
-      readonly height: number;
-    }
-  | {
-      readonly type: 'ellipse';
-      readonly cx: number;
-      readonly cy: number;
-      readonly rx: number;
-      readonly ry: number;
-    }
+  | ({ readonly type: 'rect' } & Rect)
+  | Ellipse
   | { readonly type: 'polygon'; readonly points: ReadonlyArray<Point> }
 ) & { readonly extend?: 'left' | 'right' | undefined };
 
@@ -46,14 +43,7 @@ interface Interval {
   readonly x1: number;
 }
 
-function ellipseInterval(
-  cx: number,
-  cy: number,
-  rx: number,
-  ry: number,
-  y0: number,
-  y1: number,
-): Interval | null {
+function ellipseInterval({ cx, cy, rx, ry }: Ellipse, y0: number, y1: number): Interval | null {
   if (y1 <= cy - ry || y0 >= cy + ry) {
     return null;
   }
@@ -63,7 +53,7 @@ function ellipseInterval(
   return { x0: cx - halfWidth, x1: cx + halfWidth };
 }
 
-function polygonInterval(points: ReadonlyArray<Point>, y0: number, y1: number) {
+function polygonInterval(points: ReadonlyArray<Point>, y0: number, y1: number): Interval | null {
   const xs: Array<number> = [];
   for (const [index, a] of points.entries()) {
     const b = points[(index + 1) % points.length] ?? a;
@@ -79,69 +69,72 @@ function polygonInterval(points: ReadonlyArray<Point>, y0: number, y1: number) {
   return xs.length === 0 ? null : { x0: Math.min(...xs), x1: Math.max(...xs) };
 }
 
+function rectInterval({ x, y, width, height }: Rect, y0: number, y1: number): Interval | null {
+  return y1 <= y || y0 >= y + height ? null : { x0: x, x1: x + width };
+}
+
 function bandInterval(shape: Exclusion, y0: number, y1: number): Interval | null {
-  let interval: Interval | null;
-  if (shape.type === 'ellipse') {
-    interval = ellipseInterval(shape.cx, shape.cy, shape.rx, shape.ry, y0, y1);
-  } else if (shape.type === 'polygon') {
-    interval = polygonInterval(shape.points, y0, y1);
-  } else {
-    interval =
-      y1 <= shape.y || y0 >= shape.y + shape.height
-        ? null
-        : { x0: shape.x, x1: shape.x + shape.width };
+  switch (shape.type) {
+    case 'ellipse':
+      return ellipseInterval(shape, y0, y1);
+    case 'polygon':
+      return polygonInterval(shape.points, y0, y1);
+    case 'rect':
+      return rectInterval(shape, y0, y1);
   }
-  return interval === null || interval.x1 - interval.x0 <= 0 ? null : interval;
 }
 
 function maxY(shape: Exclusion) {
-  if (shape.type === 'ellipse') {
-    return shape.cy + shape.ry;
+  switch (shape.type) {
+    case 'ellipse':
+      return shape.cy + shape.ry;
+    case 'polygon':
+      return Math.max(-Infinity, ...shape.points.map(({ y }) => y));
+    case 'rect':
+      return shape.y + shape.height;
   }
-  if (shape.type === 'polygon') {
-    return Math.max(-Infinity, ...shape.points.map((point) => point.y));
-  }
-  return shape.y + shape.height;
 }
 
-function fragmentsOf(rect: Rect, shapes: ReadonlyArray<Exclusion>) {
-  let fragments: ReadonlyArray<Rect> = [rect];
-  for (const shape of shapes) {
-    const interval = bandInterval(shape, rect.y, rect.y + rect.height);
-    if (interval === null) {
-      continue;
-    }
-    const x0 = shape.extend === 'left' ? -Infinity : interval.x0;
-    const x1 = shape.extend === 'right' ? Infinity : interval.x1;
-    fragments = fragments.flatMap((fragment) => {
-      const start = fragment.x;
-      const end = fragment.x + fragment.width;
-      if (x1 <= start || x0 >= end) {
-        return [fragment];
-      }
-      return [
-        { ...fragment, width: x0 - start },
-        { ...fragment, x: x1, width: end - x1 },
-      ].filter((each) => each.width > 0);
-    });
+function excludeInterval(span: Rect, x0: number, x1: number): ReadonlyArray<Rect> {
+  const end = span.x + span.width;
+  if (x1 <= span.x || x0 >= end) {
+    return [span];
   }
-  return fragments;
+  return [
+    { ...span, width: x0 - span.x },
+    { ...span, x: x1, width: end - x1 },
+  ].filter(({ width }) => width > 0);
 }
+
+function freeSpans(band: Rect, exclusions: ReadonlyArray<Exclusion>): ReadonlyArray<Rect> {
+  let spans: ReadonlyArray<Rect> = [band];
+  for (const shape of exclusions) {
+    const interval = bandInterval(shape, band.y, band.y + band.height);
+    if (interval !== null && !(interval.x1 - interval.x0 <= 0)) {
+      const x0 = shape.extend === 'left' ? -Infinity : interval.x0;
+      const x1 = shape.extend === 'right' ? Infinity : interval.x1;
+      spans = spans.flatMap((span) => excludeInterval(span, x0, x1));
+    }
+  }
+  return spans;
+}
+
+export type LineRects = readonly [...Array<Rect>, Rect];
 
 export function lineRects(
-  rect: Rect,
+  area: Rect,
   exclusions: ReadonlyArray<Exclusion>,
   height: number,
-): ReadonlyArray<Rect> {
+): LineRects {
   if (exclusions.length === 0 || !(height > 0)) {
-    return [rect];
+    return [area];
   }
   const rects: Array<Rect> = [];
   const bottom = Math.max(...exclusions.map(maxY));
-  let current = rect;
-  while (current.y < bottom) {
-    rects.push(...fragmentsOf({ ...current, height }, exclusions));
-    current = { ...current, y: current.y + height, height: current.height - height };
+  let rest = area;
+  while (rest.y < bottom) {
+    rects.push(...freeSpans({ ...rest, height }, exclusions));
+    rest = { ...rest, y: rest.y + height, height: rest.height - height };
   }
-  return [...rects, current];
+  return [...rects, rest];
 }

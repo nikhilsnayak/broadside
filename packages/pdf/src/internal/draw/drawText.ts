@@ -2,9 +2,8 @@
 // - react-pdf: packages/render/src/primitives/renderGlyphs.ts,
 //   packages/render/src/primitives/renderText.ts
 
-import type { Font } from '../font/font.ts';
 import type { LaidText } from '../layout/laid.ts';
-import { black, type Color } from '../style/color.ts';
+import type { Color } from '../style/color.ts';
 import type { DecorationLine, Rect, TextLine } from '../text/attributedString.ts';
 import { type Attachment, type MeasuredRun, objectReplacementCode } from '../text/run.ts';
 import type { Canvas } from './canvas.ts';
@@ -29,8 +28,8 @@ function drawAttachment(ctx: Canvas, { width, height, image }: Attachment) {
   );
 }
 
-function drawAttachments(ctx: Canvas, run: MeasuredRun, font: Font) {
-  const { attachment } = run.attributes;
+function drawAttachments(ctx: Canvas, run: MeasuredRun) {
+  const { attachment, font } = run.attributes;
   if (!attachment) {
     return;
   }
@@ -47,8 +46,9 @@ function drawAttachments(ctx: Canvas, run: MeasuredRun, font: Font) {
   }
 }
 
-function blankAttachments({ attributes, glyphs }: MeasuredRun, font: Font) {
-  if (!attributes.attachment) {
+function blankAttachments({ attributes, glyphs }: MeasuredRun) {
+  const { attachment, font } = attributes;
+  if (!attachment) {
     return glyphs;
   }
   const placeholder = font.glyph(objectReplacementCode);
@@ -56,9 +56,9 @@ function blankAttachments({ attributes, glyphs }: MeasuredRun, font: Font) {
   return glyphs.map((glyph) => (glyph.id === placeholder.id ? space : glyph));
 }
 
-function drawRunGlyphs(ctx: Canvas, run: MeasuredRun, font: Font) {
-  const size = run.attributes.fontSize ?? 12;
-  const glyphs = blankAttachments(run, font);
+function drawRunGlyphs(ctx: Canvas, run: MeasuredRun) {
+  const { font, fontSize: size } = run.attributes;
+  const glyphs = blankAttachments(run);
   const advanceScale = 1000 / size;
   const glyphScale = 1000 / font.unitsPerEm;
   drawGlyphs(ctx, {
@@ -76,11 +76,7 @@ function drawRunGlyphs(ctx: Canvas, run: MeasuredRun, font: Font) {
 }
 
 function drawRun(ctx: Canvas, run: MeasuredRun) {
-  const { font: fonts, color = black, opacity, link } = run.attributes;
-  const font = fonts?.[0];
-  if (font === undefined) {
-    return;
-  }
+  const { color, opacity, link } = run.attributes;
   ctx.fillColor(color);
   ctx.fillOpacity(opacity ?? color.opacity);
   if (link) {
@@ -93,9 +89,9 @@ function drawRun(ctx: Canvas, run: MeasuredRun) {
     ctx.link(area, link);
   }
   ctx.save();
-  drawAttachments(ctx, run, font);
+  drawAttachments(ctx, run);
   ctx.restore();
-  drawRunGlyphs(ctx, run, font);
+  drawRunGlyphs(ctx, run);
   ctx.translate(run.xAdvance, 0);
 }
 
@@ -143,7 +139,7 @@ function traceDecoration(ctx: Canvas, { rect, style }: DecorationLine) {
 }
 
 function drawDecoration(ctx: Canvas, decoration: DecorationLine) {
-  const { rect, style, opacity, color = black } = decoration;
+  const { rect, style, opacity, color } = decoration;
   ctx.save();
   ctx.lineWidth(rect.height);
   ctx.strokeOpacity(opacity ?? color.opacity);

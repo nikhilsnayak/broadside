@@ -1,6 +1,5 @@
-// Ported from react-pdf's script itemizer (packages/textkit/src/engines/scriptItemizer), MIT
-// License, Copyright (c) 2017-present Diego Muracciole, with `\p{Script=…}` in place of
-// unicode-properties.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/textkit/src/engines/scriptItemizer
 
 const scripts = (
   'Latin Bopomofo Greek Coptic Cyrillic Armenian Hebrew Arabic Syriac Thaana Nko Samaritan ' +
@@ -13,43 +12,34 @@ const scripts = (
   .split(' ')
   .map((name) => [name, new RegExp(`^\\p{Script=${name}}$`, 'u')] as const);
 
-const known = new Map<number, string | undefined>();
+const scriptByUnit = new Map<number, string | undefined>();
+
+function isSurrogateOrPrivateUse(unit: number) {
+  return unit >= 0xd800 && unit <= 0xf8ff;
+}
 
 function scriptOf(unit: number): string | undefined {
-  if (unit >= 0xd800 && unit <= 0xf8ff) {
-    return 'null';
+  if (isSurrogateOrPrivateUse(unit)) {
+    return 'Unsupported';
   }
-  if (known.has(unit)) {
-    return known.get(unit);
+  if (scriptByUnit.has(unit)) {
+    return scriptByUnit.get(unit);
   }
   const char = String.fromCharCode(unit);
   const script = scripts.find(([, pattern]) => pattern.test(char))?.[0];
-  known.set(unit, script);
+  scriptByUnit.set(unit, script);
   return script;
 }
 
-export interface ScriptRun {
-  readonly start: number;
-  readonly end: number;
-  readonly script: string;
-}
-
-export function itemize(text: string): ReadonlyArray<ScriptRun> {
-  const runs: Array<ScriptRun> = [];
-  let last = 'Unknown';
-  let lastIndex = 0;
+export function scriptStarts(text: string): ReadonlyMap<number, string> {
+  const starts = new Map<number, string>();
+  let last: string | undefined;
   for (let index = 0; index < text.length; index += 1) {
     const script = scriptOf(text.charCodeAt(index));
     if (script !== undefined && script !== last) {
-      if (last !== 'Unknown') {
-        runs.push({ start: lastIndex, end: index, script: last });
-      }
-      lastIndex = index;
+      starts.set(index, script);
       last = script;
     }
   }
-  if (lastIndex < text.length) {
-    runs.push({ start: lastIndex, end: text.length, script: last });
-  }
-  return runs;
+  return starts;
 }

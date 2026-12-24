@@ -1,8 +1,9 @@
-// Ported from react-pdf's textkit (packages/textkit/src/attributedString), MIT License,
-// Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/textkit/src/attributedString
 
 import type { Color } from '../style/color.ts';
 import * as Run from './run.ts';
+import * as SliceRun from './sliceRun.ts';
 
 export interface Rect {
   readonly x: number;
@@ -11,86 +12,42 @@ export interface Rect {
   readonly height: number;
 }
 
-export interface DecorationLine {
-  readonly rect: Rect;
-  readonly opacity: number | undefined;
-  readonly color: Color | undefined;
-  readonly style: string;
-}
-
-export interface Syllable {
+export interface Fragment {
   readonly string: string;
-  readonly hyphen: '-' | null;
+  readonly attributes: Run.TextStyle;
 }
 
 export interface AttributedString {
   readonly string: string;
   readonly runs: ReadonlyArray<Run.Run>;
-  readonly syllables?: ReadonlyArray<Syllable> | undefined;
 }
 
-export interface Placed extends AttributedString {
+export interface PlacedLine extends AttributedString {
   readonly box: Rect;
 }
 
-export interface Overflowed extends Placed {
-  readonly overflowLeft: number;
-  readonly overflowRight: number;
+export interface DecorationLine {
+  readonly rect: Rect;
+  readonly opacity: number | undefined;
+  readonly color: Color;
+  readonly style: string;
 }
 
-export interface TextLine extends Overflowed {
+export interface TextLine extends PlacedLine {
   readonly runs: ReadonlyArray<Run.MeasuredRun>;
   readonly decorationLines: ReadonlyArray<DecorationLine>;
+  readonly overflowRight: number;
   readonly xAdvance: number;
   readonly ascent: number;
-  readonly descent: number;
-  readonly height: number;
-}
-
-export interface Fragment {
-  readonly string: string;
-  readonly attributes: Run.Attributes;
-}
-
-export function fromFragments(fragments: ReadonlyArray<Fragment>): AttributedString {
-  let offset = 0;
-  const runs = fragments.map((fragment) => {
-    const start = offset;
-    offset += fragment.string.length;
-    return Run.run(start, offset, fragment.attributes);
-  });
-  return { string: fragments.map((fragment) => fragment.string).join(''), runs };
-}
-
-export function length({ runs }: AttributedString) {
-  return (runs.at(-1)?.end ?? 0) - (runs[0]?.start ?? 0);
-}
-
-export function slice<T extends AttributedString>(start: number, end: number, target: T): T {
-  if (target.string.length === 0) {
-    return target;
-  }
-  const filtered = Run.filter(start, end, target.runs);
-  const runs = filtered.map((run, index) => {
-    const first = index === 0;
-    const last = !first && index === filtered.length - 1;
-    const sliced = first
-      ? Run.slice(start - run.start, end - run.start, run)
-      : last
-        ? Run.slice(0, end - run.start, run)
-        : run;
-    return Run.subtract(start, sliced);
-  });
-  return { ...target, string: target.string.slice(start, end), runs };
 }
 
 export function advanceWidth({ runs }: AttributedString) {
   return runs.reduce((total, run) => total + Run.advanceWidth(run), 0);
 }
 
-export function advanceWidthBetween(start: number, end: number, target: AttributedString) {
-  return Run.filter(start, end, target.runs).reduce(
-    (total, run) => total + Run.advanceWidthBetween(start, end, run),
+export function advanceWidthBetween(start: number, end: number, { runs }: AttributedString) {
+  return Run.runsBetween(start, end, runs).reduce(
+    (total, run) => total + SliceRun.advanceWidthBetween(start, end, run),
     0,
   );
 }
@@ -103,90 +60,60 @@ export function ascent({ runs }: AttributedString) {
   return runs.reduce((highest, run) => Math.max(highest, Run.ascent(run)), 0);
 }
 
-function append(codePoint: number, target: AttributedString): AttributedString {
-  const last = target.runs.at(-1) ?? Run.emptyRun();
-  return {
-    ...target,
-    string: target.string + String.fromCodePoint(codePoint),
-    runs: [...target.runs.slice(0, -1), Run.append(codePoint, last)],
-  };
-}
-
-export function appendGlyph<T extends AttributedString>(
-  glyph: Parameters<typeof Run.appendGlyph>[0],
-  target: T,
-): T {
-  const last = target.runs.at(-1) ?? Run.emptyRun();
-  return {
-    ...target,
-    string: target.string + String.fromCodePoint(...(glyph?.codePoints ?? [])),
-    runs: [...target.runs.slice(0, -1), Run.appendGlyph(glyph, last)],
-  };
-}
-
-export function insertGlyph(
-  index: number,
-  codePoint: number,
-  target: AttributedString,
-): AttributedString {
-  const runIndex = Run.runIndexAt(index, target.runs);
-  if (runIndex === -1) {
-    return append(codePoint, target);
-  }
-  return {
-    ...target,
-    string:
-      target.string.slice(0, index) + String.fromCodePoint(codePoint) + target.string.slice(index),
-    runs: target.runs.map((run, at) =>
-      at === runIndex
-        ? Run.insert(index - run.start, codePoint, run)
-        : at > runIndex
-          ? Run.add(1, run)
-          : run,
-    ),
-  };
-}
-
-export function dropLast<T extends AttributedString>(target: T): T {
-  return {
-    ...target,
-    string: target.string.slice(0, -1),
-    runs: target.runs.map((run, index) =>
-      index === target.runs.length - 1 ? Run.dropLast(run) : run,
-    ),
-  };
-}
-
-export function trim<T extends AttributedString>(target: T): T {
-  const start = target.string.search(/\S/u);
-  let end = -1;
-  for (let index = target.string.length - 1; index >= 0; index -= 1) {
-    if (/\S/u.test(target.string[index] ?? '')) {
-      end = index;
-      break;
-    }
-  }
-  return slice(start, end + 1, target);
-}
-
-export function leadingOffset({ runs }: AttributedString) {
-  let offset = 0;
+function edgeSpace(runs: ReadonlyArray<Run.Run>, spaceIn: (run: Run.Run) => number) {
+  let space = 0;
   for (const run of runs) {
-    offset += Run.leadingOffset(run);
+    space += spaceIn(run);
     if (!Run.isWhiteSpace(run)) {
       break;
     }
   }
-  return offset;
+  return space;
 }
 
-export function trailingOffset({ runs }: AttributedString) {
-  let offset = 0;
-  for (const run of runs.toReversed()) {
-    offset += Run.trailingOffset(run);
-    if (!Run.isWhiteSpace(run)) {
-      break;
-    }
+export function leadingSpace({ runs }: AttributedString) {
+  return edgeSpace(runs, Run.leadingSpace);
+}
+
+export function trailingSpace({ runs }: AttributedString) {
+  return edgeSpace(runs.toReversed(), Run.trailingSpace);
+}
+
+export function slice<T extends AttributedString>(start: number, end: number, text: T): T {
+  if (text.string === '') {
+    return text;
   }
-  return offset;
+  const runs = Run.runsBetween(start, end, text.runs).map((run) => {
+    const sliced = SliceRun.sliceRun(Math.max(0, start - run.start), end - run.start, run);
+    return { ...sliced, start: sliced.start - start, end: sliced.end - start };
+  });
+  return { ...text, string: text.string.slice(start, end), runs };
+}
+
+export function trim<T extends AttributedString>(text: T): T {
+  return slice(text.string.search(/\S/u), text.string.trimEnd().length, text);
+}
+
+function mapLastRun<T extends AttributedString>(text: T, change: (run: Run.Run) => Run.Run): T {
+  return {
+    ...text,
+    runs: [...text.runs.slice(0, -1), ...text.runs.slice(-1).map(change)],
+  };
+}
+
+export function dropLast<T extends AttributedString>(text: T): T {
+  return {
+    ...mapLastRun(text, (run) => SliceRun.sliceRun(0, run.end - run.start - 1, run)),
+    string: text.string.slice(0, -1),
+  };
+}
+
+export function append<T extends AttributedString>(codePoint: number, text: T): T {
+  return {
+    ...mapLastRun(text, (run) => {
+      const font = run.attributes.font;
+      return SliceRun.appendGlyph(font.glyph(font.code(codePoint)), run);
+    }),
+    string: text.string + String.fromCodePoint(codePoint),
+  };
 }

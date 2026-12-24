@@ -1,15 +1,17 @@
-// Ported from react-pdf's layout (packages/layout/src/text: getAttributedString, transformText,
-// ignoreChars, emoji) and its `capitalize` and `upperFirst` helpers (packages/fns), MIT
-// License, Copyright (c) 2017-present Diego Muracciole, with the emoji pattern of
-// emoji-regex-xs, MIT License, Copyright (c) 2024 Steven Levithan.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/fns/src/capitalize.ts, packages/fns/src/upperFirst.ts,
+//   packages/layout/src/text/emoji.ts, packages/layout/src/text/getAttributedString.ts,
+//   packages/layout/src/text/ignoreChars.ts, packages/layout/src/text/transformText.ts,
+//   packages/textkit/src/layout/applyDefaultStyles.ts
+// - emoji-regex-xs: index.mjs
 
 import type { FontStack } from '../font/fontLoader.ts';
 import type { LoadedImage } from '../image/loadedImage.ts';
 import { black } from '../style/color.ts';
 import type { ResolvedStyle } from '../style/resolvedStyle.ts';
 import type { Fragment } from './attributedString.ts';
-import { coverFragments } from './fontCoverage.ts';
-import { type Attributes, objectReplacement } from './run.ts';
+import { coverFragments } from './fontFallback.ts';
+import { type TextStyle, objectReplacementCode } from './run.ts';
 
 export interface Inline {
   readonly _tag: 'Inline';
@@ -18,7 +20,7 @@ export interface Inline {
   readonly children: ReadonlyArray<string | Inline | InlineAttachment>;
 }
 
-export interface InlineAttachment {
+interface InlineAttachment {
   readonly _tag: 'Attachment';
   readonly width: number | undefined;
   readonly height: number | undefined;
@@ -46,7 +48,7 @@ function ignoreChars(fragments: ReadonlyArray<Fragment>): ReadonlyArray<Fragment
   return fragments.map(({ string, attributes }) => ({
     attributes,
     string: string.replaceAll(ignorable, (char) =>
-      attributes.font?.some((font) => font.hasGlyph(char.codePointAt(0) ?? 0)) ? char : '',
+      attributes.fontStack.some((font) => font.hasGlyph(char.codePointAt(0) ?? 0)) ? char : '',
     ),
   }));
 }
@@ -78,7 +80,7 @@ function points(value: number | string | undefined) {
   return typeof value === 'number' ? value : undefined;
 }
 
-function decorated(decoration: string | undefined, line: string) {
+function hasDecoration(decoration: string | undefined, line: 'underline' | 'line-through') {
   return (
     decoration === line ||
     decoration === 'underline line-through' ||
@@ -86,60 +88,57 @@ function decorated(decoration: string | undefined, line: string) {
   );
 }
 
-function fragmentsOf(inline: Inline, fontStack: FontStack, level: number): ReadonlyArray<Fragment> {
-  const { style } = inline;
+function fragmentsOf(
+  { style, link, children }: Inline,
+  fontStack: FontStack,
+  backgroundColor: ResolvedStyle['backgroundColor'],
+): ReadonlyArray<Fragment> {
   const color = style.color ?? black;
-  const weight = style.fontWeight;
-  const fontStyle = style.fontStyle;
   const fontSize = points(style.fontSize) ?? 18;
-  const attributes: Attributes = {
-    font: fontStack(style.fontFamily, weight, fontStyle),
-    color,
-    opacity: style.opacity,
-    fontSize,
-    lineHeight: points(style.lineHeight),
-    verticalAlign: style.verticalAlign,
-    backgroundColor: level === 0 ? null : style.backgroundColor,
-    indent: points(style.textIndent),
-    characterSpacing: points(style.letterSpacing),
-    strikeStyle: style.textDecorationStyle,
-    underlineStyle: style.textDecorationStyle,
-    underline: decorated(style.textDecoration, 'underline'),
-    strike: decorated(style.textDecoration, 'line-through'),
-    strikeColor: style.textDecorationColor || color,
-    underlineColor: style.textDecorationColor || color,
-    link: inline.link,
+  const attributes: TextStyle = {
     align: style.textAlign || 'left',
+    attachment: undefined,
+    backgroundColor,
+    characterSpacing: points(style.letterSpacing) || 0,
+    color,
+    decorationColor: style.textDecorationColor || color,
+    decorationStyle: style.textDecorationStyle || 'solid',
+    fontSize: fontSize || 12,
+    fontStack: fontStack(style.fontFamily, style.fontWeight, style.fontStyle),
+    indent: points(style.textIndent) || 0,
+    lineHeight: points(style.lineHeight) || undefined,
+    link,
+    opacity: style.opacity,
+    strike: hasDecoration(style.textDecoration, 'line-through'),
+    underline: hasDecoration(style.textDecoration, 'underline'),
+    verticalAlign: style.verticalAlign,
   };
-  return inline.children.flatMap((child): ReadonlyArray<Fragment> => {
+  return children.flatMap((child): ReadonlyArray<Fragment> => {
     if (typeof child === 'string') {
       return [{ string: transformText(child, style.textTransform), attributes }];
     }
-    if (child._tag === 'Attachment') {
-      return [
-        {
-          string: objectReplacement,
-          attributes: {
-            ...attributes,
-            attachment: {
-              width: child.width || fontSize,
-              height: child.height || fontSize,
-              image: child.image,
-            },
-          },
-        },
-      ];
+    if (child._tag === 'Inline') {
+      return fragmentsOf(child, fontStack, child.style.backgroundColor);
     }
-    return fragmentsOf(child, fontStack, level + 1);
+    const attachment = {
+      width: child.width || fontSize,
+      height: child.height || fontSize,
+      image: child.image,
+    };
+    return [
+      {
+        string: String.fromCodePoint(objectReplacementCode),
+        attributes: { ...attributes, attachment },
+      },
+    ];
   });
 }
 
-export function fragments(
+export function styledFragments(
   inline: Inline,
   fontStack: FontStack,
   missingCharacter: string | undefined,
 ): ReadonlyArray<Fragment> {
-  return splitEmojis(
-    ignoreChars(coverFragments(fragmentsOf(inline, fontStack, 0), missingCharacter)),
-  );
+  const fragments = fragmentsOf(inline, fontStack, undefined);
+  return splitEmojis(ignoreChars(coverFragments(fragments, missingCharacter)));
 }
