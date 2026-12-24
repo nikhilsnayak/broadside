@@ -1,9 +1,9 @@
 // Ported from react-pdf's textkit (packages/textkit/src: run, glyph, string-indices,
 // glyph-indices, positions, utils), MIT License, Copyright (c) 2017-present Diego Muracciole.
 
-import type { Color } from '../color.ts';
-import type { Font, Glyph, Position } from '../font.ts';
-import type { LoadedImage } from '../images.ts';
+import type { Font, Glyph, Position } from '../font/font.ts';
+import type { LoadedImage } from '../image/loadedImage.ts';
+import type { Color } from '../style/color.ts';
 
 export const objectReplacementCode = 0xfffc;
 

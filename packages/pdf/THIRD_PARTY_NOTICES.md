@@ -207,7 +207,7 @@ SOFTWARE.
 ## Adobe Core 14 font metrics
 
 The metrics of 12 of the 14 standard fonts, converted to JavaScript by pdfkit
-(`lib/font/generated`) and typed as TypeScript. Each file in `src/internal/fonts` keeps its own
+(`lib/font/generated`) and typed as TypeScript. Each file in `src/internal/font/data` keeps its own
 copyright line and this notice, which is also the whole text of the `MustRead.html` the AFM files
 are distributed with. Helvetica's:
 
@@ -222,7 +222,7 @@ This file and the 14 PostScript(R) AFM files it accompanies may be used, copied,
 https://github.com/notofonts/noto-fonts
 
 Currency symbols and the ellipsis from Noto Sans, Noto Serif and Noto Sans Mono, trimmed to those
-characters, without hinting, in `src/internal/fonts/symbols.ts`. These fonts, and the modified
+characters, without hinting, in `src/internal/font/data/notoSymbols.ts`. These fonts, and the modified
 copies here, are under the SIL Open Font License:
 
 ```text

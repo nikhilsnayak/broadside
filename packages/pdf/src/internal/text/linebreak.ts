@@ -1,7 +1,7 @@
 // Ported from react-pdf's line breaker (packages/textkit/src/engines/linebreaker: index,
 // knuthPlass, bestFit, linkedList), MIT License, Copyright (c) 2017-present Diego Muracciole.
 
-import * as AttributedString from './string.ts';
+import * as AttributedString from './attributedString.ts';
 
 type Node =
   | {

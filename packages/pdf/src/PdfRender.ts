@@ -30,15 +30,17 @@ import * as Effect from 'effect/Effect';
 import type { Component, View } from 'effect/ui';
 import * as Renderer from 'effect/ui/Renderer';
 
-import { drawPages } from './internal/draw.ts';
-import { makeFontLoader, type FontLoader } from './internal/fonts.ts';
+import { outlineOf } from './internal/draw/documentOutline.ts';
+import { drawPages } from './internal/draw/drawPages.ts';
+import { write } from './internal/file/writeFile.ts';
+import { makeFontLoader, type FontLoader } from './internal/font/fontLoader.ts';
 import { hyphenator } from './internal/hyphenation/hyphenate.ts';
-import { makeImageLoader, type ImageLoader } from './internal/images.ts';
-import { loadEngine, preparePage } from './internal/layout.ts';
-import { outlineOf } from './internal/outline.ts';
-import { paginateDocument, type Resolver } from './internal/paginate.ts';
-import { children, content, inner, tree } from './internal/tree.ts';
-import { write } from './internal/writer.ts';
+import { makeImageLoader, type ImageLoader } from './internal/image/imageLoader.ts';
+import type { Resolver } from './internal/layout/dynamicContent.ts';
+import { loadEngine } from './internal/layout/engine.ts';
+import { paginateDocument } from './internal/layout/paginate.ts';
+import { preparePage } from './internal/layout/preparePage.ts';
+import { nodesOf, phrasesOf, childNodes, readTree } from './internal/tree/readTree.ts';
 import * as Pdf from './Pdf.ts';
 import { AssetError } from './PdfAssets.ts';
 
@@ -115,7 +117,9 @@ function prerender<Name extends string, Props, Model, Msg, Events, R, RP = never
 }
 
 function rendered(view: (h: Pdf.H<never>) => View.Content<never>) {
-  return prerender(Pdf.template({ name: 'Render' }).make({ view }), {}).pipe(Effect.map(inner));
+  return prerender(Pdf.template({ name: 'Render' }).make({ view }), {}).pipe(
+    Effect.map(childNodes),
+  );
 }
 
 function resolver(images: ImageLoader, fonts: FontLoader): Resolver<RenderError | AssetError> {
@@ -126,7 +130,7 @@ function resolver(images: ImageLoader, fonts: FontLoader): Resolver<RenderError 
       yield* fonts.loadFor(nodes);
 
       return yield* images.nodes(
-        children(nodes, 'view', dynamic.parent),
+        nodesOf(nodes, 'view', dynamic.parent),
         sheet.scope.container.width,
       );
     }),
@@ -136,7 +140,7 @@ function resolver(images: ImageLoader, fonts: FontLoader): Resolver<RenderError 
       yield* fonts.loadFor(nodes);
 
       return yield* images.phrases(
-        content(nodes, 'text', dynamic.parent),
+        phrasesOf(nodes, 'text', dynamic.parent),
         sheet.scope.container.width,
       );
     }),
@@ -202,7 +206,7 @@ export const render = Effect.fn('PdfRender.render')(
     yield* fonts.loadFor(
       missingCharacter === undefined ? nodes : [...nodes, { _tag: 'Text', text: missingCharacter }],
     );
-    const document = yield* images.tree(tree(nodes));
+    const document = yield* images.tree(readTree(nodes));
     const engine = yield* loadEngine;
     const scope = { hyphenate: hyphenator(), fontStack: fonts.stack, missingCharacter };
     const now = yield* Clock.currentTimeMillis;

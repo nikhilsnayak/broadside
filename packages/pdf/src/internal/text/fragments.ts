@@ -3,17 +3,17 @@
 // License, Copyright (c) 2017-present Diego Muracciole, with the emoji pattern of
 // emoji-regex-xs, MIT License, Copyright (c) 2024 Steven Levithan.
 
-import { black } from '../color.ts';
-import type { FontStack } from '../fonts.ts';
-import type { LoadedImage } from '../images.ts';
-import type { Resolved } from '../style.ts';
-import { coverFragments } from './coverage.ts';
-import { objectReplacement, type Attributes } from './run.ts';
-import type { Fragment } from './string.ts';
+import type { FontStack } from '../font/fontLoader.ts';
+import type { LoadedImage } from '../image/loadedImage.ts';
+import { black } from '../style/color.ts';
+import type { ResolvedStyle } from '../style/resolvedStyle.ts';
+import type { Fragment } from './attributedString.ts';
+import { coverFragments } from './fontCoverage.ts';
+import { type Attributes, objectReplacement } from './run.ts';
 
 export interface Inline {
   readonly _tag: 'Inline';
-  readonly style: Resolved;
+  readonly style: ResolvedStyle;
   readonly link: string | undefined;
   readonly children: ReadonlyArray<string | Inline | InlineAttachment>;
 }

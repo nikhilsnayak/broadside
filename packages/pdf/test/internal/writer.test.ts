@@ -1,5 +1,6 @@
-import { convert } from '@broadside/pdf/internal/object';
-import { write, type Document, type Info, type Page } from '@broadside/pdf/internal/writer';
+import type { Document, Info, Page } from '@broadside/pdf/internal/file/documentModel';
+import { serializeValue } from '@broadside/pdf/internal/file/pdfSyntax';
+import { write } from '@broadside/pdf/internal/file/writeFile';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 
@@ -753,6 +754,6 @@ describe('compression', () => {
 
 describe('names', () => {
   it('escape what would end or break them', () => {
-    assert.strictEqual(convert('Ünï/Sans #1'), '/#c3#9cn#c3#af#2fSans#20#231');
+    assert.strictEqual(serializeValue('Ünï/Sans #1'), '/#c3#9cn#c3#af#2fSans#20#231');
   });
 });

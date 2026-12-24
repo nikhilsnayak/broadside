@@ -1,8 +1,8 @@
 // Ported from react-pdf's justification engine (packages/textkit/src/engines/justification),
 // MIT License, Copyright (c) 2017-present Diego Muracciole.
 
+import * as AttributedString from './attributedString.ts';
 import * as Run from './run.ts';
-import * as AttributedString from './string.ts';
 
 const priorities = { whitespace: 1, letter: 2 } as const;
 

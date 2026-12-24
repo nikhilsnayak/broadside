@@ -1,4 +1,4 @@
-import { helvetica as font } from '@broadside/pdf/internal/font';
+import { helvetica as font } from '@broadside/pdf/internal/font/standardFont';
 import { assert, describe, it } from '@effect/vitest';
 
 describe('standard fonts', () => {

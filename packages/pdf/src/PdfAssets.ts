@@ -14,9 +14,9 @@ import * as Layer from 'effect/Layer';
 import * as Path from 'effect/Path';
 
 import { dataUrlPrefix, decodeBase64, owned, reasonOf } from './internal/bytes.ts';
-import { corruptFont } from './internal/embedded.ts';
-import { fontResolver, type Face } from './internal/font.ts';
-import { failingWith, fontParser, Fonts, type ParseFont } from './internal/fonts.ts';
+import { Fonts } from './internal/font/fontLoader.ts';
+import { corruptFont, failingWith, fontParser, type ParseFont } from './internal/font/parseFont.ts';
+import { fontResolver, type Face } from './internal/font/resolveFont.ts';
 
 /**
  * An image or a font file fetched by URL or path, with the options of a `fetch` request.

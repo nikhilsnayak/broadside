@@ -2,7 +2,7 @@
 // rect/partition, layout/generateLineRects), MIT License, Copyright (c) 2017-present Diego
 // Muracciole.
 
-import type { Rect } from './string.ts';
+import type { Rect } from './attributedString.ts';
 
 interface Point {
   readonly x: number;
