@@ -297,6 +297,63 @@ describe('Text marks', () => {
   });
 });
 
+describe('Repeated spaces', () => {
+  it('keeps the spaces the canvas shows, since email clients collapse them', async () => {
+    const content = docWithGlobalContent([
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: 'TOTAL   $14.99 and one space' }],
+      },
+    ]);
+
+    const editor = createEditorWithContent(content);
+    const result = await composeReactEmail({ editor, preview: '' });
+
+    expect(result.html).toContain('TOTAL&nbsp;&nbsp; $14.99 and one space');
+    expect(result.unformattedHtml).toContain(
+      'TOTAL&nbsp;&nbsp; $14.99 and one space',
+    );
+  });
+
+  it('leaves the plain text and other non-breaking spaces as they were', async () => {
+    const content = docWithGlobalContent([
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: 'TOTAL   $14.99 10\u00A0kg' }],
+      },
+    ]);
+
+    const editor = createEditorWithContent(content);
+    const result = await composeReactEmail({ editor, preview: 'Receipt' });
+
+    expect(result.text).toBe('TOTAL $14.99 10\u00A0kg');
+    expect(result.unformattedHtml).toContain(
+      'TOTAL&nbsp;&nbsp; $14.99 10\u00A0kg',
+    );
+    expect(result.unformattedHtml.match(/&nbsp;/g)).toHaveLength(2);
+  });
+
+  it('does not rewrite non-breaking spaces in custom CSS', async () => {
+    const css = '.x::before{content:"\u00A0→\u00A0"}';
+    const editor = createEditorWithContent(
+      {
+        type: 'doc',
+        content: [
+          {
+            type: 'globalContent',
+            attrs: { data: { styles: basicTheme, theme: 'basic', css } },
+          },
+          { type: 'paragraph', content: [{ type: 'text', text: 'Hello' }] },
+        ],
+      },
+      [EmailTheming],
+    );
+    const result = await composeReactEmail({ editor, preview: '' });
+
+    expect(result.unformattedHtml).toContain('content:"\u00A0→\u00A0"');
+  });
+});
+
 describe('StarterKit node wrappers', () => {
   it('renders bullet lists using the extension renderer', async () => {
     const content = docWithGlobalContent([
@@ -689,4 +746,63 @@ describe('pretty option', () => {
     expect(result.unformattedHtml).toContain('Deepest paragraph');
     expect(result.html).toBe(result.unformattedHtml);
   }, 60_000);
+});
+
+describe('Blank lines the canvas shows', () => {
+  async function bodyHtml(content: JSONContent['content']) {
+    const editor = createEditorWithContent(docWithGlobalContent(content));
+    const { unformattedHtml } = await composeReactEmail({
+      editor,
+      pretty: false,
+    });
+    return unformattedHtml;
+  }
+
+  it('keeps the extra line after a hard break that ends a paragraph', async () => {
+    const html = await bodyHtml([
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: 'Hello' }, { type: 'hardBreak' }],
+      },
+    ]);
+
+    expect(html).toMatch(/Hello<br\/><br\/><\/p>/);
+  });
+
+  it('keeps the line of an empty heading', async () => {
+    const html = await bodyHtml([
+      { type: 'heading', attrs: { level: 2 } },
+      { type: 'paragraph', content: [{ type: 'text', text: 'After' }] },
+    ]);
+
+    expect(html).toMatch(/<h2[^>]*><br\/><\/h2>/);
+  });
+
+  it('keeps the line of a paragraph with only spaces', async () => {
+    const html = await bodyHtml([
+      { type: 'paragraph', content: [{ type: 'text', text: '  ' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: 'After' }] },
+    ]);
+
+    expect(html).toMatch(/<p[^>]*>&nbsp; <br\/><\/p>/);
+  });
+
+  it('keeps the empty paragraph of an empty bullet', async () => {
+    const html = await bodyHtml([
+      {
+        type: 'bulletList',
+        content: [
+          {
+            type: 'listItem',
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'One' }] },
+            ],
+          },
+          { type: 'listItem', content: [{ type: 'paragraph' }] },
+        ],
+      },
+    ]);
+
+    expect(html).toMatch(/<li[^>]*><p[^>]*><br\/><\/p><\/li>/);
+  });
 });
