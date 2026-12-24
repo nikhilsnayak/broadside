@@ -1,7 +1,6 @@
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
-import { createElement } from 'react';
-import type { ReactElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { render } from 'react-email';
 
 import { Digest } from './digest/react-email.tsx';

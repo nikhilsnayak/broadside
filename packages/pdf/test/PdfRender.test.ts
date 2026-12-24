@@ -72,9 +72,9 @@ describe('rendering', () => {
           throw new Error('boom');
         },
       });
-      const error = yield* Effect.flip(
-        render((h) => h.document.children(h.page.children(Broken(h, { key: 'a' })))),
-      );
+      const error = yield* render((h) =>
+        h.document.children(h.page.children(Broken(h, { key: 'a' }))),
+      ).pipe(Effect.flip);
       assert(error._tag === 'RenderError');
       assert.deepStrictEqual(
         error.failures.map((failure) => failure.path),

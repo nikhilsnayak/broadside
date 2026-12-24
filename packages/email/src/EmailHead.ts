@@ -497,6 +497,9 @@ function combine(
         dirValue = entry.dir;
         break;
       }
+      default: {
+        break;
+      }
     }
   }
   let below: string | undefined;

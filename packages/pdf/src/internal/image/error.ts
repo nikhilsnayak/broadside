@@ -1,7 +1,6 @@
 import * as Result from 'effect/Result';
 
-import { CorruptError } from '../../PdfAssets.ts';
-import type { UnsupportedError } from '../../PdfAssets.ts';
+import { CorruptError, type UnsupportedError } from '../../PdfAssets.ts';
 
 export type DecodeError = UnsupportedError | CorruptError;
 

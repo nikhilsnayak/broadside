@@ -38,7 +38,7 @@ const untilQuiet = Effect.gen(function* () {
 
 function machine() {
   return [
-    (cpus()[0]?.model ?? 'unknown CPU').replace(/\((?:R|TM)\)| CPU @.*$/gu, ''),
+    (cpus()[0]?.model ?? 'unknown CPU').replaceAll(/\((?:R|TM)\)| CPU @.*$/gu, ''),
     `${Math.round(totalmem() / 2 ** 30)} GB`,
     `${type()} ${release().replace(/-.*$/u, '')}`,
     `Node ${process.versions.node}`,
@@ -61,24 +61,30 @@ const program = Effect.gen(function* () {
   const built = yield* nodeBundles(Suite.files);
   const path = (file: string) => built.get(file) ?? file;
   yield* Console.log('Bundle size…');
-  const bundles = yield* Effect.forEach(Suite.packages, (subject) =>
-    Effect.all({
-      broadside: sizes(subject.files.broadside),
-      original: sizes(subject.files.original),
-    }),
+  const bundles = yield* Effect.forEach(
+    Suite.packages,
+    (subject) =>
+      Effect.all(
+        {
+          broadside: sizes(subject.files.broadside),
+          original: sizes(subject.files.original),
+        },
+        { concurrency: 1 },
+      ),
+    { concurrency: 1 },
   );
 
   yield* untilQuiet;
   const start = load();
   const peak = yield* Ref.make(start);
   const sampled = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-    Effect.tap(effect, () => Ref.update(peak, (highest) => Math.max(highest, load())));
+    effect.pipe(Effect.tap(() => Ref.update(peak, (highest) => Math.max(highest, load()))));
 
   yield* Console.log('Cold start…');
   const cold = new Map(Suite.files.map((file) => [file, [] as Array<number>]));
   const coldFiles = [
     Suite.baseline,
-    ...Suite.packages.flatMap((subject) => Object.values(subject.files)),
+    ...Suite.packages.flatMap(({ files }) => [files.broadside, files.original]),
   ];
   for (let round = 0; round < coldRounds; round++) {
     for (const file of coldFiles) {
@@ -185,4 +191,4 @@ const program = Effect.gen(function* () {
   yield* Console.log('Wrote results.json and README.md.');
 });
 
-program.pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
+program.pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain());

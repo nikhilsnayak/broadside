@@ -37,6 +37,15 @@ precedent the owning topic names and follow it; say which one a change follows.
   `RenderError` and `template` are the accepted exceptions: each package keeps its own copy until
   more is shared.
 
+## Linting
+
+- The rules live in `tooling/oxlint` and follow the CAVE Stack template's. `src/preset.ts` says why each
+  rule that doesn't suit this repository is off.
+- A convention that can be checked from syntax becomes a rule there, with a test.
+- Turn a rule off where it doesn't apply, with the rule and the reason:
+  `// oxlint-disable-next-line <rule> -- <reason>`. Turn it off in the preset only when it's wrong for a
+  whole folder or the whole project.
+
 ## Names
 
 - A concept both effect/ui and the ported project have keeps effect/ui's name, from `Html` and

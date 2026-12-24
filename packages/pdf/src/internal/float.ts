@@ -4,8 +4,7 @@
 import type { LoadedImage } from './images.ts';
 import type { Box, Corners } from './layout.ts';
 import type { Resolved, Scalar, ShapeOutside } from './style.ts';
-import { translate } from './text/exclusion.ts';
-import type { Exclusion } from './text/exclusion.ts';
+import { translate, type Exclusion } from './text/exclusion.ts';
 import type { Dynamic, LineBreaks, Placement, RenderProps } from './tree.ts';
 
 interface Frame {

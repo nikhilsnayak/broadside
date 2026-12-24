@@ -140,15 +140,15 @@ const none: RenderProps = { debug: false, id: undefined, link: undefined, bookma
 const linkStyle: Style = { color: 'blue', textDecoration: 'underline' };
 
 function withArticle(noun: string) {
-  return /^[aeiou]/i.test(noun) ? `An ${noun}` : `A ${noun}`;
+  return /^[aeiou]/iu.test(noun) ? `An ${noun}` : `A ${noun}`;
 }
 
 function styleOf(node: Element) {
-  return node.props['style'] as Style | undefined;
+  return node.props.style as Style | undefined;
 }
 
 function bookmarkOf(node: Element, parent: OutlineEntry | undefined): OutlineEntry | undefined {
-  const bookmark = node.props['bookmark'] as Bookmark | false | null | undefined;
+  const bookmark = node.props.bookmark as Bookmark | false | null | undefined;
   if (bookmark === undefined || bookmark === null || bookmark === false) {
     return undefined;
   }
@@ -175,8 +175,8 @@ function bookmarkOf(node: Element, parent: OutlineEntry | undefined): OutlineEnt
 
 function renderOf(node: Element, bookmark: OutlineEntry | undefined, link?: Link): RenderProps {
   return {
-    debug: Boolean(node.props['debug']),
-    id: node.props['id'] as string | undefined,
+    debug: Boolean(node.props.debug),
+    id: node.props.id as string | undefined,
     link,
     bookmark,
   };
@@ -434,7 +434,7 @@ function view(
 function page(node: Element): Page<ImageSrc> {
   const bookmark = bookmarkOf(node, undefined);
   return {
-    props: node.props as PageProps,
+    props: node.props,
     style: styleOf(node),
     render: renderOf(node, bookmark),
     children: children(node.children, 'page', bookmark),
@@ -447,7 +447,7 @@ export function tree(nodes: ReadonlyArray<Renderer.ServerNode>): Tree<ImageSrc> 
     throw new Error('A PDF template renders one document element');
   }
   return {
-    props: document.props as DocumentProps,
+    props: document.props,
     pages: elements(flat(document.children), 'document').map((each) =>
       page(expect('page', each, 'document')),
     ),

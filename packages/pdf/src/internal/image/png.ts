@@ -9,8 +9,7 @@ import { reasonOf } from '../bytes.ts';
 import type { Dictionary } from '../object.ts';
 import type { ImageObjects } from '../writer.ts';
 import { deflate, inflate } from '../zlib.ts';
-import { corrupt } from './error.ts';
-import type { DecodeError } from './error.ts';
+import { corrupt, type DecodeError } from './error.ts';
 
 interface Opaque {
   readonly _tag: 'Opaque';
@@ -344,7 +343,7 @@ function attempt<A>(evaluate: () => A) {
 }
 
 function pixelsOf(png: Png) {
-  return Effect.flatMap(inflate(png.data), (data) => attempt(() => decodePixels(png, data)));
+  return inflate(png.data).pipe(Effect.flatMap((data) => attempt(() => decodePixels(png, data))));
 }
 
 interface Streams {
@@ -377,6 +376,7 @@ const splitAlphaChannel = Effect.fnUntraced(function* (png: WithAlpha) {
   const channels = yield* attempt(() => split(png, pixels));
   const data = yield* deflate(channels.data);
   const alpha = yield* deflate(channels.alpha);
+
   return { data, alpha } satisfies Streams;
 });
 
@@ -396,6 +396,7 @@ const indexedAlphaChannel = Effect.fnUntraced(function* (
   const alpha = yield* attempt(() => alphaOf(png, alphas, pixels));
   const data = yield* png.interlaced ? deflate(pixels) : Effect.succeed(png.data);
   const mask = yield* deflate(alpha);
+
   return { data, alpha: mask } satisfies Streams;
 });
 
@@ -439,67 +440,69 @@ function maskOf(png: Png) {
 }
 
 export function embedPng(png: Png): Effect.Effect<ImageObjects, DecodeError> {
-  return Effect.map(streamsOf(png), ({ data, alpha }) => ({
-    objects: (ref) => {
-      const image = ref();
-      const params = hasAlphaChannel(png) ? undefined : ref();
-      const palette = png.colorType === 3 ? ref() : undefined;
-      const mask = alpha === undefined ? undefined : ref();
-      const dictionary: Dictionary = {
-        Type: 'XObject',
-        Subtype: 'Image',
-        BitsPerComponent: hasAlphaChannel(png) ? 8 : png.bits,
-        Width: png.width,
-        Height: png.height,
-        Filter: 'FlateDecode',
-        DecodeParms: params,
-        ColorSpace:
-          png.colorType === 3 && palette !== undefined
-            ? ['Indexed', 'DeviceRGB', png.palette.length / 3 - 1, palette]
-            : colorSpaceOf(png),
-        Mask: maskOf(png),
-        SMask: mask,
-      };
-      return {
-        ref: image,
-        objects: [
-          ...(params === undefined
-            ? []
-            : [
-                {
-                  ref: params,
-                  value: {
-                    Predictor: png.interlaced ? 1 : 15,
-                    Colors: colorsOf(png),
-                    BitsPerComponent: png.bits,
-                    Columns: png.width,
+  return streamsOf(png).pipe(
+    Effect.map(({ data, alpha }) => ({
+      objects: (ref) => {
+        const image = ref();
+        const params = hasAlphaChannel(png) ? undefined : ref();
+        const palette = png.colorType === 3 ? ref() : undefined;
+        const mask = alpha === undefined ? undefined : ref();
+        const dictionary: Dictionary = {
+          Type: 'XObject',
+          Subtype: 'Image',
+          BitsPerComponent: hasAlphaChannel(png) ? 8 : png.bits,
+          Width: png.width,
+          Height: png.height,
+          Filter: 'FlateDecode',
+          DecodeParms: params,
+          ColorSpace:
+            png.colorType === 3 && palette !== undefined
+              ? ['Indexed', 'DeviceRGB', png.palette.length / 3 - 1, palette]
+              : colorSpaceOf(png),
+          Mask: maskOf(png),
+          SMask: mask,
+        };
+        return {
+          ref: image,
+          objects: [
+            ...(params === undefined
+              ? []
+              : [
+                  {
+                    ref: params,
+                    value: {
+                      Predictor: png.interlaced ? 1 : 15,
+                      Colors: colorsOf(png),
+                      BitsPerComponent: png.bits,
+                      Columns: png.width,
+                    },
                   },
-                },
-              ]),
-          ...(png.colorType === 3 && palette !== undefined
-            ? [{ ref: palette, value: {}, stream: Uint8Array.from(png.palette) }]
-            : []),
-          ...(mask === undefined || alpha === undefined
-            ? []
-            : [
-                {
-                  ref: mask,
-                  value: {
-                    Type: 'XObject',
-                    Subtype: 'Image',
-                    Height: png.height,
-                    Width: png.width,
-                    BitsPerComponent: 8,
-                    Filter: 'FlateDecode',
-                    ColorSpace: 'DeviceGray',
-                    Decode: [0, 1],
+                ]),
+            ...(png.colorType === 3 && palette !== undefined
+              ? [{ ref: palette, value: {}, stream: Uint8Array.from(png.palette) }]
+              : []),
+            ...(mask === undefined || alpha === undefined
+              ? []
+              : [
+                  {
+                    ref: mask,
+                    value: {
+                      Type: 'XObject',
+                      Subtype: 'Image',
+                      Height: png.height,
+                      Width: png.width,
+                      BitsPerComponent: 8,
+                      Filter: 'FlateDecode',
+                      ColorSpace: 'DeviceGray',
+                      Decode: [0, 1],
+                    },
+                    stream: alpha,
                   },
-                  stream: alpha,
-                },
-              ]),
-          { ref: image, value: dictionary, stream: data },
-        ],
-      };
-    },
-  }));
+                ]),
+            { ref: image, value: dictionary, stream: data },
+          ],
+        };
+      },
+    })),
+  );
 }

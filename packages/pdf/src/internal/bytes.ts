@@ -16,5 +16,5 @@ export function dataUrlPrefix(uri: string): string {
 }
 
 export function decodeBase64(text: string) {
-  return Base64.decodeLenient(text.replace(/\s+/g, ''));
+  return Base64.decodeLenient(text.replaceAll(/\s+/gu, ''));
 }

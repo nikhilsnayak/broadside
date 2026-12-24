@@ -15,10 +15,8 @@ import * as Path from 'effect/Path';
 
 import { dataUrlPrefix, decodeBase64, owned, reasonOf } from './internal/bytes.ts';
 import { corruptFont } from './internal/embedded.ts';
-import { fontResolver } from './internal/font.ts';
-import type { Face } from './internal/font.ts';
-import { failingWith, fontParser, Fonts } from './internal/fonts.ts';
-import type { ParseFont } from './internal/fonts.ts';
+import { fontResolver, type Face } from './internal/font.ts';
+import { failingWith, fontParser, Fonts, type ParseFont } from './internal/fonts.ts';
 
 /**
  * An image or a font file fetched by URL or path, with the options of a `fetch` request.
@@ -187,9 +185,11 @@ function failed(uri: string, cause: unknown) {
 
 const fetched: Assets = {
   load: ({ uri, method, headers, body, credentials }) =>
-    /^https?:/i.test(uri)
+    /^https?:/iu.test(uri)
       ? Effect.tryPromise({
+          // oxlint-disable-next-line oxc/no-async-await, effecttsgo/async-function -- The default loader is one web-standard fetch
           try: async (signal) => {
+            // oxlint-disable-next-line effecttsgo/global-fetch-in-effect -- An HttpClient would be one more service to provide
             const response = await fetch(uri, {
               method: method ?? 'GET',
               ...(headers === undefined ? {} : { headers }),
@@ -235,7 +235,7 @@ export const Assets: Context.Reference<Assets> = Context.Reference<Assets>(
   { defaultValue: () => fetched },
 );
 
-const scheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:/;
+const scheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:/u;
 
 /**
  * Loads `http:` and `https:` URLs through `HttpClient`, and `file:` URLs and
@@ -251,6 +251,7 @@ const scheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:/;
  * @category layers
  * @since 0.1.0
  */
+// oxlint-disable-next-line broadside/name-layers-with-layer-suffix -- Published modules name layers as effect's do, `layer` first
 export const layerPlatform: Layer.Layer<
   never,
   never,
@@ -266,7 +267,7 @@ export const layerPlatform: Layer.Layer<
       ]),
     );
     const http = yield* HttpClient.HttpClient;
-    const client = HttpClient.filterStatusOk(http);
+    const client = http.pipe(HttpClient.filterStatusOk);
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const local = (uri: string): Effect.Effect<string | undefined, unknown> => {
@@ -336,12 +337,11 @@ export interface FontFaces {
 }
 
 function decodeUrl(uri: string): Effect.Effect<Uint8Array, AssetErrorReason> {
-  const [, data] = /^data:[^,]*;base64,(.*)$/s.exec(uri) ?? [];
+  const [, data] = /^data:[^,]*;base64,(.*)$/su.exec(uri) ?? [];
   return data === undefined
     ? Effect.fail(new UnsupportedError({ message: 'it is not a base64 data URL' }))
-    : Effect.mapError(
-        Effect.fromResult(decodeBase64(data)),
-        ({ message }) => new CorruptError({ message }),
+    : Effect.fromResult(decodeBase64(data)).pipe(
+        Effect.mapError(({ message }) => new CorruptError({ message })),
       );
 }
 
@@ -354,14 +354,15 @@ function readFont(
   const request = typeof src === 'string' ? { uri: src } : src;
   if (request.uri.startsWith('data:')) {
     const source = AssetSource.DataUrl({ prefix: dataUrlPrefix(request.uri) });
-    return Effect.mapBoth(decodeUrl(request.uri), {
-      onSuccess: (bytes) => [bytes, source] as const,
-      onFailure: (reason) => new AssetError({ source, reason }),
-    });
+    return decodeUrl(request.uri).pipe(
+      Effect.mapBoth({
+        onSuccess: (bytes) => [bytes, source] as const,
+        onFailure: (reason) => new AssetError({ source, reason }),
+      }),
+    );
   }
-  return Effect.map(
-    Assets.use((assets) => assets.load(request)),
-    (bytes) => [bytes, AssetSource.Location({ uri: request.uri })],
+  return Assets.use((assets) => assets.load(request)).pipe(
+    Effect.map((bytes) => [bytes, AssetSource.Location({ uri: request.uri })]),
   );
 }
 
@@ -374,7 +375,7 @@ const loadFace = Effect.fnUntraced(function* (
 ): Effect.fn.Return<Face, AssetError> {
   const [bytes, source] = yield* readFont(src);
   const failure = (reason: AssetErrorReason) => new AssetError({ source, reason });
-  const parsed = yield* Effect.mapError(parse(bytes, family), failure);
+  const parsed = yield* parse(bytes, family).pipe(Effect.mapError(failure));
   const font = failingWith(parsed, (cause) => failure(corruptFont(family)(cause)));
   return { font: () => font, style, weight };
 });
@@ -451,6 +452,7 @@ function loadFamily(parse: ParseFont, family: string, { normal, italic }: FontFa
  * @category layers
  * @since 0.1.0
  */
+// oxlint-disable-next-line broadside/name-layers-with-layer-suffix -- Published modules name layers as effect's do, `layer` first
 export function layerFonts(
   families: Readonly<Record<string, FontFaces>>,
 ): Layer.Layer<never, AssetError> {
@@ -463,6 +465,7 @@ export function layerFonts(
         ([family, faces]) => loadFamily(parse, family, faces),
         { concurrency: 'unbounded' },
       );
+
       return fontResolver(new Map(loaded));
     }),
   );

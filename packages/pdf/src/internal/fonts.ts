@@ -5,8 +5,7 @@ import type { Renderer } from 'effect/ui';
 
 import type { AssetError, CorruptError, UnsupportedError } from '../PdfAssets.ts';
 import { parseEmbedded, unsupportedFont } from './embedded.ts';
-import { fontResolver } from './font.ts';
-import type { Font, ResolveFont } from './font.ts';
+import { fontResolver, type Font, type ResolveFont } from './font.ts';
 import type { Resolved } from './style.ts';
 
 export const Fonts: Context.Reference<ResolveFont> = Context.Reference<ResolveFont>(
@@ -35,15 +34,13 @@ export interface FontLoader {
   readonly loadFor: (nodes: ReadonlyArray<Renderer.ServerNode>) => Effect.Effect<void>;
 }
 
-export const makeFontLoader: Effect.Effect<FontLoader> = Effect.map(
-  Fonts,
-  (resolveFont): FontLoader => {
+export const makeFontLoader: Effect.Effect<FontLoader> = Fonts.pipe(
+  Effect.map((resolveFont): FontLoader => {
     let symbols: ReadonlyMap<Font, Font> = new Map();
-    const load = Effect.map(
-      Effect.promise(() => import('./symbols.ts')),
-      ({ symbolFonts }) => {
+    const load = Effect.promise(() => import('./symbols.ts')).pipe(
+      Effect.map(({ symbolFonts }) => {
         symbols = symbolFonts;
-      },
+      }),
     );
     return {
       stack: (family = 'Helvetica', weight, style) => {
@@ -60,23 +57,24 @@ export const makeFontLoader: Effect.Effect<FontLoader> = Effect.map(
       },
       loadFor: (nodes) => (hasCurrency(nodes) ? load : Effect.void),
     };
-  },
+  }),
 );
 
-const signatures = ['\0\x01\0\0', 'OTTO', 'true', 'wOFF'];
+const signatures = new Set(['\0\u0001\0\0', 'OTTO', 'true', 'wOFF']);
 
 export type ParseFont = (
   bytes: Uint8Array,
   family: string,
 ) => Effect.Effect<Font, UnsupportedError | CorruptError>;
 
-export const fontParser: Effect.Effect<ParseFont> = Effect.map(
-  Effect.promise(() => import('fontkit')),
-  ({ create }): ParseFont =>
-    (bytes, family) =>
-      signatures.includes(String.fromCharCode(...bytes.subarray(0, 4)))
-        ? parseEmbedded(create, bytes, family)
-        : Effect.fail(unsupportedFont(family)),
+export const fontParser: Effect.Effect<ParseFont> = Effect.promise(() => import('fontkit')).pipe(
+  Effect.map(
+    ({ create }): ParseFont =>
+      (bytes, family) =>
+        signatures.has(String.fromCharCode(...bytes.subarray(0, 4)))
+          ? parseEmbedded(create, bytes, family)
+          : Effect.fail(unsupportedFont(family)),
+  ),
 );
 
 export function failingWith(font: Font, error: (cause: unknown) => AssetError): Font {

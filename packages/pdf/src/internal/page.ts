@@ -64,7 +64,7 @@ function toPoints(value: Length | undefined, dpi: number): number | undefined {
   if (typeof value === 'number') {
     return value;
   }
-  const match = /^(-?\d*\.?\d+)(in|mm|cm|pt|px)?$/.exec(value);
+  const match = /^(-?\d*\.?\d+)(in|mm|cm|pt|px)?$/u.exec(value);
   if (match === null) {
     throw new Error(`Invalid page size: ${value}`);
   }

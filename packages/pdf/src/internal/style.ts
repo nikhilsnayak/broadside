@@ -3,8 +3,7 @@
 // (packages/fns), MIT License, Copyright (c) 2017-present Diego Muracciole.
 
 import type { BorderStyle, Style } from '../Pdf.ts';
-import { parseColor } from './color.ts';
-import type { Color } from './color.ts';
+import { parseColor, type Color } from './color.ts';
 
 export interface Container {
   readonly width: number;
@@ -158,7 +157,7 @@ export type Resolved = { readonly [K in LengthKey]?: number | string | undefined
 
 type Mutable = { -readonly [K in keyof Resolved]: Resolved[K] };
 
-const valuePattern = /^(-?\d*\.?\d+)(in|mm|cm|pt|vh|vw|px|rem)?$/;
+const valuePattern = /^(-?\d*\.?\d+)(in|mm|cm|pt|vh|vw|px|rem)?$/u;
 
 export function toPoints(
   container: Container,
@@ -193,10 +192,10 @@ function pointsOf(container: Container, value: string): number | string {
   }
 }
 
-const percentPattern = /(-?\d+\.?\d*)%/;
+const percentPattern = /(-?\d+\.?\d*)%/u;
 
 export function percent(value: unknown): number | undefined {
-  const match = percentPattern.exec(`${String(value)}`);
+  const match = percentPattern.exec(String(value));
   return match === null ? undefined : Number.parseFloat(match[1] ?? '');
 }
 
@@ -205,10 +204,10 @@ function toNumber(value: string | number) {
 }
 
 const boxUnits = new Set(['px', 'in', 'mm', 'cm', 'pt', '%', 'vw', 'vh', 'rem', '']);
-const numberPrefix = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/i;
+const numberPrefix = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/iu;
 
 function boxParts(value: string | number, auto: boolean, max: number) {
-  const words = `${value}`.split(/\s+/).filter((word) => word !== '');
+  const words = `${value}`.split(/\s+/u).filter((word) => word !== '');
   const valid =
     words.length <= max &&
     words.every((word) => {
@@ -217,7 +216,7 @@ function boxParts(value: string | number, auto: boolean, max: number) {
       }
       const prefix = numberPrefix.exec(word);
       return (
-        !/["'(),/:]/.test(word) && prefix !== null && boxUnits.has(word.slice(prefix[0].length))
+        !/["'(),/:]/u.test(word) && prefix !== null && boxUnits.has(word.slice(prefix[0].length))
       );
     });
   return valid ? words : undefined;
@@ -294,7 +293,7 @@ function color(value: string) {
 }
 
 const shorthandPattern =
-  /^(?<width>-?\d+(?:\.\d+)?(?:in|mm|cm|pt|vw|vh|px|rem)?)\s+(?<style>\S+)\s+(?<color>.+)$/;
+  /^(?<width>-?\d+(?:\.\d+)?(?:in|mm|cm|pt|vw|vh|px|rem)?)\s+(?<style>\S+)\s+(?<color>.+)$/u;
 
 function border(container: Container, key: string, value: string | number): Mutable {
   const match = shorthandPattern.exec(`${value}`);
@@ -324,7 +323,7 @@ function border(container: Container, key: string, value: string | number): Muta
   const { width = '', style = '', color: text = '' } = match.groups ?? {};
   const parsed = color(text);
   const points = toPoints(container, width);
-  if (/(?:Top|Right|Bottom|Left)$/.test(key)) {
+  if (/(?:Top|Right|Bottom|Left)$/u.test(key)) {
     return { [`${key}Color`]: parsed, [`${key}Style`]: style, [`${key}Width`]: points };
   }
   return Object.assign(
@@ -346,7 +345,7 @@ function each(
 }
 
 function angle(value: string | undefined) {
-  const match = /(-?\d*\.?\d*)(\w*)?/i.exec(value ?? '');
+  const match = /(-?\d*\.?\d*)(\w*)?/iu.exec(value ?? '');
   const degrees = Number.parseFloat(match?.[1] ?? '');
   return match?.[2] === 'rad' ? (degrees * 180) / Math.PI : degrees;
 }
@@ -398,7 +397,7 @@ function transformOperation(name: string, values: ReadonlyArray<string>): Transf
 }
 
 function transform(value: string): Mutable {
-  const parts = value.trim().split(/\)[ ,]|\)/);
+  const parts = value.trim().split(/\)[ ,]|\)/u);
   if (parts.length === 1) {
     return { transform: [] };
   }
@@ -430,7 +429,7 @@ function offsetKeyword(value: number | string | undefined) {
 }
 
 function castFloat(value: number | string | undefined) {
-  return typeof value === 'string' && /^-?(\d+\.?\d*|\d*\.\d+)$/.test(value)
+  return typeof value === 'string' && /^-?(\d+\.?\d*|\d*\.\d+)$/u.test(value)
     ? Number.parseFloat(value)
     : value;
 }
@@ -523,7 +522,7 @@ const colors: ReadonlySet<string> = new Set(colorKeys);
 const numbers: ReadonlySet<string> = new Set(numberKeys);
 
 function tokens(value: string) {
-  return value.trim().split(/\s+/).filter(Boolean);
+  return value.trim().split(/\s+/u).filter(Boolean);
 }
 
 const horizontalShape: Readonly<Record<string, string>> = {
@@ -557,16 +556,16 @@ function radius(container: Container, token: string): Scalar {
 }
 
 function shapeOutside(container: Container, value: string): ShapeOutside | undefined {
-  const match = /^([a-z-]+)\((.*)\)$/i.exec(value.trim());
+  const match = /^([a-z-]+)\((.*)\)$/iu.exec(value.trim());
   const name = match?.[1];
   const args = match?.[2] ?? '';
   switch (name) {
     case 'circle': {
-      const [size = '', at] = args.split(/\bat\b/);
+      const [size = '', at] = args.split(/\bat\b/u);
       return { type: 'circle', ...position(container, at), r: radius(container, size.trim()) };
     }
     case 'ellipse': {
-      const [radii = '', at] = args.split(/\bat\b/);
+      const [radii = '', at] = args.split(/\bat\b/u);
       const [rx = '', ry = ''] = tokens(radii);
       return {
         type: 'ellipse',
@@ -588,7 +587,7 @@ function shapeOutside(container: Container, value: string): ShapeOutside | undef
     }
     case 'inset': {
       const [top, right = top, bottom = top, left = right] = tokens(
-        args.split(/\bround\b/)[0] ?? '',
+        args.split(/\bround\b/u)[0] ?? '',
       );
       return top === undefined || right === undefined || bottom === undefined || left === undefined
         ? undefined

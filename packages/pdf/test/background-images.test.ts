@@ -1,14 +1,13 @@
 import { readFileSync } from 'node:fs';
 
-import type { Pdf } from '@broadside/pdf';
-import { PdfAssets } from '@broadside/pdf';
+import { type Pdf, PdfAssets } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 
 import { dies, fixed, matchesFixture, render } from './utils/render.ts';
 
-const assets = Layer.succeed(PdfAssets.Assets, {
+const AssetsLayer = Layer.succeed(PdfAssets.Assets, {
   load: ({ uri }) =>
     Effect.sync(() =>
       readFileSync(
@@ -65,7 +64,7 @@ describe("react-pdf 4.9.2's image backgrounds", () => {
           bg(h, 'rgba8.png', { marginTop: 6, height: 30, objectFit: 'none', objectPositionY: 0 }),
         ),
       ),
-    ).pipe(Effect.provide(assets)),
+    ).pipe(Effect.provide(AssetsLayer)),
   );
 
   it.effect('draw the whole image in each page piece', () =>
@@ -84,29 +83,26 @@ describe("react-pdf 4.9.2's image backgrounds", () => {
           }).children(h.text.props({ fixed: true }).children('footer')),
         ),
       ),
-    ).pipe(Effect.provide(assets)),
+    ).pipe(Effect.provide(AssetsLayer)),
   );
 });
 
 describe('image backgrounds', () => {
   it.effect('fail the render when their image fails to load', () =>
     Effect.gen(function* () {
-      const error = yield* Effect.flip(
-        render((h) =>
-          h.document.children(
-            page(h).children(bg(h, 'missing.png').children(h.text.children('x'))),
-          ),
-        ).pipe(
-          Effect.provideService(PdfAssets.Assets, {
-            load: () =>
-              Effect.fail(
-                new PdfAssets.AssetError({
-                  source: PdfAssets.AssetSource.Location({ uri: 'missing.png' }),
-                  reason: new PdfAssets.LoadError({ message: 'it is missing' }),
-                }),
-              ),
-          }),
-        ),
+      const error = yield* render((h) =>
+        h.document.children(page(h).children(bg(h, 'missing.png').children(h.text.children('x')))),
+      ).pipe(
+        Effect.provideService(PdfAssets.Assets, {
+          load: () =>
+            Effect.fail(
+              new PdfAssets.AssetError({
+                source: PdfAssets.AssetSource.Location({ uri: 'missing.png' }),
+                reason: new PdfAssets.LoadError({ message: 'it is missing' }),
+              }),
+            ),
+        }),
+        Effect.flip,
       );
       assert.strictEqual(error._tag, 'AssetError');
     }),
@@ -122,7 +118,7 @@ describe('image backgrounds', () => {
         render((h) => h.document.children(page(h).children(bg(h, 'rgb8.png').children(h.page)))),
         'An imageBackground holds view, text, link, image and imageBackground elements, not page',
       );
-    }).pipe(Effect.provide(assets)),
+    }).pipe(Effect.provide(AssetsLayer)),
   );
 
   it.effect('draw from render output as from children', () =>
@@ -142,6 +138,6 @@ describe('image backgrounds', () => {
         ),
       );
       assert.strictEqual(rendered, plain);
-    }).pipe(Effect.provide(assets)),
+    }).pipe(Effect.provide(AssetsLayer)),
   );
 });

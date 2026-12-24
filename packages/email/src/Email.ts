@@ -338,8 +338,8 @@ export const Elements: Elements | undefined = undefined;
  */
 export const name = 'email';
 
-function makeTags(): Readonly<Record<string, View.ElementBuilder<unknown, never>>> {
-  const out: Record<string, View.ElementBuilder<unknown, never>> = {};
+function makeTags(): Readonly<Record<string, View.ElementBuilder<unknown>>> {
+  const out: Record<string, View.ElementBuilder<unknown>> = {};
   for (const tag of containerTags) {
     out[tag] = View.shorthand(new Element(tag));
   }
@@ -357,7 +357,7 @@ function makeTags(): Readonly<Record<string, View.ElementBuilder<unknown, never>
  * @category vocabulary
  * @since 0.1.0
  */
-export const tags: Readonly<Record<string, View.ElementBuilder<unknown, never>>> = makeTags();
+export const tags: Readonly<Record<string, View.ElementBuilder<unknown>>> = makeTags();
 
 /**
  * The vocabulary alone: its name, its tags and how it folds its head. Pass it
@@ -372,7 +372,7 @@ export const tags: Readonly<Record<string, View.ElementBuilder<unknown, never>>>
  * import { AsyncResult } from "effect/reactivity"
  * import { Component, Query } from "effect/ui"
  *
- * class GetUser extends Query.Service<GetUser>()("GetUser", {
+ * class GetUser extends Query.Service<GetUser>()("User/GetUser", {
  *   args: { id: Schema.String },
  *   success: Schema.Struct({ name: Schema.String }),
  *   error: Schema.Never,
@@ -382,12 +382,12 @@ export const tags: Readonly<Record<string, View.ElementBuilder<unknown, never>>>
  * export const Welcome = Component.define({
  *   name: "Welcome",
  *   props: Schema.Struct({ id: Schema.String }),
- *   model: Schema.Struct({}),
+ *   model: Schema.Null,
  *   message: Schema.Never,
  *   queries: { user: { query: GetUser, args: ({ props }) => ({ id: props.id }) } },
  *   elements: Email.vocabulary
  * }).make({
- *   init: () => ({}),
+ *   init: () => null,
  *   update: {},
  *   view: (h) =>
  *     h.body(h.p(AsyncResult.isSuccess(h.queries.user) ? `Hi ${h.queries.user.value.name}` : "Hi"))
@@ -481,6 +481,7 @@ export function template<const Name extends string, Props = {}>({
       Component.define({
         name,
         props,
+        // oxlint-disable-next-line broadside/prefer-null-model -- The published template type names `{}` as its Model
         model: Schema.Struct({}),
         message: Schema.Never,
         elements: vocabulary,

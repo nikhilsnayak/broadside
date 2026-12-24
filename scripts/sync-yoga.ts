@@ -16,7 +16,7 @@ for (const file of ['src/wrapAssembly.js', 'src/generated/YGEnums.js']) {
 
 const loader = 'binaries/yoga-wasm-base64-esm.js';
 const code = readFileSync(new URL(loader, source), 'utf8');
-const embedded = code.match(/data:application\/octet-stream;base64,([\w+/=]+)/);
+const embedded = code.match(/data:application\/octet-stream;base64,([\w+/=]+)/u);
 if (embedded?.[1] === undefined) {
   throw new Error(`yoga-layout's ${loader} no longer embeds its WebAssembly as base64.`);
 }

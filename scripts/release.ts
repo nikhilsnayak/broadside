@@ -16,21 +16,21 @@ type Package = {
   readonly version: string;
 };
 
-function run(command: string, args: string[], cwd = '.') {
+function run(command: string, args: Array<string>, cwd = '.') {
   return execFileSync(command, args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
 }
 
-function succeeds(command: string, args: string[]) {
+function succeeds(command: string, args: Array<string>) {
   return spawnSync(command, args, { stdio: 'ignore' }).status === 0;
 }
 
-function step(command: string, args: string[], cwd = '.') {
+function step(command: string, args: Array<string>, cwd = '.') {
   console.log(`\n$ ${[command, ...args].join(' ')}`);
   execFileSync(command, args, { cwd, stdio: 'inherit' });
 }
 
-function parseArgs(args: string[]) {
-  const positional: string[] = [];
+function parseArgs(args: Array<string>) {
+  const positional: Array<string> = [];
   let dryRun = false;
   let otp: string | undefined;
   for (let i = 0; i < args.length; i++) {
@@ -51,14 +51,14 @@ function parseArgs(args: string[]) {
     }
   }
   const [requested, ...extra] = positional;
-  if (!requested || extra.length) {
+  if (!requested || extra.length > 0) {
     throw new Error(usage);
   }
   return { requested, dryRun, otp };
 }
 
 function parseVersion(text: string): Version | undefined {
-  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(text);
+  const match = /^(\d+)\.(\d+)\.(\d+)$/u.exec(text);
   return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : undefined;
 }
 
@@ -93,7 +93,7 @@ function nextVersion(requested: string, current: Version) {
   return requested;
 }
 
-function publishedPackages(): Package[] {
+function publishedPackages(): Array<Package> {
   return readdirSync('packages', { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => {
@@ -112,7 +112,7 @@ function publishedPackages(): Package[] {
     .filter((pkg) => pkg !== undefined);
 }
 
-function currentVersion(packages: Package[]) {
+function currentVersion(packages: Array<Package>) {
   const versions = new Set(packages.map((pkg) => pkg.version));
   const [only] = versions;
   if (versions.size !== 1 || !only) {
@@ -132,7 +132,7 @@ function isPublished(name: string, version: string) {
   if (result.status === 0) {
     return true;
   }
-  if (/ERR_PNPM_FETCH_404|ERR_PNPM_PACKAGE_NOT_FOUND/.test(result.stdout + result.stderr)) {
+  if (/ERR_PNPM_FETCH_404|ERR_PNPM_PACKAGE_NOT_FOUND/u.test(result.stdout + result.stderr)) {
     return false;
   }
   throw new Error(`Couldn't ask npm about ${name}@${version}:\n${result.stdout}${result.stderr}`);
@@ -163,7 +163,7 @@ function checkBranch() {
   run('git', ['fetch', 'origin', 'main']);
 }
 
-function checkChanges(allowed: string[]) {
+function checkChanges(allowed: Array<string>) {
   const unexpected = execFileSync('git', ['status', '--porcelain', '-z', '--untracked-files=all'], {
     encoding: 'utf8',
   })
@@ -171,7 +171,7 @@ function checkChanges(allowed: string[]) {
     .filter(Boolean)
     .map((line) => line.slice(3))
     .filter((path) => !allowed.includes(path));
-  if (unexpected.length) {
+  if (unexpected.length > 0) {
     throw new Error(`Commit or stash these changes first:\n${unexpected.join('\n')}`);
   }
 }
@@ -210,7 +210,7 @@ function checkLogins() {
   }
 }
 
-function setVersion(packages: Package[], version: string) {
+function setVersion(packages: Array<Package>, version: string) {
   for (const pkg of packages) {
     writeFileSync(
       pkg.manifestPath,
@@ -219,13 +219,13 @@ function setVersion(packages: Package[], version: string) {
   }
 }
 
-function restoreVersion(packages: Package[]) {
+function restoreVersion(packages: Array<Package>) {
   for (const pkg of packages) {
     writeFileSync(pkg.manifestPath, pkg.manifestText);
   }
 }
 
-function prepare(packages: Package[], version: string, tag: string) {
+function prepare(packages: Array<Package>, version: string, tag: string) {
   setVersion(packages, version);
   try {
     step('pnpm', ['run', 'ready']);
@@ -248,7 +248,13 @@ function prepare(packages: Package[], version: string, tag: string) {
   step('git', ['tag', '--annotate', tag, '--message', tag]);
 }
 
-function finish(packages: Package[], version: string, tag: string, notes: string, otp?: string) {
+function finish(
+  packages: Array<Package>,
+  version: string,
+  tag: string,
+  notes: string,
+  otp?: string,
+) {
   const resume = `Fix the cause and run pnpm release ${version} again to continue.`;
   try {
     if (packages.some((pkg) => !isPublished(pkg.name, version))) {
@@ -282,7 +288,7 @@ function main() {
   } else {
     checkFreshStart();
     const published = packages.filter((pkg) => isPublished(pkg.name, version));
-    if (published.length) {
+    if (published.length > 0) {
       throw new Error(
         `Already on npm: ${published.map((pkg) => `${pkg.name}@${version}`).join(', ')}.`,
       );

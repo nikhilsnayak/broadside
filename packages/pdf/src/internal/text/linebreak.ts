@@ -240,10 +240,10 @@ function knuthPlass(
           totals,
           previous: candidate.active,
         });
-        if (current !== null) {
-          actives.insertBefore(current, added);
-        } else {
+        if (current === null) {
           actives.push(added);
+        } else {
+          actives.insertBefore(current, added);
         }
       }
     }

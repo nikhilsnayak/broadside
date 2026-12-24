@@ -158,10 +158,10 @@ export function dropLast<T extends AttributedString>(target: T): T {
 }
 
 export function trim<T extends AttributedString>(target: T): T {
-  const start = target.string.search(/\S/);
+  const start = target.string.search(/\S/u);
   let end = -1;
   for (let index = target.string.length - 1; index >= 0; index -= 1) {
-    if (/\S/.test(target.string[index] ?? '')) {
+    if (/\S/u.test(target.string[index] ?? '')) {
       end = index;
       break;
     }

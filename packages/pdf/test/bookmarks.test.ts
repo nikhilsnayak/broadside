@@ -1,14 +1,13 @@
 import { readFileSync } from 'node:fs';
 
-import type { Pdf } from '@broadside/pdf';
-import { PdfAssets } from '@broadside/pdf';
+import { type Pdf, PdfAssets } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 
 import { dies, fixed, matchesFixture, render } from './utils/render.ts';
 
-const assets = Layer.succeed(PdfAssets.Assets, {
+const AssetsLayer = Layer.succeed(PdfAssets.Assets, {
   load: ({ uri }) =>
     Effect.sync(() =>
       readFileSync(
@@ -51,7 +50,7 @@ describe("react-pdf 4.9.2's bookmarks", () => {
             h.text.props({ bookmark: { title: 'Closed', expanded: false } }).children('two'),
           ),
       ),
-    ).pipe(Effect.provide(assets)),
+    ).pipe(Effect.provide(AssetsLayer)),
   );
 
   it.effect('add an entry once, on the first page its element is on', () =>
@@ -87,10 +86,13 @@ interface Entry {
 
 function outline(pdf: string): ReadonlyArray<Entry> {
   const objects = new Map(
-    Array.from(pdf.matchAll(/(\d+) 0 obj\n<<\n([\s\S]*?)\n>>\nendobj/g), (m) => [m[1], m[2] ?? '']),
+    Array.from(pdf.matchAll(/(\d+) 0 obj\n<<\n([\s\S]*?)\n>>\nendobj/gu), (m) => [
+      m[1],
+      m[2] ?? '',
+    ]),
   );
   const field = (body: string | undefined, key: string) =>
-    body?.match(new RegExp(`/${key} (\\d+) 0 R`))?.[1];
+    body?.match(new RegExp(`/${key} (\\d+) 0 R`, 'u'))?.[1];
   const items = (first: string | undefined): ReadonlyArray<Entry> => {
     const body = first === undefined ? undefined : objects.get(first);
     if (body === undefined) {
@@ -98,7 +100,7 @@ function outline(pdf: string): ReadonlyArray<Entry> {
     }
     return [
       {
-        title: body.match(/\/Title \((.*)\)/)?.[1] ?? '',
+        title: body.match(/\/Title \((.*)\)/u)?.[1] ?? '',
         dest: destOf(body),
         children: items(field(body, 'First')),
       },
@@ -108,12 +110,12 @@ function outline(pdf: string): ReadonlyArray<Entry> {
   const kids = Array.from(
     [...objects.values()]
       .find((body) => body.includes('/Type /Pages'))
-      ?.match(/\/Kids \[(.*)\]/)?.[1]
-      ?.matchAll(/(\d+) 0 R/g) ?? [],
+      ?.match(/\/Kids \[(.*)\]/u)?.[1]
+      ?.matchAll(/(\d+) 0 R/gu) ?? [],
     (m) => m[1],
   );
   const destOf = (body: string) => {
-    const [, id, rest] = body.match(/\/Dest \[(\d+) 0 R (.*)\]/) ?? [];
+    const [, id, rest] = body.match(/\/Dest \[(\d+) 0 R (.*)\]/u) ?? [];
     return `p${kids.indexOf(id)} ${rest}`;
   };
   const catalog = [...objects.values()].find((body) => body.includes('/Type /Catalog'));
@@ -142,7 +144,7 @@ describe('bookmarks', () => {
           ),
         ),
       );
-      assert.isAbove(pdf.match(/\/Type \/Page\n/g)?.length ?? 0, 1);
+      assert.isAbove(pdf.match(/\/Type \/Page\n/gu)?.length ?? 0, 1);
       assert.deepStrictEqual(outline(pdf), [
         { title: 'Header', dest: 'p0 /XYZ 20 280 0', children: [] },
         { title: 'Nested', dest: 'p0 /XYZ 10 290 0', children: [] },

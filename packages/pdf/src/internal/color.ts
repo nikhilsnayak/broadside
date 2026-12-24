@@ -169,14 +169,14 @@ function clamp(value: number, min: number, max: number) {
 const number = String.raw`([+-]?(?:\d*\.)?\d+(?:e\d+)?)`;
 const rgbNumbers = new RegExp(
   String.raw`^rgba?\(\s*${number}(?=[\s,])\s*(?:,\s*)?${number}(?=[\s,])\s*(?:,\s*)?${number}\s*(?:[\s,|/]\s*${number}(%?)\s*)?\)$`,
-  'i',
+  'iu',
 );
 const rgbPercents =
-  /^rgba?\(\s*([+-]?[\d.]+)%\s*,?\s*([+-]?[\d.]+)%\s*,?\s*([+-]?[\d.]+)%\s*(?:[\s,|/]\s*([+-]?[\d.]+)(%?)\s*)?\)$/i;
+  /^rgba?\(\s*([+-]?[\d.]+)%\s*,?\s*([+-]?[\d.]+)%\s*,?\s*([+-]?[\d.]+)%\s*(?:[\s,|/]\s*([+-]?[\d.]+)(%?)\s*)?\)$/iu;
 const hsl =
-  /^hsla?\(\s*([+-]?(?:\d{0,3}\.)?\d+)(?:deg)?\s*,?\s*([+-]?[\d.]+)%\s*,?\s*([+-]?[\d.]+)%\s*(?:[,|/]\s*([+-]?(?=\.\d|\d)(?:0|[1-9]\d*)?(?:\.\d*)?(?:e[+-]?\d+)?)\s*)?\)$/i;
+  /^hsla?\(\s*([+-]?(?:\d{0,3}\.)?\d+)(?:deg)?\s*,?\s*([+-]?[\d.]+)%\s*,?\s*([+-]?[\d.]+)%\s*(?:[,|/]\s*([+-]?(?=\.\d|\d)(?:0|[1-9]\d*)?(?:\.\d*)?(?:e[+-]?\d+)?)\s*)?\)$/iu;
 const hwb =
-  /^hwb\(\s*([+-]?\d{0,3}(?:\.\d+)?)(?:deg)?\s*[\s,]\s*([+-]?[\d.]+)%\s*[\s,]\s*([+-]?[\d.]+)%\s*(?:[\s,]\s*([+-]?(?=\.\d|\d)(?:0|[1-9]\d*)?(?:\.\d*)?(?:e[+-]?\d+)?)\s*)?\)$/i;
+  /^hwb\(\s*([+-]?\d{0,3}(?:\.\d+)?)(?:deg)?\s*[\s,]\s*([+-]?[\d.]+)%\s*[\s,]\s*([+-]?[\d.]+)%\s*(?:[\s,]\s*([+-]?(?=\.\d|\d)(?:0|[1-9]\d*)?(?:\.\d*)?(?:e[+-]?\d+)?)\s*)?\)$/iu;
 
 function float(value: string | undefined) {
   return Number.parseFloat(value ?? '');
@@ -241,8 +241,9 @@ function fromHwb(h: number, w: number, b: number): readonly [number, number, num
 }
 
 function hex(digits: string): Color | undefined {
-  const full = digits.length === 3 || digits.length === 4 ? digits.replace(/./g, '$&$&') : digits;
-  if (!/^[\da-f]{6}(?:[\da-f]{2})?$/i.test(full)) {
+  const full =
+    digits.length === 3 || digits.length === 4 ? digits.replaceAll(/./gu, '$&$&') : digits;
+  if (!/^[\da-f]{6}(?:[\da-f]{2})?$/iu.test(full)) {
     return undefined;
   }
   const channel = (index: number) => Number.parseInt(full.slice(index, index + 2), 16);
@@ -306,11 +307,11 @@ function keyword(value: string): Color | undefined {
 
 export function parseColor(value: string): Color {
   const text = value.trim();
-  const parsed = /^rgba?\(/i.test(text)
+  const parsed = /^rgba?\(/iu.test(text)
     ? rgbFunction(text)
-    : /^hsla?\(/i.test(text)
+    : /^hsla?\(/iu.test(text)
       ? hslFunction(text)
-      : /^hwb/i.test(text)
+      : /^hwb/iu.test(text)
         ? hwbFunction(text)
         : text.startsWith('#')
           ? hex(text.slice(1))

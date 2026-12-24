@@ -1,4 +1,4 @@
-import { recommended } from '@effect/tsgo/oxlint-presets';
+import { recommended as broadside } from '@broadside/oxlint-plugin/preset';
 import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
@@ -12,27 +12,9 @@ export default defineConfig({
     sortPackageJson: true,
   },
   lint: {
-    extends: [recommended],
-    jsPlugins: [
-      { name: 'broadside', specifier: '@broadside/oxlint-plugin' },
-      { name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' },
-    ],
+    extends: [broadside],
     ignorePatterns: ['**/vendor/**', '**/node_modules/**', '**/dist/**', '**/workerd/yoga/**'],
-    plugins: ['eslint', 'typescript', 'unicorn', 'oxc', 'import', 'promise', 'node', 'vitest'],
-    categories: {
-      correctness: 'error',
-    },
-    rules: {
-      curly: 'error',
-      'import/no-duplicates': 'error',
-      'broadside/no-nested-function-declaration': 'error',
-      'broadside/no-inline-yield': 'error',
-      'vite-plus/prefer-vite-plus-imports': 'error',
-      'effecttsgo/unstable-api-usage': 'off',
-      'effecttsgo/experimental-api-usage': 'off',
-    },
-
-    options: { typeAware: true, typeCheck: true },
+    options: { typeAware: true, typeCheck: true, reportUnusedDisableDirectives: 'error' },
   },
   run: {
     cache: true,

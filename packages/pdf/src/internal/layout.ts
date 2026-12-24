@@ -20,24 +20,21 @@ import {
   Overflow,
   PositionType,
   Wrap,
+  type MeasureFunction,
+  type Node as YogaNode,
+  type Yoga,
 } from '#yoga';
-import type { MeasureFunction, Node as YogaNode, Yoga } from '#yoga';
 
-import { resolveFloats } from './float.ts';
-import type { Flow, FlowText, FlowView } from './float.ts';
+import { resolveFloats, type Flow, type FlowText, type FlowView } from './float.ts';
 import type { FontStack } from './fonts.ts';
 import type { Hyphenate } from './hyphenation/hyphenate.ts';
 import type { LoadedImage } from './images.ts';
 import { dpiOf, pageSize } from './page.ts';
-import { percent, resolve } from './style.ts';
-import type { Container, Resolved } from './style.ts';
-import { translate } from './text/exclusion.ts';
-import type { Exclusion } from './text/exclusion.ts';
-import { fragments } from './text/fragments.ts';
-import type { Inline } from './text/fragments.ts';
+import { percent, resolve, type Container, type Resolved } from './style.ts';
+import { translate, type Exclusion } from './text/exclusion.ts';
+import { fragments, type Inline } from './text/fragments.ts';
 import { layoutText } from './text/layout.ts';
-import { fromFragments } from './text/string.ts';
-import type { TextLine } from './text/string.ts';
+import { fromFragments, type TextLine } from './text/string.ts';
 import type {
   Dynamic,
   Hyphenation,
@@ -414,42 +411,80 @@ const positions: Readonly<Record<string, PositionType>> = {
 
 function configure(node: YogaNode, style: Resolved, height: number | string | undefined) {
   set(height, {
-    fixed: (v) => node.setHeight(v),
-    percent: (v) => node.setHeightPercent(v),
-    auto: () => node.setHeightAuto(),
+    fixed: (v) => {
+      node.setHeight(v);
+    },
+    percent: (v) => {
+      node.setHeightPercent(v);
+    },
+    auto: () => {
+      node.setHeightAuto();
+    },
   });
   set(style.width, {
-    fixed: (v) => node.setWidth(v),
-    percent: (v) => node.setWidthPercent(v),
-    auto: () => node.setWidthAuto(),
+    fixed: (v) => {
+      node.setWidth(v);
+    },
+    percent: (v) => {
+      node.setWidthPercent(v);
+    },
+    auto: () => {
+      node.setWidthAuto();
+    },
   });
   set(style.minWidth, {
-    fixed: (v) => node.setMinWidth(v),
-    percent: (v) => node.setMinWidthPercent(v),
+    fixed: (v) => {
+      node.setMinWidth(v);
+    },
+    percent: (v) => {
+      node.setMinWidthPercent(v);
+    },
   });
   set(style.maxWidth, {
-    fixed: (v) => node.setMaxWidth(v),
-    percent: (v) => node.setMaxWidthPercent(v),
+    fixed: (v) => {
+      node.setMaxWidth(v);
+    },
+    percent: (v) => {
+      node.setMaxWidthPercent(v);
+    },
   });
   set(style.minHeight, {
-    fixed: (v) => node.setMinHeight(v),
-    percent: (v) => node.setMinHeightPercent(v),
+    fixed: (v) => {
+      node.setMinHeight(v);
+    },
+    percent: (v) => {
+      node.setMinHeightPercent(v);
+    },
   });
   set(style.maxHeight, {
-    fixed: (v) => node.setMaxHeight(v),
-    percent: (v) => node.setMaxHeightPercent(v),
+    fixed: (v) => {
+      node.setMaxHeight(v);
+    },
+    percent: (v) => {
+      node.setMaxHeightPercent(v);
+    },
   });
   for (const [side, , edge] of edges) {
     set(style[`margin${side}`], {
-      fixed: (v) => node.setMargin(edge, v),
-      percent: (v) => node.setMarginPercent(edge, v),
-      auto: () => node.setMarginAuto(edge),
+      fixed: (v) => {
+        node.setMargin(edge, v);
+      },
+      percent: (v) => {
+        node.setMarginPercent(edge, v);
+      },
+      auto: () => {
+        node.setMarginAuto(edge);
+      },
     });
   }
   for (const [side, , edge] of edges) {
     set(style[`padding${side}`], {
-      fixed: (v) => node.setPadding(edge, v),
-      percent: (v) => node.setPaddingPercent(edge, v),
+      fixed: (v) => {
+        node.setPadding(edge, v);
+      },
+      percent: (v) => {
+        node.setPaddingPercent(edge, v);
+      },
     });
   }
   if (style.position !== undefined) {
@@ -457,14 +492,22 @@ function configure(node: YogaNode, style: Resolved, height: number | string | un
   }
   for (const [, offset, edge] of edges) {
     set(style[offset], {
-      fixed: (v) => node.setPosition(edge, v),
-      percent: (v) => node.setPositionPercent(edge, v),
-      auto: () => node.setPositionAuto(edge),
+      fixed: (v) => {
+        node.setPosition(edge, v);
+      },
+      percent: (v) => {
+        node.setPositionPercent(edge, v);
+      },
+      auto: () => {
+        node.setPositionAuto(edge);
+      },
     });
   }
   for (const [side, , edge] of edges) {
     set(style[`border${side}Width`], {
-      fixed: (v) => node.setBorder(edge, v),
+      fixed: (v) => {
+        node.setBorder(edge, v);
+      },
       percent: () => {
         throw new Error("You can't pass percentage values to border property");
       },
@@ -486,19 +529,33 @@ function configure(node: YogaNode, style: Resolved, height: number | string | un
     node.setAspectRatio(style.aspectRatio);
   }
   set(style.flexBasis, {
-    fixed: (v) => node.setFlexBasis(v),
-    percent: (v) => node.setFlexBasisPercent(v),
-    auto: () => node.setFlexBasisAuto(),
+    fixed: (v) => {
+      node.setFlexBasis(v);
+    },
+    percent: (v) => {
+      node.setFlexBasisPercent(v);
+    },
+    auto: () => {
+      node.setFlexBasisAuto();
+    },
   });
   node.setFlexGrow(style.flexGrow || 0);
   node.setFlexShrink(style.flexShrink ?? 1);
   set(style.rowGap, {
-    fixed: (v) => node.setGap(Gutter.Row, v),
-    percent: (v) => node.setGapPercent(Gutter.Row, v),
+    fixed: (v) => {
+      node.setGap(Gutter.Row, v);
+    },
+    percent: (v) => {
+      node.setGapPercent(Gutter.Row, v);
+    },
   });
   set(style.columnGap, {
-    fixed: (v) => node.setGap(Gutter.Column, v),
-    percent: (v) => node.setGapPercent(Gutter.Column, v),
+    fixed: (v) => {
+      node.setGap(Gutter.Column, v);
+    },
+    percent: (v) => {
+      node.setGapPercent(Gutter.Column, v);
+    },
   });
 }
 
@@ -963,17 +1020,17 @@ export function relayout(
       const measureWith =
         (measureNode: MeasureFunction): MeasureFunction =>
         (...constraints) =>
-          Result.getOrElse(
-            Result.try(() => measureNode(...constraints)),
-            (cause) => {
+          Result.try(() => measureNode(...constraints)).pipe(
+            Result.getOrElse((cause) => {
               measuring = Exit.die(cause);
               return { width: 0, height: 0 };
-            },
+            }),
           );
       const pass = { create, measureWith, pageArea: sheet.pageArea };
       const built = buildView(pass, create(), root, height);
       built.yogaNode.calculateLayout(undefined, undefined);
       yield* measuring;
+
       return finishText(resolveFloats(flowOfView(built)));
     }),
     ({ free }) => Effect.sync(free),

@@ -18,7 +18,7 @@ function through<E>(
     const read = Stream.mkUint8Array(
       Stream.fromReadableStream({ evaluate: () => transform.readable, onError }),
     );
-    return Effect.map(Effect.all([read, write], { concurrency: 2 }), ([out]) => out);
+    return Effect.all([read, write], { concurrency: 2 }).pipe(Effect.map(([out]) => out));
   });
 }
 

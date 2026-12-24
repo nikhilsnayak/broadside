@@ -66,7 +66,7 @@ const reactEmail = {
 };
 
 function template(
-  view: (h: Email.H<never>) => View.Content<never, never>,
+  view: (h: Email.H<never>) => View.Content<never>,
   head: () => ReadonlyArray<EmailHead.Entry> = () => [],
 ) {
   return Email.template({ name: 'Template' }).make({ head, view });
@@ -279,13 +279,13 @@ describe('raw text', () => {
   it.effect('leaves a long s alone, as React does', () =>
     Effect.gen(function* () {
       const html = yield* rendered(
-        (h) => h.body(h.el('style', '</\u017ftyle>'), h.el('script', '"<\u017fcript"')),
-        () => [EmailHead.style('</\u017ftyle>')],
+        (h) => h.body(h.el('style', '</\u017Ftyle>'), h.el('script', '"<\u017Fcript"')),
+        () => [EmailHead.style('</\u017Ftyle>')],
       );
-      assert.include(html, '<style></\u017ftyle></style></head>');
+      assert.include(html, '<style></\u017Ftyle></style></head>');
       assert.include(
         html,
-        '<body><style></\u017ftyle></style><script>"<\u017fcript"</script></body>',
+        '<body><style></\u017Ftyle></style><script>"<\u017Fcript"</script></body>',
       );
     }),
   );
@@ -388,13 +388,13 @@ describe('renderParts', () => {
       let inits = 0;
       const Counted = Component.define({
         name: 'Counted',
-        model: Schema.Struct({}),
+        model: Schema.Null,
         message: Schema.Never,
         elements: Email.vocabulary,
       }).make({
         init: () => {
           inits++;
-          return {};
+          return null;
         },
         update: {},
         head: () => [EmailHead.preview('Hi')],
@@ -441,7 +441,9 @@ describe('waiting and failing', () => {
       const html = yield* EmailRender.render(
         Component.provide(
           Page,
-          Layer.merge(Panel.toLayer(PanelLive), Layer.effectDiscard(Effect.sleep('10 millis'))),
+          Panel.toLayer(PanelLive).pipe(
+            Layer.merge(Layer.effectDiscard(Effect.sleep('10 millis'))),
+          ),
         ),
         {},
       );
@@ -466,9 +468,9 @@ describe('waiting and failing', () => {
           throw new Error('boom');
         },
       });
-      const error = yield* Effect.flip(
-        rendered((h) => h.body(Broken(h, { key: 'a' }), h.p('Hi'), Broken(h, { key: 'b' }))),
-      );
+      const error = yield* rendered((h) =>
+        h.body(Broken(h, { key: 'a' }), h.p('Hi'), Broken(h, { key: 'b' })),
+      ).pipe(Effect.flip);
       assert.strictEqual(error._tag, 'RenderError');
       assert.deepStrictEqual(
         error.failures.map((failure) => failure.path),
@@ -481,15 +483,13 @@ describe('waiting and failing', () => {
 
   it.effect('fails when a provided Layer fails unhandled', () =>
     Effect.gen(function* () {
-      const error = yield* Effect.flip(
-        EmailRender.render(
-          Component.provide(
-            Page,
-            Layer.merge(Panel.toLayer(PanelLive), Layer.effectDiscard(Effect.die('no panel'))),
-          ),
-          {},
+      const error = yield* EmailRender.render(
+        Component.provide(
+          Page,
+          Panel.toLayer(PanelLive).pipe(Layer.merge(Layer.effectDiscard(Effect.die('no panel')))),
         ),
-      );
+        {},
+      ).pipe(Effect.flip);
       assert.deepStrictEqual(
         error.failures.map((failure) => failure.path),
         ['/Page'],
@@ -503,16 +503,16 @@ describe('waiting and failing', () => {
       const Handled = Component.provide(
         Component.define({
           name: 'Handled',
-          model: Schema.Struct({}),
+          model: Schema.Null,
           message: PageMessage,
           elements: Email.vocabulary,
         }).make({
-          init: () => ({}),
+          init: () => null,
           update: ($) => $.model,
           view: (h) =>
             h.body(Panel.render(h, { key: 'p', props: {}, fallback: () => h.p('fallback') })),
         }),
-        Layer.merge(Panel.toLayer(PanelLive), Layer.effectDiscard(Effect.fail('no panel'))),
+        Panel.toLayer(PanelLive).pipe(Layer.merge(Layer.effectDiscard(Effect.fail('no panel')))),
         { onFailure: () => PageMessage.FailedPanel() },
       );
       const html = yield* EmailRender.render(Handled, {});
@@ -787,7 +787,7 @@ describe('plainText', () => {
           throw new Error('boom');
         },
       });
-      const error = yield* Effect.flip(text((h) => h.body(Broken(h, { key: 'a' }))));
+      const error = yield* text((h) => h.body(Broken(h, { key: 'a' }))).pipe(Effect.flip);
       assert.deepStrictEqual(
         error.failures.map((failure) => failure.path),
         ['/Template/Broken[a]'],

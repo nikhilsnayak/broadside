@@ -405,5 +405,5 @@ export function flatten(runs: ReadonlyArray<Run>): ReadonlyArray<Run> {
   return [
     ...flattenEmpty(runs.filter((target) => target.start === target.end)),
     ...flattenRegular(runs.filter((target) => target.start !== target.end)),
-  ].sort((a, b) => a.start - b.start || a.end - b.end);
+  ].toSorted((a, b) => a.start - b.start || a.end - b.end);
 }

@@ -8,8 +8,16 @@ import * as Effect from 'effect/Effect';
 
 import type { PageLayout, PageMode } from '../Pdf.ts';
 import type { FontProgram } from './font.ts';
-import { convert, latin1, NameTree, number, PdfRef, PdfString } from './object.ts';
-import type { Dictionary, Value } from './object.ts';
+import {
+  convert,
+  latin1,
+  NameTree,
+  number,
+  PdfRef,
+  PdfString,
+  type Dictionary,
+  type Value,
+} from './object.ts';
 import { deflate } from './zlib.ts';
 
 export interface Info {
@@ -192,9 +200,9 @@ function outlineObjects(
     if (page === undefined) {
       throw new Error(`An outline item goes to page ${item.page}, which doesn't exist`);
     }
-    each.children.forEach((child, i) =>
-      end(child, each.ref, each.children[i - 1]?.ref, each.children[i + 1]?.ref),
-    );
+    each.children.forEach((child, i) => {
+      end(child, each.ref, each.children[i - 1]?.ref, each.children[i + 1]?.ref);
+    });
     written.push({
       ref: each.ref,
       value: {
@@ -216,7 +224,9 @@ function outlineObjects(
       },
     });
   };
-  allocated.forEach((each, i) => end(each, outline, allocated[i - 1]?.ref, allocated[i + 1]?.ref));
+  allocated.forEach((each, i) => {
+    end(each, outline, allocated[i - 1]?.ref, allocated[i + 1]?.ref);
+  });
   return { written, root: links(allocated, false) };
 }
 
@@ -290,7 +300,7 @@ function objects(document: Document) {
         if (target === undefined) {
           throw new Error(`The image ${object.name} is used before it is embedded`);
         }
-        (categories['XObject'] ??= {})[object.name] = target;
+        (categories.XObject ??= {})[object.name] = target;
         continue;
       }
       const { category, name } = object;
@@ -391,11 +401,11 @@ function finish(object: IndirectObject, compress: boolean): Effect.Effect<Indire
     return Effect.succeed(object);
   }
   const { ref, value, stream } = object;
-  const deflated = compress && value['Filter'] === undefined;
+  const deflated = compress && value.Filter === undefined;
   return (deflated ? deflate(stream) : Effect.succeed(stream)).pipe(
     Effect.map((bytes) => ({
       ref,
-      value: { ...value, Length: bytes.length, Filter: deflated ? 'FlateDecode' : value['Filter'] },
+      value: { ...value, Length: bytes.length, Filter: deflated ? 'FlateDecode' : value.Filter },
       stream: bytes,
     })),
   );
@@ -408,11 +418,13 @@ function serialize(written: ReadonlyArray<IndirectObject>, trailer: Dictionary) 
     out.push(chunk);
     offset += chunk.length;
   };
-  const line = (text: string) => push(latin1(`${text}\n`));
+  const line = (text: string) => {
+    push(latin1(`${text}\n`));
+  };
   const offsets: Array<number | undefined> = Array.from({ length: written.length + 1 });
 
   line('%PDF-1.3');
-  line('%\xFF\xFF\xFF\xFF');
+  line('%\u00FF\u00FF\u00FF\u00FF');
   for (const { ref, value, stream } of written) {
     offsets[ref.id] = offset;
     line(`${ref.id} 0 obj`);
@@ -452,6 +464,9 @@ export const write = Effect.fnUntraced(function* (document: Document, options: O
   }
   const { written, root, info, entries } = objects(document);
   const id = fileId(md5, document.info, entries);
-  const finished = yield* Effect.forEach(written, (object) => finish(object, options.compress));
+  const finished = yield* Effect.forEach(written, (object) => finish(object, options.compress), {
+    concurrency: 1,
+  });
+
   return serialize(finished, { Size: finished.length + 1, Root: root, Info: info, ID: [id, id] });
 });

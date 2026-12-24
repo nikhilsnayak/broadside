@@ -2,8 +2,14 @@ import type { Pdf } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 
-import { dies, drawsTheSame, fixed, matchesFixture, render } from './utils/render.ts';
-import type { Template } from './utils/render.ts';
+import {
+  dies,
+  drawsTheSame,
+  fixed,
+  matchesFixture,
+  render,
+  type Template,
+} from './utils/render.ts';
 
 const lorem =
   'Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.';
@@ -218,7 +224,7 @@ describe("react-pdf 4.9.2's text", () => {
             .children(
               h.text
                 .style({ fontSize: 12 })
-                .children('Super\u00adcali\u00adfragi\u00adlistic well-known state-of-the-art'),
+                .children('Super\u00ADcali\u00ADfragi\u00ADlistic well-known state-of-the-art'),
             ),
           h.view.style({ width: 80 }).children(
             h.text
@@ -255,7 +261,7 @@ describe("react-pdf 4.9.2's text", () => {
               .style({ fontSize: 12 })
               .props({
                 hyphenationCallback: (word, fallback) =>
-                  fallback(word).flatMap((part) => part.split(/(?<=-)/)),
+                  fallback(word).flatMap((part) => part.split(/(?<=-)/u)),
               })
               .children('Internationalization well-known co-operation'),
           ),
@@ -389,7 +395,7 @@ describe('hyphens', () => {
         render(narrow({}, 'well-known')),
       );
       yield* drawsTheSame(
-        render(narrow({ hyphens: 'none' }, 'fragi\u{ad}listic')),
+        render(narrow({ hyphens: 'none' }, 'fragi\u{AD}listic')),
         render(narrow({ hyphens: 'none' }, 'fragilistic')),
       );
     }),
@@ -414,7 +420,7 @@ describe('hyphens', () => {
       const before = yield* below('well', '-known', '');
       const after = yield* below('well-', 'known', '');
       const minus = yield* below('-', '5000000000', '');
-      const soft = yield* below('fragi', '\u{ad}', 'listic');
+      const soft = yield* below('fragi', '\u{AD}', 'listic');
       assert.isDefined(oneLine);
       assert.notStrictEqual(oneLine, twoLines);
       assert.deepStrictEqual([word, minus, soft], [oneLine, oneLine, oneLine]);
@@ -427,9 +433,7 @@ describe('text', () => {
   it.effect('dies on a font family that is not a standard font', () =>
     dies(
       render((h) =>
-        h.document.children(
-          h.page.children(h.text.style({ fontFamily: 'Comic' as Pdf.FontFamily }).children('x')),
-        ),
+        h.document.children(h.page.children(h.text.style({ fontFamily: 'Comic' }).children('x'))),
       ),
       'Unknown font family: Comic. Load it with PdfAssets.layerFonts, or use one of Helvetica, Courier, Times-Roman, Helvetica-Bold, Helvetica-Oblique, Helvetica-BoldOblique, Courier-Bold, Courier-Oblique, Courier-BoldOblique, Times-Bold, Times-Italic, Times-BoldItalic',
     ),
@@ -463,8 +467,9 @@ describe('text', () => {
       const throwing = draw(() => {
         throw new Error('no hyphens here');
       });
-      yield* Effect.repeat(Effect.exit(throwing), { times: 1000 });
-      yield* draw((word) => [word]);
+      yield* throwing.pipe(Effect.exit, Effect.repeat({ times: 1000 }));
+      const pdf = yield* draw((word) => [word]);
+      assert.include(pdf, '%%EOF');
     }),
   );
 });

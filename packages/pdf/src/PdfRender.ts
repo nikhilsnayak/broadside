@@ -31,15 +31,12 @@ import type { Component, View } from 'effect/ui';
 import * as Renderer from 'effect/ui/Renderer';
 
 import { drawPages } from './internal/draw.ts';
-import { makeFontLoader } from './internal/fonts.ts';
-import type { FontLoader } from './internal/fonts.ts';
+import { makeFontLoader, type FontLoader } from './internal/fonts.ts';
 import { hyphenator } from './internal/hyphenation/hyphenate.ts';
-import { makeImageLoader } from './internal/images.ts';
-import type { ImageLoader } from './internal/images.ts';
+import { makeImageLoader, type ImageLoader } from './internal/images.ts';
 import { loadEngine, preparePage } from './internal/layout.ts';
 import { outlineOf } from './internal/outline.ts';
-import { paginateDocument } from './internal/paginate.ts';
-import type { Resolver } from './internal/paginate.ts';
+import { paginateDocument, type Resolver } from './internal/paginate.ts';
 import { children, content, inner, tree } from './internal/tree.ts';
 import { write } from './internal/writer.ts';
 import * as Pdf from './Pdf.ts';
@@ -118,7 +115,7 @@ function prerender<Name extends string, Props, Model, Msg, Events, R, RP = never
 }
 
 function rendered(view: (h: Pdf.H<never>) => View.Content<never>) {
-  return Effect.map(prerender(Pdf.template({ name: 'Render' }).make({ view }), {}), inner);
+  return prerender(Pdf.template({ name: 'Render' }).make({ view }), {}).pipe(Effect.map(inner));
 }
 
 function resolver(images: ImageLoader, fonts: FontLoader): Resolver<RenderError | AssetError> {
@@ -127,6 +124,7 @@ function resolver(images: ImageLoader, fonts: FontLoader): Resolver<RenderError 
       const output = yield* Effect.sync(() => dynamic.render(page));
       const nodes = yield* rendered((h) => h.view.children(output as Pdf.NoTextInput<never>));
       yield* fonts.loadFor(nodes);
+
       return yield* images.nodes(
         children(nodes, 'view', dynamic.parent),
         sheet.scope.container.width,
@@ -136,6 +134,7 @@ function resolver(images: ImageLoader, fonts: FontLoader): Resolver<RenderError 
       const output = yield* Effect.sync(() => dynamic.render(page));
       const nodes = yield* rendered((h) => h.text.children(output as View.Input<never>));
       yield* fonts.loadFor(nodes);
+
       return yield* images.phrases(
         content(nodes, 'text', dynamic.parent),
         sheet.scope.container.width,
@@ -217,6 +216,7 @@ export const render = Effect.fn('PdfRender.render')(
         info: {
           Producer: info.producer ?? '@broadside/pdf',
           Creator: info.creator ?? '@broadside/pdf',
+          // oxlint-disable-next-line effecttsgo/global-date-in-effect -- `now` comes from the Clock
           CreationDate: info.creationDate ?? new Date(now),
           Title: info.title,
           Author: info.author,

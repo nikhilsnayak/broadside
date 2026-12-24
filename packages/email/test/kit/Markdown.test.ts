@@ -4,7 +4,7 @@ import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 import type { View } from 'effect/ui';
 
-function bodyOf(view: (h: Email.H<never>) => View.Content<never, never>) {
+function bodyOf(view: (h: Email.H<never>) => View.Content<never>) {
   return EmailRender.render(Email.template({ name: 'Probe' }).make({ view }), {}).pipe(
     Effect.map((html) => html.slice(html.indexOf('<body'), html.indexOf('</html>'))),
   );

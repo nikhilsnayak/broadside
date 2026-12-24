@@ -21,7 +21,8 @@ const program = Effect.gen(function* () {
       yield* fs.writeFileString(path.join(out, `${name}.txt`), plain);
       yield* Console.log(`out/${name}.html, out/${name}.txt`);
     }),
+    { concurrency: 1 },
   );
 });
 
-program.pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
+program.pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain());

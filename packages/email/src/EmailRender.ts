@@ -97,6 +97,7 @@ export const render = Effect.fnUntraced(function* <
   props: Component.PropsInput<Props, never, RP>,
 ): Effect.fn.Return<string, RenderError, R | RP> {
   const rendered = yield* prerender(component, props);
+
   return serializer.document(rendered.nodes, rendered.head);
 });
 
@@ -162,6 +163,7 @@ export const plainText = Effect.fnUntraced(function* <
   props: Component.PropsInput<Props, never, RP>,
 ): Effect.fn.Return<string, RenderError, R | RP> {
   const rendered = yield* prerender(component, props);
+
   return toPlainText(rendered.nodes);
 });
 
@@ -210,6 +212,7 @@ export const renderParts = Effect.fnUntraced(function* <
   props: Component.PropsInput<Props, never, RP>,
 ): Effect.fn.Return<{ readonly html: string; readonly text: string }, RenderError, R | RP> {
   const rendered = yield* prerender(component, props);
+
   return {
     html: serializer.document(rendered.nodes, rendered.head),
     text: toPlainText(rendered.nodes),

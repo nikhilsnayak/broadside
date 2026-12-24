@@ -7,7 +7,7 @@ import * as Effect from 'effect/Effect';
 import * as Exit from 'effect/Exit';
 import type { View } from 'effect/ui';
 
-export type Template = (h: Pdf.H<never>) => View.Content<never, never>;
+export type Template = (h: Pdf.H<never>) => View.Content<never>;
 
 export const fixed = {
   creationDate: new Date(Date.UTC(2026, 0, 2, 3, 4, 5)),
@@ -31,7 +31,7 @@ export const drawsTheSame = Effect.fnUntraced(function* <E1, R1, E2, R2>(
   actual: Effect.Effect<string, E1, R1>,
   expected: Effect.Effect<string, E2, R2>,
 ) {
-  const [pdf, other] = yield* Effect.all([actual, expected]);
+  const [pdf, other] = yield* Effect.all([actual, expected], { concurrency: 1 });
   assert.strictEqual(pdf, other);
 });
 
@@ -51,7 +51,7 @@ export const dies = Effect.fnUntraced(function* <A, E, R>(
   effect: Effect.Effect<A, E, R>,
   message?: string,
 ) {
-  const exit = yield* Effect.exit(effect);
+  const exit = yield* effect.pipe(Effect.exit);
   assert.isTrue(Exit.hasDies(exit));
   if (message !== undefined && Exit.isFailure(exit)) {
     assert.strictEqual(String(Cause.squash(exit.cause)), `Error: ${message}`);

@@ -6,7 +6,7 @@ describe('style', () => {
     const view = Pdf.tags.view
       .style({ height: 10, width: 20, flex: 1 })
       .style({ width: 30, flex: undefined });
-    assert.deepStrictEqual(view.elementProps['style'], { height: 10, width: 30, flex: undefined });
+    assert.deepStrictEqual(view.elementProps.style, { height: 10, width: 30, flex: undefined });
   });
 
   it('keeps props apart from the style', () => {
@@ -17,14 +17,12 @@ describe('style', () => {
 
 describe('children', () => {
   it('rejects text when the view is built', () => {
-    assert.throws(
-      () => Pdf.tags.view.children('hello' as never),
-      /^<view> can't hold text in the pdf vocabulary; text goes inside text, link$/,
-    );
-    assert.throws(
-      () => Pdf.tags.document.children('hello' as never),
-      /^<document> can't hold text in the pdf vocabulary; text goes inside text, link$/,
-    );
+    assert.throws(() => {
+      Pdf.tags.view.children('hello' as never);
+    }, /^<view> can't hold text in the pdf vocabulary; text goes inside text, link$/u);
+    assert.throws(() => {
+      Pdf.tags.document.children('hello' as never);
+    }, /^<document> can't hold text in the pdf vocabulary; text goes inside text, link$/u);
   });
 });
 
@@ -32,8 +30,10 @@ describe('types', () => {
   it('rule out children on an image and a style on the document', () => {
     // @ts-expect-error an image holds no children
     assert.isUndefined(Pdf.tags.image.children);
-    // @ts-expect-error an image isn't called with children
-    assert.throws(() => Pdf.tags.image());
+    assert.throws(() => {
+      // @ts-expect-error an image isn't called with children
+      Pdf.tags.image();
+    });
     // @ts-expect-error a document has no style
     assert.isUndefined(Pdf.tags.document.style);
   });

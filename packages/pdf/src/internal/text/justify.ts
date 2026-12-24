@@ -71,7 +71,9 @@ function distancesOf(gap: number, factors: ReadonlyArray<Factor>): ReadonlyArray
   let priority = 0;
   for (; priority <= 3; priority += 1) {
     const sum = sums[priority] ?? 0;
-    if (sum !== 0) {
+    if (sum === 0) {
+      scales[priority] = sum;
+    } else {
       if (highest === -1) {
         highest = priority;
         highestSum = sum;
@@ -83,8 +85,6 @@ function distancesOf(gap: number, factors: ReadonlyArray<Factor>): ReadonlyArray
       }
       scales[priority] = 1;
       remaining -= sum;
-    } else {
-      scales[priority] = sum;
     }
   }
   for (let rest = priority + 1; rest <= 3; rest += 1) {

@@ -5,11 +5,9 @@ import type { Style, TextProps } from '../../Pdf.ts';
 import { CharacterError } from '../../PdfRender.ts';
 import { black } from '../color.ts';
 import type { Font, Position } from '../font.ts';
-import { splitAtDashes } from '../hyphenation/hyphenate.ts';
-import type { Hyphenate } from '../hyphenation/hyphenate.ts';
+import { splitAtDashes, type Hyphenate } from '../hyphenation/hyphenate.ts';
 import { control, findFont, keepsFont } from './coverage.ts';
-import { lineRects } from './exclusion.ts';
-import type { Exclusion } from './exclusion.ts';
+import { lineRects, type Exclusion } from './exclusion.ts';
 import { justify } from './justify.ts';
 import { linebreak } from './linebreak.ts';
 import * as Run from './run.ts';
@@ -221,14 +219,14 @@ function wrapWords(options: Options, source: Paragraph) {
       const defaultHyphen = unhyphenated || whole ? null : '-';
       const words = target.string
         .slice(run.start, run.end)
-        .split(/([ ]+)/g)
+        .split(/([ ]+)/gu)
         .filter(Boolean);
       let string = '';
       for (const word of words) {
         const split = hyphenate(word, fallback).map((part): AttributedString.Syllable => {
           const { string: text, hyphen } = typeof part === 'string' ? { string: part } : part;
           return {
-            string: text.replaceAll('\u00ad', ''),
+            string: text.replaceAll('\u00AD', ''),
             hyphen: hyphenOf(text, hyphen, defaultHyphen),
           };
         });

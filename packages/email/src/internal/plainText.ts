@@ -128,7 +128,9 @@ export function plainText(tree: ReadonlyArray<Renderer.ServerNode>): string {
     if (node._tag === 'Text') {
       if (frame.pre) {
         if (node.text.length > 0) {
-          anchors.forEach((anchor) => anchor.push(node.text));
+          for (const anchor of anchors) {
+            anchor.push(node.text);
+          }
           writeWord(node.text);
         }
       } else {
@@ -139,7 +141,9 @@ export function plainText(tree: ReadonlyArray<Renderer.ServerNode>): string {
           if (index % 2 === 1) {
             top().space = true;
           } else {
-            anchors.forEach((anchor) => anchor.push(segment));
+            for (const anchor of anchors) {
+              anchor.push(segment);
+            }
             writeWord(segment);
           }
         });

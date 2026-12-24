@@ -718,7 +718,7 @@ export class VoidElement<
    * @since 0.1.0
    */
   style(style: Style): this {
-    const current = this.elementProps['style'] as Style | undefined;
+    const current = this.elementProps.style as Style | undefined;
     return View.withFields(this, {
       elementProps: { ...this.elementProps, style: { ...current, ...style } },
     });
@@ -1114,10 +1114,10 @@ export type NoTextInput<Msg, R = never> =
 export interface Tags<Msg> {
   readonly document: View.Shorthand<DocumentElement<Msg>>;
   readonly page: View.Shorthand<Element<Msg, never, 'page', PageProps>>;
-  readonly view: View.Shorthand<Element<Msg, never, 'view', ViewProps>>;
+  readonly view: View.Shorthand<Element<Msg, never, 'view'>>;
   readonly text: View.Shorthand<TextElement<Msg>>;
   readonly link: Unsourced<LinkElement<Msg>, LinkProps>;
-  readonly image: Unsourced<VoidElement<Msg, never, 'image', ImageProps>, ImageProps>;
+  readonly image: Unsourced<VoidElement<Msg, never, 'image'>, ImageProps>;
   readonly imageBackground: Unsourced<
     Element<Msg, never, 'imageBackground', ImageBackgroundProps>,
     ImageBackgroundProps
@@ -1158,10 +1158,10 @@ export const name = 'pdf';
 const builders = {
   document: View.shorthand(new DocumentElement<never>('document')),
   page: View.shorthand(new Element<never, never, 'page', PageProps>('page')),
-  view: View.shorthand(new Element<never, never, 'view', ViewProps>('view')),
+  view: View.shorthand(new Element<never, never, 'view'>('view')),
   text: View.shorthand(new TextElement<never>('text')),
   link: new LinkElement<never>('link'),
-  image: new VoidElement<never, never, 'image', ImageProps>('image'),
+  image: new VoidElement<never, never, 'image'>('image'),
   imageBackground: new Element<never, never, 'imageBackground', ImageBackgroundProps>(
     'imageBackground',
   ),
@@ -1267,6 +1267,7 @@ export function template<const Name extends string, Props = {}>({
       Component.define({
         name,
         props,
+        // oxlint-disable-next-line broadside/prefer-null-model -- The published template type names `{}` as its Model
         model: Schema.Struct({}),
         message: Schema.Never,
         elements: vocabulary,

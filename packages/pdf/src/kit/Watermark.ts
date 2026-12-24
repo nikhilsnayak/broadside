@@ -45,7 +45,7 @@ export interface WatermarkProps {
 export function Watermark<Msg>(
   h: Pick<Pdf.Tags<Msg>, 'view' | 'text'>,
   options: { readonly props: WatermarkProps },
-): Pdf.Element<Msg, never, 'view', Pdf.ViewProps> {
+): Pdf.Element<Msg, never, 'view'> {
   return h.view
     .props({ fixed: true })
     .style({

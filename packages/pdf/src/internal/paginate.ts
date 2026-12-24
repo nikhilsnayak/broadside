@@ -6,8 +6,20 @@ import * as Effect from 'effect/Effect';
 
 import type { PageNumbers } from '../Pdf.ts';
 import type { Flow, FlowText, FlowView } from './float.ts';
-import { finishPage, paragraphOf, relayout, restyle, restyleView, styled } from './layout.ts';
-import type { LaidPage, Sheet, Styled, StyledText, StyledView, Typeset } from './layout.ts';
+import {
+  finishPage,
+  paragraphOf,
+  relayout,
+  restyle,
+  restyleView,
+  styled,
+  type LaidPage,
+  type Sheet,
+  type Styled,
+  type StyledText,
+  type StyledView,
+  type Typeset,
+} from './layout.ts';
 import type { Dynamic, Node, Phrase } from './tree.ts';
 
 export interface Resolver<E> {
@@ -29,7 +41,7 @@ interface Laid {
 }
 
 function layOut(sheet: Sheet, root: StyledView, height: number | undefined): Effect.Effect<Laid> {
-  return Effect.map(relayout(sheet, root, height), (flow) => ({ sheet, flow }));
+  return relayout(sheet, root, height).pipe(Effect.map((flow) => ({ sheet, flow })));
 }
 
 type Item = Flow<Typeset>;
@@ -340,11 +352,13 @@ function resolveText<E>(
   node: StyledText,
   dynamic: Dynamic,
 ): Effect.Effect<Styled, E> {
-  return Effect.map(resolver.text(dynamic, page, sheet), (children) => ({
-    ...node,
-    paragraph: paragraphOf(sheet.scope, node.paragraph.hyphenation, children, node.style),
-    typeset: undefined,
-  }));
+  return resolver.text(dynamic, page, sheet).pipe(
+    Effect.map((children) => ({
+      ...node,
+      paragraph: paragraphOf(sheet.scope, node.paragraph.hyphenation, children, node.style),
+      typeset: undefined,
+    })),
+  );
 }
 
 function resolveView<E>(
@@ -353,16 +367,18 @@ function resolveView<E>(
   page: PageNumbers,
   node: StyledView,
 ): Effect.Effect<StyledView, E> {
-  return Effect.map(
-    Effect.flatMap(
-      node.dynamic === undefined
-        ? Effect.succeed(node.children)
-        : Effect.map(resolver.view(node.dynamic, page, sheet), (nodes) =>
-            nodes.map((child) => styled(sheet.scope, child, node.style)),
-          ),
-      (children) => Effect.forEach(children, (child) => resolveNode(sheet, resolver, page, child)),
+  const resolved: Effect.Effect<ReadonlyArray<Styled>, E> = node.dynamic === undefined
+    ? Effect.succeed(node.children)
+    : resolver
+        .view(node.dynamic, page, sheet)
+        .pipe(Effect.map((nodes) => nodes.map((child) => styled(sheet.scope, child, node.style))));
+  return resolved.pipe(
+    Effect.flatMap((children) =>
+      Effect.forEach(children, (child) => resolveNode(sheet, resolver, page, child), {
+        concurrency: 1,
+      }),
     ),
-    (children) => ({ ...node, children }),
+    Effect.map((children) => ({ ...node, children })),
   );
 }
 
@@ -393,6 +409,7 @@ const resolveDynamicPage = Effect.fnUntraced(function* <E>(
     return { sheet, flow };
   }
   const root = yield* resolveView(sheet, resolver, page, restyleView(flow));
+
   return yield* layOut(sheet, root, flow.box.height);
 });
 
@@ -422,10 +439,12 @@ const splitPage = Effect.fnUntraced(function* <E>(
   const laidOut = (split: Split): Effect.Effect<LaidSplit> =>
     finished(split)
       ? Effect.succeed({ split, next: undefined })
-      : Effect.map(layOut(sheet, withChildren(page.flow, split.next), undefined), (next) => ({
-          split,
-          next,
-        }));
+      : layOut(sheet, withChildren(page.flow, split.next), undefined).pipe(
+          Effect.map((next) => ({
+            split,
+            next,
+          })),
+        );
   const progresses = ({ split, next }: LaidSplit) =>
     next === undefined ||
     sizeOf(split.next) < sizeOf(nodes) ||
@@ -442,12 +461,13 @@ const splitPage = Effect.fnUntraced(function* <E>(
     return yield* laidOut(whole(nodes));
   });
   const chosen = yield* choose;
-  yield* Effect.forEach(chosen.split.warnings, (tag) =>
-    Effect.logWarning(
+  for (const tag of chosen.split.warnings) {
+    yield* Effect.logWarning(
       `Node of type ${tag} can't wrap between pages and it's bigger than available page height`,
-    ),
-  );
+    );
+  }
   const current = yield* layOut(sheet, withChildren(page.flow, chosen.split.current), height);
+
   return [current, chosen.next] as const;
 });
 
@@ -458,6 +478,7 @@ const paginate = Effect.fnUntraced(function* <E>(
 ) {
   if (!sheet.wrap || sheet.height === undefined) {
     const only = yield* layOut(sheet, root, sheet.height);
+
     return [only];
   }
   const pages: Array<Laid> = [];
@@ -487,10 +508,13 @@ export const paginateDocument = Effect.fnUntraced(function* <E>(
   const pages: Array<{ readonly page: Laid; readonly sub: number; readonly subTotal: number }> = [];
   for (const each of prepared) {
     const subpages = yield* paginate(resolver, each, pages.length + 1);
-    subpages.forEach((page, sub) => pages.push({ page, sub, subTotal: subpages.length }));
+    for (const [sub, page] of subpages.entries()) {
+      pages.push({ page, sub, subTotal: subpages.length });
+    }
   }
-  return yield* Effect.forEach(pages, ({ page, sub, subTotal }, index) =>
-    Effect.map(
+  return yield* Effect.forEach(
+    pages,
+    ({ page, sub, subTotal }, index) =>
       resolveDynamicPage(
         resolver,
         {
@@ -501,8 +525,7 @@ export const paginateDocument = Effect.fnUntraced(function* <E>(
           subPageTotalPages: subTotal,
         },
         page,
-      ),
-      ({ sheet, flow }): LaidPage => finishPage(sheet, flow),
-    ),
+      ).pipe(Effect.map(({ sheet, flow }): LaidPage => finishPage(sheet, flow))),
+    { concurrency: 1 },
   );
 });

@@ -1,15 +1,13 @@
 import { readFileSync } from 'node:fs';
 
-import type { Pdf } from '@broadside/pdf';
-import { PdfAssets } from '@broadside/pdf';
+import { type Pdf, PdfAssets } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 import * as Layer from 'effect/Layer';
 
-import { drawsTheSame, fixed, matchesFixture, render } from './utils/render.ts';
-import type { Template } from './utils/render.ts';
+import { drawsTheSame, fixed, matchesFixture, render, type Template } from './utils/render.ts';
 
-const assets = Layer.succeed(PdfAssets.Assets, {
+const AssetsLayer = Layer.succeed(PdfAssets.Assets, {
   load: ({ uri }) =>
     Effect.sync(() =>
       readFileSync(
@@ -55,7 +53,7 @@ describe("react-pdf 4.9.2's images inside text", () => {
               .children(img(h, 'rgb8.png', { width: 40, height: 20 })),
           ),
         ),
-    ).pipe(Effect.provide(assets)),
+    ).pipe(Effect.provide(AssetsLayer)),
   );
 
   it.effect('share images with blocks, turn with EXIF, justify and align', () =>
@@ -98,7 +96,7 @@ describe("react-pdf 4.9.2's images inside text", () => {
             ),
           ),
         ),
-    ).pipe(Effect.provide(assets)),
+    ).pipe(Effect.provide(AssetsLayer)),
   );
 });
 
@@ -123,7 +121,7 @@ describe("react-pdf 4.9.2's images inside text across pages", () => {
               ),
           ),
         ),
-    ).pipe(Effect.provide(assets)),
+    ).pipe(Effect.provide(AssetsLayer)),
   );
 
   it.effect('turn with every EXIF orientation', () =>
@@ -140,27 +138,26 @@ describe("react-pdf 4.9.2's images inside text across pages", () => {
             ),
           ),
         ),
-    ).pipe(Effect.provide(assets)),
+    ).pipe(Effect.provide(AssetsLayer)),
   );
 });
 
 describe('images inside text', () => {
   it.effect('fail the render when they fail to load, as a block image does', () =>
     Effect.gen(function* () {
-      const error = yield* Effect.flip(
-        render((h) =>
-          h.document.children(page(h).children(h.text.children('x ', img(h, 'missing.png')))),
-        ).pipe(
-          Effect.provideService(PdfAssets.Assets, {
-            load: () =>
-              Effect.fail(
-                new PdfAssets.AssetError({
-                  source: PdfAssets.AssetSource.Location({ uri: 'missing.png' }),
-                  reason: new PdfAssets.LoadError({ message: 'it is missing' }),
-                }),
-              ),
-          }),
-        ),
+      const error = yield* render((h) =>
+        h.document.children(page(h).children(h.text.children('x ', img(h, 'missing.png')))),
+      ).pipe(
+        Effect.provideService(PdfAssets.Assets, {
+          load: () =>
+            Effect.fail(
+              new PdfAssets.AssetError({
+                source: PdfAssets.AssetSource.Location({ uri: 'missing.png' }),
+                reason: new PdfAssets.LoadError({ message: 'it is missing' }),
+              }),
+            ),
+        }),
+        Effect.flip,
       );
       assert.strictEqual(error._tag, 'AssetError');
     }),
@@ -183,7 +180,7 @@ describe('images inside text', () => {
         ),
       );
       assert.strictEqual(rendered, plain);
-    }).pipe(Effect.provide(assets)),
+    }).pipe(Effect.provide(AssetsLayer)),
   );
 
   it.effect('take the font size for a width or height unset, 0 or a percentage', () =>
@@ -194,10 +191,11 @@ describe('images inside text', () => {
           render((h) =>
             h.document.children(page(h).children(h.text.children('a ', img(h, 'rgb8.png', style)))),
           ),
+        { concurrency: 1 },
       );
       assert.strictEqual(pdfs[1], pdfs[0]);
       assert.strictEqual(pdfs[2], pdfs[0]);
-    }).pipe(Effect.provide(assets)),
+    }).pipe(Effect.provide(AssetsLayer)),
   );
 
   it.effect('add a bookmark going to their text', () =>
@@ -210,8 +208,8 @@ describe('images inside text', () => {
           ),
         ),
       );
-      assert.match(pdf, /\/Dest \[\d+ 0 R \/XYZ 20 230 0\]\n\/Parent \d+ 0 R\n\/Title \(Icon\)/);
-    }).pipe(Effect.provide(assets)),
+      assert.match(pdf, /\/Dest \[\d+ 0 R \/XYZ 20 230 0\]\n\/Parent \d+ 0 R\n\/Title \(Icon\)/u);
+    }).pipe(Effect.provide(AssetsLayer)),
   );
 });
 
@@ -227,6 +225,6 @@ describe('images inside text with missingCharacter', () => {
     return drawsTheSame(
       render(view, { compress: false, missingCharacter: '?' }),
       render(view),
-    ).pipe(Effect.provide(assets));
+    ).pipe(Effect.provide(AssetsLayer));
   });
 });

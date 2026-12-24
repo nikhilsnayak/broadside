@@ -15,7 +15,7 @@ function texts(count: number) {
   return Array.from({ length: count }, () => lorem).join(' ');
 }
 
-const assets = Layer.succeed(PdfAssets.Assets, {
+const AssetsLayer = Layer.succeed(PdfAssets.Assets, {
   load: ({ uri }) =>
     Effect.sync(() =>
       readFileSync(
@@ -144,7 +144,7 @@ describe("react-pdf 4.9.2's page breaking", () => {
             h.text.props({ orphans: 3, widows: 4 }).children(texts(2)),
           ),
         ),
-    ).pipe(Effect.provide(assets)),
+    ).pipe(Effect.provide(AssetsLayer)),
   );
 
   it.effect('counts pages within each page element', () =>
@@ -286,7 +286,7 @@ describe("react-pdf 4.9.2's page breaking", () => {
 });
 
 function pages(pdf: string) {
-  return pdf.match(/\/Type \/Page\n/g)?.length ?? 0;
+  return pdf.match(/\/Type \/Page\n/gu)?.length ?? 0;
 }
 
 describe('page breaking', () => {
@@ -339,8 +339,8 @@ describe('page breaking', () => {
               h.text.children('after'),
             ),
         ),
-      ).pipe(Effect.provide([assets, Logger.layer([logger])]));
-      assert.deepStrictEqual(unwrapped.match(/MediaBox [^\]]*\]/g), ['MediaBox [0 0 200 300]']);
+      ).pipe(Effect.provide([AssetsLayer, Logger.layer([logger])]));
+      assert.deepStrictEqual(unwrapped.match(/MediaBox [^\]]*\]/gu), ['MediaBox [0 0 200 300]']);
       assert.strictEqual(pages(grown), 1);
       assert.deepStrictEqual(logged, []);
     }),
@@ -359,6 +359,7 @@ describe('page breaking', () => {
           render((h) =>
             h.document.children(page(h).children(element(h), h.text.children('after'))),
           ),
+        { concurrency: 1 },
       ).pipe(Effect.provide(Logger.layer([logger])));
       assert.deepStrictEqual(pdfs.map(pages), [3, 2]);
       assert.deepStrictEqual(logged, [
@@ -398,11 +399,9 @@ describe('page breaking', () => {
           throw new Error('boom');
         },
       });
-      const error = yield* Effect.flip(
-        render((h) =>
-          h.document.children(page(h).children(h.view.props({ render: () => Broken(h, {}) }))),
-        ),
-      );
+      const error = yield* render((h) =>
+        h.document.children(page(h).children(h.view.props({ render: () => Broken(h, {}) }))),
+      ).pipe(Effect.flip);
       assert(error._tag === 'RenderError');
       assert.match(error.message, /^\/Render\/Broken\[\] failed in view: Error: boom/u);
     }),

@@ -1,12 +1,10 @@
 import { readFile } from 'node:fs/promises';
 
-import { PdfAssets, PdfRender } from '@broadside/pdf';
-import type { Pdf } from '@broadside/pdf';
+import { PdfAssets, PdfRender, type Pdf } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 
-import { drawsTheSame, render } from './utils/render.ts';
-import type { Template } from './utils/render.ts';
+import { drawsTheSame, render, type Template } from './utils/render.ts';
 
 function draw(style: Pdf.Style, text: string) {
   return render((h) => h.document.children(h.page.children(h.text.style(style).children(text))));
@@ -59,7 +57,8 @@ describe('currency symbols the standard fonts lack', () => {
   it.effect('are in every family', () =>
     Effect.gen(function* () {
       for (const fontFamily of ['Helvetica', 'Times-Roman', 'Courier']) {
-        yield* draw({ fontFamily }, '₡₦₨₩₪₫₭₮₱₲₴₵₸₹₺₼₽₾₿');
+        const pdf = yield* draw({ fontFamily }, '₡₦₨₩₪₫₭₮₱₲₴₵₸₹₺₼₽₾₿');
+        assert.include(pdf, '%%EOF');
       }
     }),
   );
@@ -131,7 +130,7 @@ describe('characters outside WinAnsi that Intl writes', () => {
   it.effect('are drawn as the closest character', () =>
     Effect.gen(function* () {
       for (const [written, drawn] of [
-        ['1\u2009–\u20032\u30003\u20074', '1 – 2 3\u00a04'],
+        ['1\u2009–\u20032\u30003\u20074', '1 – 2 3\u00A04'],
         ['\u22125,00 kr', '–5,00 kr'],
       ] as const) {
         const pdf = yield* draw({}, written);
@@ -167,8 +166,8 @@ describe('the missingCharacter option', () => {
     Effect.gen(function* () {
       for (const text of [
         'Zoë paid ₹500 – 5\u{2009}€',
-        '\u{2066}©\u{fe0f}\u{2069}a\u{200b}b\tc\nd',
-        'co\u{ad}op',
+        '\u{2066}©\u{FE0F}\u{2069}a\u{200B}b\tc\nd',
+        'co\u{AD}op',
       ]) {
         yield* drawsTheSame(replacing(sentence(text)), render(sentence(text)));
       }
@@ -178,12 +177,12 @@ describe('the missingCharacter option', () => {
   it.effect('leaves a letter and its mark that a loaded font has', () =>
     Effect.gen(function* () {
       const bytes = yield* notoSans;
-      const fonts = PdfAssets.layerFonts({ Sans: { normal: { 400: bytes } } });
+      const FontsLayer = PdfAssets.layerFonts({ Sans: { normal: { 400: bytes } } });
       const marked: Template = (h) =>
         h.document.children(h.page.style({ fontFamily: 'Sans' }).children(h.text('X\u{302} pay')));
       yield* drawsTheSame(
-        replacing(marked).pipe(Effect.provide(fonts)),
-        render(marked).pipe(Effect.provide(fonts)),
+        replacing(marked).pipe(Effect.provide(FontsLayer)),
+        render(marked).pipe(Effect.provide(FontsLayer)),
       );
     }),
   );
@@ -191,7 +190,7 @@ describe('the missingCharacter option', () => {
   it.effect('leaves a character drawn in the font of the text before it', () =>
     Effect.gen(function* () {
       const bytes = yield* notoSans;
-      const fonts = PdfAssets.layerFonts({ Sans: { normal: { 400: bytes } } });
+      const FontsLayer = PdfAssets.layerFonts({ Sans: { normal: { 400: bytes } } });
       const nested =
         (first: string, second: string): Template =>
         (h) =>
@@ -203,7 +202,7 @@ describe('the missingCharacter option', () => {
               ),
           );
       const draws = (actual: Template, expected: Template) =>
-        drawsTheSame(replacing(actual), render(expected)).pipe(Effect.provide(fonts));
+        drawsTheSame(replacing(actual), render(expected)).pipe(Effect.provide(FontsLayer));
       yield* draws(nested('Ł ', 'Ły'), nested('Ł ', 'Ły'));
       yield* draws(nested('Ł\n', 'Ły'), nested('Ł\n', '?y'));
     }),
@@ -252,7 +251,7 @@ describe('the missingCharacter option', () => {
 
   it.effect('fails the render when no font has it', () =>
     Effect.gen(function* () {
-      const error = yield* Effect.flip(replacing(sentence('東京'), '☃'));
+      const error = yield* replacing(sentence('東京'), '☃').pipe(Effect.flip);
       assert.instanceOf(error, PdfRender.CharacterError);
       assert.strictEqual(error.character, '☃');
     }),
@@ -266,12 +265,12 @@ describe('a letter stored apart from its mark', () => {
       h.document.children(h.page.children(h.text(text)));
 
   it.effect('is drawn as one character when only that is in a font', () =>
-    drawsTheSame(render(sentence('Zoe\u{308} A\u{30a}s')), render(sentence('Zoë Ås'))),
+    drawsTheSame(render(sentence('Zoe\u{308} A\u{30A}s')), render(sentence('Zoë Ås'))),
   );
 
   it.effect('fails the render when no font has either form', () =>
     Effect.gen(function* () {
-      const error = yield* Effect.flip(render(sentence('x\u{308}')));
+      const error = yield* render(sentence('x\u{308}')).pipe(Effect.flip);
       assert.instanceOf(error, PdfRender.CharacterError);
       assert.strictEqual(error.character, '\u{308}');
     }),
@@ -281,13 +280,13 @@ describe('a letter stored apart from its mark', () => {
 describe('characters no font has', () => {
   it.effect('fail the render, naming the character and its text', () =>
     Effect.gen(function* () {
-      const error = yield* Effect.flip(draw({}, 'Łukasz paid ₹500'));
+      const error = yield* draw({}, 'Łukasz paid ₹500').pipe(Effect.flip);
       assert.instanceOf(error, PdfRender.CharacterError);
       assert.strictEqual(
         error.message,
         'No font has "Ł" (U+0141) in "Łukasz". Load one that does with PdfAssets.layerFonts and name it in fontFamily',
       );
-      const emoji = yield* Effect.flip(draw({}, 'Thanks 😀'));
+      const emoji = yield* draw({}, 'Thanks 😀').pipe(Effect.flip);
       assert.include(emoji.message, '"😀" (U+1F600)');
     }),
   );
@@ -295,7 +294,7 @@ describe('characters no font has', () => {
   it.effect('draw nothing when they are invisible', () =>
     Effect.gen(function* () {
       const plain = yield* draw({}, '©ab');
-      const marked = yield* draw({}, '\u{2066}©\u{fe0f}a\u{2028}\u{200b}b\u{feff}\u{2028}');
+      const marked = yield* draw({}, '\u{2066}©\u{FE0F}a\u{2028}\u{200B}b\u{FEFF}\u{2028}');
       assert.strictEqual(codes(marked), codes(plain));
     }),
   );

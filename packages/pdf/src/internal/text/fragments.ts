@@ -8,8 +8,7 @@ import type { FontStack } from '../fonts.ts';
 import type { LoadedImage } from '../images.ts';
 import type { Resolved } from '../style.ts';
 import { coverFragments } from './coverage.ts';
-import { objectReplacement } from './run.ts';
-import type { Attributes } from './run.ts';
+import { objectReplacement, type Attributes } from './run.ts';
 import type { Fragment } from './string.ts';
 
 export interface Inline {
@@ -33,7 +32,7 @@ function transformText(text: string, transformation: string | undefined) {
     case 'lowercase':
       return text.toLowerCase();
     case 'capitalize':
-      return text.replace(/(^|\s)\S/g, (letter) => letter.toUpperCase());
+      return text.replaceAll(/(^|\s)\S/gu, (letter) => letter.toUpperCase());
     case 'upperfirst':
       return text.charAt(0).toUpperCase() + text.slice(1);
     default:
@@ -41,12 +40,12 @@ function transformText(text: string, transformation: string | undefined) {
   }
 }
 
-const ignorable = /(?!\u00ad)[\u2028\u2029\p{Default_Ignorable_Code_Point}]/gu;
+const ignorable = /(?!\u00AD)[\u2028\u2029\p{Default_Ignorable_Code_Point}]/gu;
 
 function ignoreChars(fragments: ReadonlyArray<Fragment>): ReadonlyArray<Fragment> {
   return fragments.map(({ string, attributes }) => ({
     attributes,
-    string: string.replace(ignorable, (char) =>
+    string: string.replaceAll(ignorable, (char) =>
       attributes.font?.some((font) => font.hasGlyph(char.codePointAt(0) ?? 0)) ? char : '',
     ),
   }));

@@ -11,7 +11,7 @@ export interface Fit {
 }
 
 function share(value: Position) {
-  const match = typeof value === 'string' ? /(-?\d+\.?\d*)%/.exec(value) : null;
+  const match = typeof value === 'string' ? /(-?\d+\.?\d*)%/u.exec(value) : null;
   return match === null ? undefined : Number.parseFloat(match[1] ?? '') / 100;
 }
 

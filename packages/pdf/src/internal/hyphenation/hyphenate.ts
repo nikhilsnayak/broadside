@@ -77,7 +77,7 @@ const trie = (() => {
   };
 })();
 
-const nonLetter = /\s|[!-@[-`{-~–-‼]/;
+const nonLetter = /\s|[!-@[-`{-~–-‼]/u;
 
 function raise(levels: Uint8Array, at: number, pattern: Pattern) {
   for (const [offset, level] of pattern.levels.entries()) {
@@ -142,7 +142,7 @@ function splitToken(token: string): ReadonlyArray<string> {
   while (index < token.length) {
     const letter = !nonLetter.test(token[index] ?? '');
     let end = index + 1;
-    while (end < token.length && !nonLetter.test(token[end] ?? '') === letter) {
+    while (end < token.length && nonLetter.test(token[end] ?? '') !== letter) {
       end += 1;
     }
     const chunk = token.slice(index, end);
@@ -158,8 +158,8 @@ function splitToken(token: string): ReadonlyArray<string> {
   return parts;
 }
 
-const softHyphen = '\u00ad';
-const afterDash = /(?<=[^-]-)(?=[^-])/;
+const softHyphen = '\u00AD';
+const afterDash = /(?<=[^-]-)(?=[^-])/u;
 
 export type Hyphenate = (word: string) => ReadonlyArray<string>;
 

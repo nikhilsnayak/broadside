@@ -7,12 +7,18 @@ import * as Effect from 'effect/Effect';
 import * as Result from 'effect/Result';
 
 import type { ImageCandidate, ImageSet } from '../Pdf.ts';
-import type { AssetRequest, AssetInput } from '../PdfAssets.ts';
-import { AssetError, AssetSource, Assets, CorruptError, UnsupportedError } from '../PdfAssets.ts';
+import {
+  type AssetRequest,
+  type AssetInput,
+  AssetError,
+  AssetSource,
+  Assets,
+  CorruptError,
+  UnsupportedError,
+} from '../PdfAssets.ts';
 import { dataUrlPrefix, decodeBase64, owned } from './bytes.ts';
 import type { DecodeError } from './image/error.ts';
-import { embedJpeg, isJpeg, parseJpeg } from './image/jpeg.ts';
-import type { Jpeg, Orientation } from './image/jpeg.ts';
+import { embedJpeg, isJpeg, parseJpeg, type Jpeg, type Orientation } from './image/jpeg.ts';
 import { embedPng, isPng, parsePng } from './image/png.ts';
 import { dpiOf, pageSize } from './page.ts';
 import type { Content, ImageSrc, Node, Page, Phrase, Tree } from './tree.ts';
@@ -31,7 +37,7 @@ function select(candidates: ImageSet['srcSet'], target: number): ImageCandidate 
 }
 
 function parseLength(value: string, container: number): number | undefined {
-  const match = /^(-?\d*\.?\d+)\s*(px|pt|in|mm|cm|vw|%)?$/i.exec(value.trim());
+  const match = /^(-?\d*\.?\d+)\s*(px|pt|in|mm|cm|vw|%)?$/iu.exec(value.trim());
   if (match === null) {
     return undefined;
   }
@@ -56,7 +62,9 @@ function parseLength(value: string, container: number): number | undefined {
 
 function matchesCondition(condition: string, container: number) {
   const match =
-    /\(\s*(min-width|max-width)\s*:\s*(-?\d*\.?\d+)\s*(px|pt|in|mm|cm|vw|%)?\s*\)/i.exec(condition);
+    /\(\s*(min-width|max-width)\s*:\s*(-?\d*\.?\d+)\s*(px|pt|in|mm|cm|vw|%)?\s*\)/iu.exec(
+      condition,
+    );
   if (match === null) {
     return false;
   }
@@ -76,7 +84,7 @@ function parseSizes(sizes: string | number | undefined, container: number) {
     return sizes;
   }
   for (const entry of sizes.split(',').map((each) => each.trim())) {
-    const conditional = /^\(([^)]+)\)\s+(.+)$/.exec(entry);
+    const conditional = /^\(([^)]+)\)\s+(.+)$/u.exec(entry);
     if (conditional === null) {
       return parseLength(entry, container);
     }
@@ -118,12 +126,14 @@ function loadedJpeg(jpeg: Jpeg): LoadedImage {
 function decodePng(bytes: Uint8Array<ArrayBuffer>) {
   return Effect.fromResult(parsePng(bytes)).pipe(
     Effect.flatMap((png) =>
-      Effect.map(embedPng(png), (objects): LoadedImage => ({
-        width: png.width,
-        height: png.height,
-        orientation: 1,
-        objects,
-      })),
+      embedPng(png).pipe(
+        Effect.map((objects): LoadedImage => ({
+          width: png.width,
+          height: png.height,
+          orientation: 1,
+          objects,
+        })),
+      ),
     ),
   );
 }
@@ -145,14 +155,14 @@ function decode(
   }
   const decoded: Effect.Effect<LoadedImage, DecodeError> =
     kind === 'jpeg'
-      ? Effect.fromResult(Result.map(parseJpeg(bytes), loadedJpeg))
+      ? Effect.fromResult(parseJpeg(bytes).pipe(Result.map(loadedJpeg)))
       : decodePng(bytes);
-  return Effect.mapError(decoded, (reason) => new AssetError({ source, reason }));
+  return decoded.pipe(Effect.mapError((reason) => new AssetError({ source, reason })));
 }
 
 const dataUrl = Effect.fnUntraced(function* (uri: string) {
   const source = AssetSource.DataUrl({ prefix: dataUrlPrefix(uri) });
-  const match = /^data:image\/([a-zA-Z+]*);base64,([^"]*)/.exec(uri);
+  const match = /^data:image\/([a-zA-Z+]*);base64,([^"]*)/u.exec(uri);
   if (match === null) {
     return yield* new AssetError({
       source,
@@ -166,10 +176,12 @@ const dataUrl = Effect.fnUntraced(function* (uri: string) {
       reason: new UnsupportedError({ message: `${match[1] ?? ''} images aren't supported` }),
     });
   }
-  const bytes = yield* Effect.mapError(
-    Effect.fromResult(decodeBase64(match[2] ?? '')),
-    ({ message }) => new AssetError({ source, reason: new CorruptError({ message }) }),
+  const bytes = yield* Effect.fromResult(decodeBase64(match[2] ?? '')).pipe(
+    Effect.mapError(
+      ({ message }) => new AssetError({ source, reason: new CorruptError({ message }) }),
+    ),
   );
+
   return yield* decode(bytes, source, format);
 });
 
@@ -186,9 +198,8 @@ function requestOf(source: string | AssetRequest): AssetRequest {
 function load(request: AssetRequest) {
   return request.uri.startsWith('data:')
     ? dataUrl(request.uri)
-    : Effect.flatMap(
-        Assets.use((assets) => assets.load(request)),
-        (bytes) => decode(bytes, AssetSource.Location({ uri: request.uri })),
+    : Assets.use((assets) => assets.load(request)).pipe(
+        Effect.flatMap((bytes) => decode(bytes, AssetSource.Location({ uri: request.uri }))),
       );
 }
 
@@ -224,10 +235,12 @@ export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* 
           return { ...node, content: node.content };
         }
         const children = yield* phrases(node.content.children, pageWidth);
+
         return { ...node, content: { _tag: 'Children', children } satisfies Content<Phrase> };
       }
       case 'Image': {
         const image = yield* imageOf(sourceOf(node.image, pageWidth));
+
         return { ...node, image };
       }
       case 'View': {
@@ -238,13 +251,16 @@ export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* 
               : imageOf(sourceOf(node.background, pageWidth)),
             node.content._tag === 'Render'
               ? Effect.succeed(node.content)
-              : Effect.map(nodes(node.content.children, pageWidth), (children): Content<Node> => ({
-                  _tag: 'Children',
-                  children,
-                })),
+              : nodes(node.content.children, pageWidth).pipe(
+                  Effect.map((children): Content<Node> => ({
+                    _tag: 'Children',
+                    children,
+                  })),
+                ),
           ],
           { concurrency: 'unbounded' },
         );
+
         return { ...node, background, content };
       }
     }
@@ -258,15 +274,19 @@ export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* 
     }
     switch (phrase._tag) {
       case 'Span':
-        return Effect.map(phrases(phrase.children, pageWidth), (children) => ({
-          ...phrase,
-          children,
-        }));
+        return phrases(phrase.children, pageWidth).pipe(
+          Effect.map((children) => ({
+            ...phrase,
+            children,
+          })),
+        );
       case 'Image':
-        return Effect.map(imageOf(sourceOf(phrase.image, pageWidth)), (image) => ({
-          ...phrase,
-          image,
-        }));
+        return imageOf(sourceOf(phrase.image, pageWidth)).pipe(
+          Effect.map((image) => ({
+            ...phrase,
+            image,
+          })),
+        );
     }
   };
   const phrases = (children: ReadonlyArray<Phrase<ImageSrc>>, pageWidth: number) =>
@@ -277,17 +297,16 @@ export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* 
     nodes,
     phrases,
     tree: (tree) =>
-      Effect.map(
-        Effect.forEach(
-          tree.pages,
-          (page) =>
-            Effect.map(nodes(page.children, pageWidthOf(page)), (children) => ({
+      Effect.forEach(
+        tree.pages,
+        (page) =>
+          nodes(page.children, pageWidthOf(page)).pipe(
+            Effect.map((children) => ({
               ...page,
               children,
             })),
-          { concurrency: 'unbounded' },
-        ),
-        (pages) => ({ ...tree, pages }),
-      ),
+          ),
+        { concurrency: 'unbounded' },
+      ).pipe(Effect.map((pages) => ({ ...tree, pages }))),
   };
 });

@@ -8,6 +8,7 @@
  */
 import { memoize } from 'effect/Function';
 import * as Option from 'effect/Option';
+// oxlint-disable-next-line broadside/no-renamed-effect-imports -- This module exports its own `Markdown`
 import type { Markdown as Md } from 'effect/ui/html';
 import * as MarkdownParser from 'effect/ui/html/MarkdownParser';
 import * as View from 'effect/ui/View';
@@ -271,8 +272,8 @@ export function Markdown<Msg>(
     inlineIslands: {},
   });
 
-  const inline = (nodes: ReadonlyArray<Md.Inline>): Array<View.Input<Msg, never>> =>
-    nodes.flatMap((node): Array<View.Input<Msg, never>> => {
+  const inline = (nodes: ReadonlyArray<Md.Inline>): Array<View.Input<Msg>> =>
+    nodes.flatMap((node): Array<View.Input<Msg>> => {
       switch (node._tag) {
         case 'Text': {
           return [node.value];
@@ -298,7 +299,7 @@ export function Markdown<Msg>(
               .attrs({
                 href: node.url,
                 target: '_blank',
-                title: Option.getOrUndefined(node.title),
+                title: node.title.pipe(Option.getOrUndefined),
                 style: css(styles.link),
               })
               .children(...inline(node.content)),
@@ -309,7 +310,7 @@ export function Markdown<Msg>(
             h.img.attrs({
               src: node.url,
               alt: node.alt,
-              title: Option.getOrUndefined(node.title),
+              title: node.title.pipe(Option.getOrUndefined),
               style: css(styles.image),
             }),
           ];
@@ -324,7 +325,7 @@ export function Markdown<Msg>(
     tag: 'th' | 'td',
     content: ReadonlyArray<Md.Inline>,
     alignment: Md.Alignment | undefined,
-  ): Array<View.Input<Msg, never>> => [
+  ): Array<View.Input<Msg>> => [
     h[tag]
       .attrs({ align: alignments[alignment ?? 'None'], style: css(styles[tag]) })
       .children(...inline(content)),
@@ -335,7 +336,7 @@ export function Markdown<Msg>(
     tag: 'th' | 'td',
     cells: ReadonlyArray<Md.TableCell>,
     table: Md.Table,
-  ): Array<View.Input<Msg, never>> => [
+  ): Array<View.Input<Msg>> => [
     h.tr
       .attr('style', css(styles.tr))
       .children(
@@ -347,12 +348,12 @@ export function Markdown<Msg>(
     '\n',
   ];
 
-  const item = (blocks: ReadonlyArray<Md.Block>, loose: boolean): Array<View.Input<Msg, never>> =>
+  const item = (blocks: ReadonlyArray<Md.Block>, loose: boolean): Array<View.Input<Msg>> =>
     blocks.flatMap((block) =>
       block._tag === 'Paragraph' && !loose ? inline(block.content) : render(block),
     );
 
-  const render = (block: Md.Block): Array<View.Input<Msg, never>> => {
+  const render = (block: Md.Block): Array<View.Input<Msg>> => {
     switch (block._tag) {
       case 'Heading': {
         const tag = `h${block.level}` as const;
@@ -371,7 +372,7 @@ export function Markdown<Msg>(
       }
       case 'List': {
         const list = block.isOrdered ? h.ol : h.ul;
-        const start = Option.getOrElse(block.startNumber, () => 1);
+        const start = block.startNumber.pipe(Option.getOrElse(() => 1));
         const loose = block.items.some(
           (each) => each.blocks.filter((child) => child._tag === 'Paragraph').length > 1,
         );

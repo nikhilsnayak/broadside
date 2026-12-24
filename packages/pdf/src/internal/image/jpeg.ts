@@ -4,8 +4,7 @@ import * as Result from 'effect/Result';
 
 import { UnsupportedError } from '../../PdfAssets.ts';
 import type { ImageObjects } from '../writer.ts';
-import { corrupt } from './error.ts';
-import type { DecodeError } from './error.ts';
+import { corrupt, type DecodeError } from './error.ts';
 
 export type Orientation = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 

@@ -2,10 +2,8 @@ import * as Base64 from 'effect/encoding/Base64';
 import * as Result from 'effect/Result';
 import { create } from 'fontkit';
 
-import { embeddedFont } from './embedded.ts';
-import type { EmbeddableFont } from './embedded.ts';
-import { standardFont } from './font.ts';
-import type { Font, StandardFontName } from './font.ts';
+import { embeddedFont, type EmbeddableFont } from './embedded.ts';
+import { standardFont, type Font, type StandardFontName } from './font.ts';
 import { symbols } from './fonts/symbols.ts';
 
 const counterparts = {
@@ -26,7 +24,7 @@ const counterparts = {
 function symbolFont(name: keyof typeof symbols, { ascent, ascender, descent, lineGap }: Font) {
   return {
     ...embeddedFont(
-      create(Result.getOrThrow(Base64.decode(symbols[name]))) as EmbeddableFont,
+      create(Base64.decode(symbols[name]).pipe(Result.getOrThrow)) as EmbeddableFont,
       name,
     ),
     ascent,

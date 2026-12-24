@@ -38,7 +38,7 @@ const Page = Email.template({
     ),
 });
 
-class GetUser extends Query.Service<GetUser>()('GetUser', {
+class GetUser extends Query.Service<GetUser>()('User/GetUser', {
   args: { id: Schema.String },
   success: Schema.Struct({ name: Schema.String }),
   error: Schema.Never,
@@ -69,14 +69,13 @@ describe('template', () => {
 
   it.effect('fails the render when a Layer provided through orDie fails', () =>
     Effect.gen(function* () {
-      const failing = Layer.merge(
-        Offer.toLayer(OfferLive),
-        Layer.effectDiscard(Effect.fail('down')),
+      const FailingLayer = Offer.toLayer(OfferLive).pipe(
+        Layer.merge(Layer.effectDiscard(Effect.fail('down'))),
       );
       // @ts-expect-error the Layer can fail, and a template has no message for it
-      Component.provide(Page, failing);
-      const Provided = Component.provide(Page, Layer.orDie(failing));
-      const error = yield* Effect.flip(EmailRender.render(Provided, { name: 'Ada' }));
+      Component.provide(Page, FailingLayer);
+      const Provided = Component.provide(Page, FailingLayer.pipe(Layer.orDie));
+      const error = yield* EmailRender.render(Provided, { name: 'Ada' }).pipe(Effect.flip);
       assert.include(error.message, '/Page failed in layer');
       assert.include(error.message, 'down');
     }),
@@ -89,7 +88,7 @@ describe('template', () => {
           throw new Error('boom');
         },
       });
-      const error = yield* Effect.flip(EmailRender.render(Broken, {}));
+      const error = yield* EmailRender.render(Broken, {}).pipe(Effect.flip);
       assert.include(error.message, '/Broken failed in view: Error: boom');
     }),
   );
@@ -128,12 +127,12 @@ describe('vocabulary', () => {
       const Welcome = Component.define({
         name: 'Welcome',
         props: Schema.Struct({ id: Schema.String }),
-        model: Schema.Struct({}),
+        model: Schema.Null,
         message: Schema.Never,
         queries: { user: { query: GetUser, args: ({ props }) => ({ id: props.id }) } },
         elements: Email.vocabulary,
       }).make({
-        init: () => ({}),
+        init: () => null,
         update: {},
         view: (h) => {
           const { user } = h.queries;

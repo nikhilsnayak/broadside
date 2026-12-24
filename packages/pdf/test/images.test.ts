@@ -1,8 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { inspect } from 'node:util';
 
-import { PdfAssets } from '@broadside/pdf';
-import type { Pdf } from '@broadside/pdf';
+import { PdfAssets, type Pdf } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
 import * as Cause from 'effect/Cause';
 import * as Effect from 'effect/Effect';
@@ -30,7 +29,7 @@ function base64(name: string) {
   return Buffer.from(bytes(name)).toString('base64');
 }
 
-const assets = Layer.succeed(PdfAssets.Assets, {
+const AssetsLayer = Layer.succeed(PdfAssets.Assets, {
   load: ({ uri }) =>
     uri.startsWith('https://img.test/')
       ? Effect.sync(() => bytes(uri.slice('https://img.test/'.length)))
@@ -73,7 +72,7 @@ describe("react-pdf 4.9.2's images", () => {
             ),
           ),
         ),
-    ).pipe(Effect.provide(assets)),
+    ).pipe(Effect.provide(AssetsLayer)),
   );
 
   it.effect('JPEG color spaces and EXIF orientations', () =>
@@ -89,7 +88,7 @@ describe("react-pdf 4.9.2's images", () => {
             ),
           ),
         ),
-    ).pipe(Effect.provide(assets)),
+    ).pipe(Effect.provide(AssetsLayer)),
   );
 
   it.effect('object fit and position, clipping, opacity, debug and measured sizes', () =>
@@ -143,7 +142,7 @@ describe("react-pdf 4.9.2's images", () => {
             ),
         ),
       ),
-    ).pipe(Effect.provide(assets)),
+    ).pipe(Effect.provide(AssetsLayer)),
   );
 
   it.effect('shared URLs, repeated bytes, data URLs, image sets and requests', () =>
@@ -189,7 +188,7 @@ describe("react-pdf 4.9.2's images", () => {
             ),
           ),
       );
-    }).pipe(Effect.provide(assets)),
+    }).pipe(Effect.provide(AssetsLayer)),
   );
 
   it.effect('EXIF after other segments, and images inside links', () =>
@@ -212,7 +211,7 @@ describe("react-pdf 4.9.2's images", () => {
             .children(h.image.props({ src: url('exif-late.jpg') })),
         ),
       ),
-    ).pipe(Effect.provide(assets)),
+    ).pipe(Effect.provide(AssetsLayer)),
   );
 
   it.effect('percentage margins in the height an image may take', () =>
@@ -227,7 +226,7 @@ describe("react-pdf 4.9.2's images", () => {
               .style({ width: 160, marginTop: '10%', marginBottom: '5%' }),
           ),
       ),
-    ).pipe(Effect.provide(assets)),
+    ).pipe(Effect.provide(AssetsLayer)),
   );
 
   it.effect('compressed streams', () =>
@@ -246,7 +245,7 @@ describe("react-pdf 4.9.2's images", () => {
             ),
           ),
       { compress: true },
-    ).pipe(Effect.provide(assets)),
+    ).pipe(Effect.provide(AssetsLayer)),
   );
 });
 
@@ -254,7 +253,7 @@ describe('PdfAssets', () => {
   it.effect('loads each request once per render', () =>
     Effect.gen(function* () {
       const seen: Array<PdfAssets.AssetRequest> = [];
-      const recording = Layer.succeed(PdfAssets.Assets, {
+      const RecordingLayer = Layer.succeed(PdfAssets.Assets, {
         load: (request) => {
           seen.push(request);
           return Effect.sync(() => bytes('rgb8.png'));
@@ -276,7 +275,7 @@ describe('PdfAssets', () => {
             }),
           ),
         ),
-      ).pipe(Effect.provide(recording));
+      ).pipe(Effect.provide(RecordingLayer));
       assert.deepStrictEqual(
         seen.map(({ method, body }) => [method, body]),
         [
@@ -292,7 +291,7 @@ describe('PdfAssets', () => {
     Effect.gen(function* () {
       const failure = (src: Pdf.ImageProps['src']) =>
         render((h) => h.document.children(h.page.children(h.image.props({ src })))).pipe(
-          Effect.provide(assets),
+          Effect.provide(AssetsLayer),
           Effect.flip,
           Effect.map(
             (error) =>
@@ -370,9 +369,9 @@ describe('a data URL', () => {
   it.effect('is left out of the error when it is damaged', () =>
     Effect.gen(function* () {
       const src = `data:image/png;base64,${'A'.repeat(500)}=A`;
-      const error = yield* Effect.flip(
-        render((h) => h.document.children(h.page.children(h.image.props({ src })))),
-      );
+      const error = yield* render((h) =>
+        h.document.children(h.page.children(h.image.props({ src }))),
+      ).pipe(Effect.flip);
       assert.notInclude(inspect(error, { depth: null }), 'AAAA');
     }),
   );
@@ -400,13 +399,13 @@ describe('AssetError', () => {
     Effect.gen(function* () {
       const recovered = (src: PdfAssets.AssetInput) =>
         render((h) => h.document.children(h.page.children(h.image.props({ src })))).pipe(
-          Effect.provide(assets),
+          Effect.provide(AssetsLayer),
           Effect.as('rendered'),
           Effect.catchReason('AssetError', 'LoadError', () => Effect.succeed('recovered')),
         );
       const loaded = yield* recovered('https://elsewhere.test/a.png');
       assert.strictEqual(loaded, 'recovered');
-      const error = yield* Effect.flip(recovered(new Uint8Array([1, 2, 3])));
+      const error = yield* recovered(new Uint8Array([1, 2, 3])).pipe(Effect.flip);
       assert.strictEqual(error._tag, 'AssetError');
     }),
   );
@@ -417,7 +416,7 @@ describe('PdfAssets.layerPlatform', () => {
     Effect.gen(function* () {
       const read: Array<string> = [];
       const fetched: Array<string> = [];
-      const platform = PdfAssets.layerPlatform.pipe(
+      const PlatformLayer = PdfAssets.layerPlatform.pipe(
         Layer.provide(
           Layer.mergeAll(
             FileSystem.layerNoop({
@@ -453,7 +452,7 @@ describe('PdfAssets.layerPlatform', () => {
             h.image.props({ src: { uri: 'https://img.test/c.png', method: 'POST', body: 'x' } }),
           ),
         ),
-      ).pipe(Effect.provide(platform));
+      ).pipe(Effect.provide(PlatformLayer));
       assert.deepStrictEqual(read.toSorted(), [
         '/assets/a.png',
         '/assets/b.png',
@@ -464,10 +463,10 @@ describe('PdfAssets.layerPlatform', () => {
         h.document.children(
           h.page.children(h.image.props({ src: 'https://img.test/missing.png' })),
         ),
-      ).pipe(Effect.provide(platform), Effect.flip);
+      ).pipe(Effect.provide(PlatformLayer), Effect.flip);
       assert(error._tag === 'AssetError');
       assert.strictEqual(error.reason._tag, 'LoadError');
-      assert.match(error.message, /^Can't load https:\/\/img\.test\/missing\.png: /);
+      assert.match(error.message, /^Can't load https:\/\/img\.test\/missing\.png: /u);
     }),
   );
 });
@@ -528,7 +527,7 @@ describe('the default PdfAssets', () => {
       assert(error._tag === 'AssetError');
       assert.strictEqual(error.reason.message, 'fetch failed');
       assert.strictEqual(error.cause, refused);
-      assert.include(Cause.pretty(Cause.fail(error)), 'bad port');
+      assert.include(error.pipe(Cause.fail, Cause.pretty), 'bad port');
     }),
   );
 });

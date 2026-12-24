@@ -131,7 +131,7 @@ export function Table<
 >(
   h: Pick<Pdf.Tags<Msg>, 'view' | 'text'>,
   options: { readonly props: TableProps<Cols, Rows> },
-): Pdf.Element<Msg, View.Requirements<Rows[number][number]>, 'view', Pdf.ViewProps> {
+): Pdf.Element<Msg, View.Requirements<Rows[number][number]>, 'view'> {
   const { columns, rows, headerStyle, rowStyle, cellStyle } = options.props;
   const cell = (column: Column, content: TableCell<Msg, unknown>) =>
     h.view
@@ -161,5 +161,5 @@ export function Table<
         })
         .children(...columns.map((column, at) => cell(column, row[at] ?? ''))),
     ),
-  ) as Pdf.Element<Msg, View.Requirements<Rows[number][number]>, 'view', Pdf.ViewProps>;
+  ) as Pdf.Element<Msg, View.Requirements<Rows[number][number]>, 'view'>;
 }

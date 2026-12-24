@@ -71,7 +71,7 @@ export function latin1(text: string) {
 }
 
 function utf16be(text: string) {
-  let out = '\xFE\xFF';
+  let out = '\u00FE\u00FF';
   for (let i = 0; i < text.length; i++) {
     const code = text.charCodeAt(i);
     out += String.fromCharCode(code >> 8, code & 0xff);
@@ -82,7 +82,7 @@ function utf16be(text: string) {
 function literal(text: string) {
   const unicode = Array.from(text).some((char) => char.charCodeAt(0) > 0x7f);
   const bytes = unicode ? utf16be(text) : text;
-  return `(${bytes.replace(/[\n\r\t\b\f()\\]/g, (char) => escapes[char] ?? char)})`;
+  return `(${bytes.replaceAll(/[\n\r\t\b\f()\\]/gu, (char) => escapes[char] ?? char)})`;
 }
 
 function date(value: Date) {
@@ -116,7 +116,7 @@ function nameTree(tree: NameTree) {
 const special = /[^!-~]|[#%()<>[\]{}/]/gu;
 
 function name(value: string) {
-  return `/${value.replace(special, (char) =>
+  return `/${value.replaceAll(special, (char) =>
     Array.from(
       new TextEncoder().encode(char),
       (byte) => `#${byte.toString(16).padStart(2, '0')}`,

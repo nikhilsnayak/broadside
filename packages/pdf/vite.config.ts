@@ -2,6 +2,7 @@ import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },
+  test: { isolate: false },
   pack: {
     entry: ['src/index.ts', 'src/kit/index.ts'],
     unbundle: true,

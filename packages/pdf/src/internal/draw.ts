@@ -10,18 +10,15 @@
 // License, Copyright (c) 2014 Devon Govett.
 
 import type { HitSlop } from '../Pdf.ts';
-import { black, parseColor } from './color.ts';
-import type { Color } from './color.ts';
-import { helvetica } from './font.ts';
-import type { Font, FontProgram, Glyph, Position } from './font.ts';
+import { black, parseColor, type Color } from './color.ts';
+import { helvetica, type Font, type FontProgram, type Glyph, type Position } from './font.ts';
 import { objectFit } from './image/fit.ts';
 import type { Orientation } from './image/jpeg.ts';
 import type { LoadedImage } from './images.ts';
 import type { Box, Laid, LaidImage, LaidPage, LaidText, LaidView, Point, Radii } from './layout.ts';
 import { number } from './object.ts';
 import type { Transform } from './style.ts';
-import { objectReplacementCode } from './text/run.ts';
-import type { Attachment, MeasuredRun } from './text/run.ts';
+import { objectReplacementCode, type Attachment, type MeasuredRun } from './text/run.ts';
 import type { DecorationLine, Rect, TextLine } from './text/string.ts';
 import type { Destination, ImageName, ImageObjects, Page, PageObject } from './writer.ts';
 
@@ -114,10 +111,10 @@ function canvas(shared: Shared, pageHeight: number) {
     const hx = m2 * h;
     const hy = m3 * h;
     return [
-      ox + (wx < 0 ? wx : 0) + (hx < 0 ? hx : 0),
-      oy + (wy < 0 ? wy : 0) + (hy < 0 ? hy : 0),
-      ox + (wx > 0 ? wx : 0) + (hx > 0 ? hx : 0),
-      oy + (wy > 0 ? wy : 0) + (hy > 0 ? hy : 0),
+      ox + Math.min(wx, 0) + Math.min(hx, 0),
+      oy + Math.min(wy, 0) + Math.min(hy, 0),
+      ox + Math.max(wx, 0) + Math.max(hx, 0),
+      oy + Math.max(wy, 0) + Math.max(hy, 0),
     ] as const;
   };
 
@@ -127,7 +124,7 @@ function canvas(shared: Shared, pageHeight: number) {
     destinations,
     pageHeight,
     link: (x: number, y: number, width: number, height: number, target: string) => {
-      const name = /^#.+/.test(target) ? target.slice(1) : undefined;
+      const name = /^#.+/u.test(target) ? target.slice(1) : undefined;
       objects.push({
         category: 'Annotation',
         rect: rectOf(x, y, width, height),
@@ -171,7 +168,9 @@ function canvas(shared: Shared, pageHeight: number) {
       content.push('Q');
     },
     transform,
-    translate: (x: number, y: number) => transform(1, 0, 0, 1, x, y),
+    translate: (x: number, y: number) => {
+      transform(1, 0, 0, 1, x, y);
+    },
     moveTo: (x: number, y: number) => content.push(`${points(x, y)} m`),
     lineTo: (x: number, y: number) => content.push(`${points(x, y)} l`),
     bezierCurveTo: (a: number, b: number, c: number, d: number, x: number, y: number) =>
@@ -190,11 +189,21 @@ function canvas(shared: Shared, pageHeight: number) {
       content.push(`[${points(length, space)}] 0 d`);
     },
     undash: () => content.push('[] 0 d'),
-    fillColor: (value: Color) => color(value, false),
-    strokeColor: (value: Color) => color(value, true),
-    opacity: (value: number) => opacity(value, value),
-    fillOpacity: (value: number) => opacity(value, undefined),
-    strokeOpacity: (value: number) => opacity(undefined, value),
+    fillColor: (value: Color) => {
+      color(value, false);
+    },
+    strokeColor: (value: Color) => {
+      color(value, true);
+    },
+    opacity: (value: number) => {
+      opacity(value, value);
+    },
+    fillOpacity: (value: number) => {
+      opacity(value, undefined);
+    },
+    strokeOpacity: (value: number) => {
+      opacity(undefined, value);
+    },
   };
 }
 
@@ -800,12 +809,12 @@ function decorationLine(ctx: Canvas, line: DecorationLine) {
   ctx.save();
   ctx.lineWidth(height);
   ctx.strokeOpacity(line.opacity ?? color.opacity);
-  if (/dashed/.test(line.style)) {
+  if (line.style.includes('dashed')) {
     ctx.dash(3 * height, 3 * height);
-  } else if (/dotted/.test(line.style)) {
+  } else if (line.style.includes('dotted')) {
     ctx.dash(height, height);
   }
-  if (/wavy/.test(line.style)) {
+  if (line.style.includes('wavy')) {
     const distance = Math.max(2, height);
     let step = 1.1 * distance;
     const count = Math.floor(width / (2 * step));
@@ -819,7 +828,7 @@ function decorationLine(ctx: Canvas, line: DecorationLine) {
   } else {
     ctx.moveTo(x, y);
     ctx.lineTo(x + width, y);
-    if (/double/.test(line.style)) {
+    if (line.style.includes('double')) {
       ctx.moveTo(x, y + height * 2);
       ctx.lineTo(x + width, y + height * 2);
     }

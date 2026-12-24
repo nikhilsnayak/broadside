@@ -19,7 +19,8 @@ const program = Effect.gen(function* () {
       yield* fs.writeFile(path.join(out, `${name}.pdf`), bytes);
       yield* Console.log(`out/${name}.pdf`);
     }),
+    { concurrency: 1 },
   );
 });
 
-program.pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain);
+program.pipe(Effect.provide(NodeServices.layer), NodeRuntime.runMain());

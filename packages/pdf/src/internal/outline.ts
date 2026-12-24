@@ -48,6 +48,8 @@ export function outlineOf(pages: ReadonlyArray<LaidPage>): ReadonlyArray<Outline
       }
     }
   };
-  pages.forEach((page, index) => walk(page, index, page.box.height));
+  pages.forEach((page, index) => {
+    walk(page, index, page.box.height);
+  });
   return roots;
 }

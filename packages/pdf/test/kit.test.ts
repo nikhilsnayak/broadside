@@ -10,8 +10,8 @@ import type * as View from 'effect/ui/View';
 import { fixed, latin1, render } from './utils/render.ts';
 
 function drawn(pdf: string) {
-  return Array.from(pdf.matchAll(/\nstream\n([\s\S]*?)\nendstream/g), ([, content = '']) =>
-    Array.from(content.matchAll(/<([0-9a-f]+)>/g), ([, hex = '']) =>
+  return Array.from(pdf.matchAll(/\nstream\n([\s\S]*?)\nendstream/gu), ([, content = '']) =>
+    Array.from(content.matchAll(/<([0-9a-f]+)>/gu), ([, hex = '']) =>
       Buffer.from(hex, 'hex').toString('latin1'),
     ).join(''),
   );
@@ -108,7 +108,7 @@ describe('kit', () => {
       const pages = drawn(pdf);
       assert.strictEqual(pages.length, 2);
       assert.strictEqual(pages[0], '');
-      assert.match(pages[1] ?? '', /^#one two/);
+      assert.match(pages[1] ?? '', /^#one two/u);
     }),
   );
 

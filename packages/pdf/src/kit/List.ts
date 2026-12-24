@@ -75,7 +75,7 @@ export interface ListProps<Item> {
 export function List<Msg, const Item extends ListItem<Msg, unknown>>(
   h: Pick<Pdf.Tags<Msg>, 'view' | 'text'>,
   options: { readonly props: ListProps<Item> },
-): Pdf.Element<Msg, View.Requirements<Item>, 'view', Pdf.ViewProps> {
+): Pdf.Element<Msg, View.Requirements<Item>, 'view'> {
   const { items, marker = '•', markerWidth = 14 } = options.props;
   return h.view.children(
     ...items.map((item, index) =>
@@ -91,5 +91,5 @@ export function List<Msg, const Item extends ListItem<Msg, unknown>>(
             : h.view.style({ flex: 1 }).children(item),
         ),
     ),
-  ) as Pdf.Element<Msg, View.Requirements<Item>, 'view', Pdf.ViewProps>;
+  ) as Pdf.Element<Msg, View.Requirements<Item>, 'view'>;
 }

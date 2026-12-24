@@ -5,7 +5,7 @@ import * as Schema from 'effect/Schema';
 import type { View } from 'effect/ui';
 import * as Renderer from 'effect/ui/Renderer';
 
-type View = (h: Email.H<never>) => View.Content<never, never>;
+type View = (h: Email.H<never>) => View.Content<never>;
 
 function render(view: View) {
   return Renderer.prerender(

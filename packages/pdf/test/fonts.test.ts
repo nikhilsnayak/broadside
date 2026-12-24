@@ -29,7 +29,7 @@ function damagedGlyphs() {
   return bytes.fill(0xff, start + length / 2, start + length);
 }
 
-const Sans = PdfAssets.layerFonts({
+const SansLayer = PdfAssets.layerFonts({
   Sans: { normal: { 400: file('NotoSans-Regular.ttf'), 700: file('NotoSans-Bold.ttf') } },
   Roboto: { normal: { 400: file('Roboto-Regular.ttf') } },
 });
@@ -72,7 +72,7 @@ describe('PdfAssets.layerFonts', () => {
       const pdf = yield* draw({ fontFamily: 'Sans' }, 'Ła');
       assert.deepStrictEqual(baseFonts(pdf), ['CZZZZZ+NotoSans-Regular']);
       assert.include(pdf, '[<0000> <0141> <0061>]');
-    }).pipe(Effect.provide(Sans)),
+    }).pipe(Effect.provide(SansLayer)),
   );
 
   it.effect('picks the nearest weight', () =>
@@ -86,7 +86,7 @@ describe('PdfAssets.layerFonts', () => {
         const pdf = yield* draw({ fontFamily: 'Sans', fontWeight }, 'Ła');
         assert.deepStrictEqual(baseFonts(pdf), [`CZZZZZ+NotoSans-${name}`]);
       }
-    }).pipe(Effect.provide(Sans)),
+    }).pipe(Effect.provide(SansLayer)),
   );
 
   it.effect('draws each character in the first family that has it', () =>
@@ -96,7 +96,7 @@ describe('PdfAssets.layerFonts', () => {
         textLines(pdf).map(([font]) => font),
         ['F1', 'F2', 'F1'],
       );
-    }).pipe(Effect.provide(Sans)),
+    }).pipe(Effect.provide(SansLayer)),
   );
 
   it.effect('keeps a word whole where the font changes', () =>
@@ -108,7 +108,7 @@ describe('PdfAssets.layerFonts', () => {
         ['F2', '<0001> 0'],
         ['F1', '<353030> 0'],
       ]);
-    }).pipe(Effect.provide(Sans)),
+    }).pipe(Effect.provide(SansLayer)),
   );
 
   it.effect('draws nested text in its own families', () =>
@@ -122,7 +122,7 @@ describe('PdfAssets.layerFonts', () => {
         textLines(pdf).map(([font]) => font),
         ['F2', 'F2', 'F1'],
       );
-    }).pipe(Effect.provide(Sans)),
+    }).pipe(Effect.provide(SansLayer)),
   );
 
   it.effect('keeps a mark where the font puts it, however its line is spaced', () =>
@@ -142,7 +142,7 @@ describe('PdfAssets.layerFonts', () => {
           ],
         );
       }
-    }).pipe(Effect.provide(Sans)),
+    }).pipe(Effect.provide(SansLayer)),
   );
 
   it.effect('scales a font of any size of em', () =>
@@ -155,12 +155,12 @@ describe('PdfAssets.layerFonts', () => {
       assert.deepStrictEqual(widths.map(Math.round), [443, 631, 544, 473]);
       const [[, start = 0] = [], [, raised = 0] = []] = origins(pdf);
       assert.closeTo(raised - start, 4, 1e-6);
-    }).pipe(Effect.provide(Sans)),
+    }).pipe(Effect.provide(SansLayer)),
   );
 
   it.effect('loads each font once for every render that shares it', () => {
     const loaded: Array<string> = [];
-    const layer = PdfAssets.layerFonts({ Sans: { normal: { 400: 'sans.ttf' } } }).pipe(
+    const FontLayer = PdfAssets.layerFonts({ Sans: { normal: { 400: 'sans.ttf' } } }).pipe(
       Layer.provide(
         Layer.succeed(PdfAssets.Assets, {
           load: ({ uri }) => Effect.sync(() => (loaded.push(uri), regular)),
@@ -171,13 +171,14 @@ describe('PdfAssets.layerFonts', () => {
       yield* draw({ fontFamily: 'Sans' }, 'Ł');
       yield* draw({ fontFamily: 'Sans' }, 'a');
       assert.deepStrictEqual(loaded, ['sans.ttf']);
-    }).pipe(Effect.provide(layer));
+    }).pipe(Effect.provide(FontLayer));
   });
 
   it.effect('fails when a font cannot be loaded or read', () =>
     Effect.gen(function* () {
       const failure = (src: PdfAssets.AssetInput) =>
-        Layer.build(PdfAssets.layerFonts({ Sans: { normal: { 400: src } } })).pipe(
+        PdfAssets.layerFonts({ Sans: { normal: { 400: src } } }).pipe(
+          Layer.build,
           Effect.scoped,
           Effect.flip,
           Effect.map((error) => `${error.reason._tag}: ${error.message}`),
@@ -194,6 +195,7 @@ describe('PdfAssets.layerFonts', () => {
           withoutTable('glyf'),
         ],
         failure,
+        { concurrency: 1 },
       );
       assert.deepStrictEqual(
         messages.map((message) => message.replace(/^(CorruptError: .*can't be read: ).*/u, '$1…')),
@@ -213,9 +215,10 @@ describe('PdfAssets.layerFonts', () => {
 
   it.effect('fails the render that draws a damaged glyph', () =>
     Effect.gen(function* () {
-      const layer = PdfAssets.layerFonts({ Sans: { normal: { 400: damagedGlyphs() } } });
-      const error = yield* Effect.flip(
-        draw({ fontFamily: 'Sans' }, 'Pay ₹50').pipe(Effect.provide(layer)),
+      const FontLayer = PdfAssets.layerFonts({ Sans: { normal: { 400: damagedGlyphs() } } });
+      const error = yield* draw({ fontFamily: 'Sans' }, 'Pay ₹50').pipe(
+        Effect.provide(FontLayer),
+        Effect.flip,
       );
       assert.strictEqual(error._tag, 'AssetError');
       assert.include(error.message, `the font for "Sans" can't be read`);
@@ -225,8 +228,10 @@ describe('PdfAssets.layerFonts', () => {
   it.effect('leaves a damaged data URL out of the error', () =>
     Effect.gen(function* () {
       const src = `data:font/ttf;base64,${'A'.repeat(500)}=A`;
-      const error = yield* Effect.flip(
-        Effect.scoped(Layer.build(PdfAssets.layerFonts({ Sans: { normal: { 400: src } } }))),
+      const error = yield* PdfAssets.layerFonts({ Sans: { normal: { 400: src } } }).pipe(
+        Layer.build,
+        Effect.scoped,
+        Effect.flip,
       );
       assert.notInclude(inspect(error, { depth: null }), 'AAAA');
     }),
@@ -234,9 +239,9 @@ describe('PdfAssets.layerFonts', () => {
 
   it.effect('a style the family lacks is a defect', () =>
     Effect.gen(function* () {
-      const exit = yield* Effect.exit(draw({ fontFamily: 'Sans', fontStyle: 'italic' }, 'a'));
+      const exit = yield* draw({ fontFamily: 'Sans', fontStyle: 'italic' }, 'a').pipe(Effect.exit);
       assert.isTrue(Exit.hasDies(exit));
-    }).pipe(Effect.provide(Sans)),
+    }).pipe(Effect.provide(SansLayer)),
   );
 });
 

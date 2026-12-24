@@ -1,6 +1,5 @@
 import { convert } from '@broadside/pdf/internal/object';
-import { write } from '@broadside/pdf/internal/writer';
-import type { Document, Info, Page } from '@broadside/pdf/internal/writer';
+import { write, type Document, type Info, type Page } from '@broadside/pdf/internal/writer';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 
@@ -9,7 +8,7 @@ import { latin1 } from '../utils/render.ts';
 const reactPdf = {
   blank: [
     '%PDF-1.3',
-    '%\xFF\xFF\xFF\xFF',
+    '%\u00FF\u00FF\u00FF\u00FF',
     '8 0 obj',
     '<<',
     '/Type /Page',
@@ -117,7 +116,7 @@ const reactPdf = {
   ].join('\n'),
   metadata: [
     '%PDF-1.3',
-    '%\xFF\xFF\xFF\xFF',
+    '%\u00FF\u00FF\u00FF\u00FF',
     '8 0 obj',
     '<<',
     '/Type /Page',
@@ -253,7 +252,7 @@ const reactPdf = {
   ].join('\n'),
   unicode: [
     '%PDF-1.3',
-    '%\xFF\xFF\xFF\xFF',
+    '%\u00FF\u00FF\u00FF\u00FF',
     '8 0 obj',
     '<<',
     '/Type /Page',
@@ -294,7 +293,7 @@ const reactPdf = {
     '(D:20260102030405Z)',
     'endobj',
     '13 0 obj',
-    '(\xFE\xFF\x00R\x00\xE9\x00s\x00u\x00m\x00\xE9\x00  \x13\x00 \x00n\x00a\x00\xEF\x00v\x00e\x00 &\x03)',
+    '(\u00FE\u00FF\u0000R\u0000\u00E9\u0000s\u0000u\u0000m\u0000\u00E9\u0000  \u0013\u0000 \u0000n\u0000a\u0000\u00EF\u0000v\u0000e\u0000 &\u0003)',
     'endobj',
     '9 0 obj',
     '<<',
@@ -366,7 +365,7 @@ const reactPdf = {
   ].join('\n'),
   pages: [
     '%PDF-1.3',
-    '%\xFF\xFF\xFF\xFF',
+    '%\u00FF\u00FF\u00FF\u00FF',
     '8 0 obj',
     '<<',
     '/Type /Page',
@@ -540,7 +539,7 @@ const reactPdf = {
   ].join('\n'),
   escaping: [
     '%PDF-1.3',
-    '%\xFF\xFF\xFF\xFF',
+    '%\u00FF\u00FF\u00FF\u00FF',
     '8 0 obj',
     '<<',
     '/Type /Page',
@@ -584,10 +583,10 @@ const reactPdf = {
     '(a \\(b\\) \\\\ c\\n\\t\\))',
     'endobj',
     '14 0 obj',
-    '(\xFE\xFF\x00\xFC\x00 \x00\\(\x00x\x00\\)\x00 \x00\\\\)',
+    '(\u00FE\u00FF\u0000\u00FC\u0000 \u0000\\(\u0000x\u0000\\)\u0000 \u0000\\\\)',
     'endobj',
     '15 0 obj',
-    '(\xFE\xFF\x01\\(\x00\\(\\\\\\)\x00\\))',
+    '(\u00FE\u00FF\u0001\\(\u0000\\(\\\\\\)\u0000\\))',
     'endobj',
     '9 0 obj',
     '<<',
@@ -741,7 +740,7 @@ describe('compression', () => {
     Effect.gen(function* () {
       const bytes = yield* write({ info, pages: [a4] }, { compress: true });
       const pdf = latin1(bytes);
-      const match = /\/Length (\d+)\n\/Filter \/FlateDecode\n>>\nstream\n/.exec(pdf);
+      const match = /\/Length (\d+)\n\/Filter \/FlateDecode\n>>\nstream\n/u.exec(pdf);
       assert.isNotNull(match);
       const start = (match?.index ?? 0) + (match?.[0].length ?? 0);
       const length = Number(match?.[1]);

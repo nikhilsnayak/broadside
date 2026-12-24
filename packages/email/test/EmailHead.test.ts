@@ -322,10 +322,10 @@ const Page = Email.template({ name: 'Page' }).make({
 
 const Shell = Component.define({
   name: 'Shell',
-  model: Schema.Struct({}),
+  model: Schema.Null,
   message: Schema.Never,
 }).make({
-  init: () => ({}),
+  init: () => null,
   update: {},
   head: () => [Head.title('Shell')],
   view: (h) => Page(h, {}),

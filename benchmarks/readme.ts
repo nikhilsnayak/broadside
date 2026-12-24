@@ -1,5 +1,4 @@
-import type { Spread } from './stats.ts';
-import { verdict } from './stats.ts';
+import { type Spread, verdict } from './stats.ts';
 
 export interface Comparison {
   readonly measure: string;

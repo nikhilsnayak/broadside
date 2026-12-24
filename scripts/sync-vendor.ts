@@ -36,9 +36,9 @@ const vendors = {
   },
 } satisfies Record<string, Vendor>;
 
-const exactRelease = /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/;
+const exactRelease = /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/u;
 
-function git(...args: string[]) {
+function git(...args: Array<string>) {
   return execFileSync('git', args, { encoding: 'utf8' }).trim();
 }
 
@@ -54,13 +54,13 @@ function releaseVersion(name: string, vendor: Vendor) {
   type Importer = Partial<
     Record<'dependencies' | 'devDependencies' | 'peerDependencies', Record<string, Listed>>
   >;
-  const importers: ReadonlyArray<Importer> = JSON.parse(
+  const importers = JSON.parse(
     execFileSync(
       'pnpm',
       ['ls', vendor.catalogDependency, '--recursive', '--depth', '0', '--json', '--lockfile-only'],
       { encoding: 'utf8' },
     ),
-  );
+  ) as ReadonlyArray<Importer>;
   const versions = new Set(
     importers.flatMap((importer) =>
       [importer.dependencies, importer.devDependencies, importer.peerDependencies].flatMap(
@@ -116,10 +116,10 @@ function syncVendor({ repository, prefix }: Vendor, ref: string) {
       '-1',
       '--format=%B',
       '--extended-regexp',
-      `--grep=^git-subtree-dir: ${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`,
+      `--grep=^git-subtree-dir: ${prefix.replaceAll(/[.*+?^${}()|[\]\\]/gu, '\\$&')}$`,
       'HEAD',
     );
-    return /^git-subtree-split: ([0-9a-f]{40})$/m.exec(message)?.[1];
+    return /^git-subtree-split: ([0-9a-f]{40})$/mu.exec(message)?.[1];
   };
   const previous = split();
   if (exists && !previous) {
@@ -171,7 +171,7 @@ function main() {
     return;
   }
   const selected = requested === 'all' ? entries : entries.filter(([name]) => name === requested);
-  if (extra.length || selected.length === 0) {
+  if (extra.length > 0 || selected.length === 0) {
     throw new Error(usage);
   }
 
