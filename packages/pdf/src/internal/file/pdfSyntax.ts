@@ -1,10 +1,5 @@
-// Ported from pdfkit's `PDFObject`, `PDFTree`, `PDFNameTree` and binary helpers
-// (lib/object.js, lib/tree.js, lib/name_tree.js, lib/binary.js), MIT License,
-// Copyright (c) 2014 Devon Govett.
-// Ported from pdfkit's `PDFDocument`, `PDFReference`, `PDFPage`, `PDFOutline` and
-// `StandardFont` and its file ID (lib/document.js, lib/reference.js, lib/page.js,
-// lib/outline.js, lib/font.js, lib/font/standard.js, lib/security.js),
-// MIT License, Copyright (c) 2014 Devon Govett.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - pdfkit: lib/binary.js, lib/name_tree.js, lib/object.js, lib/reference.js, lib/tree.js
 
 export class PdfString {
   readonly value: string;
@@ -23,9 +18,9 @@ export class PdfRef {
 }
 
 export class NameTree {
-  readonly entries: ReadonlyArray<readonly [string, Value]>;
+  readonly entries: ReadonlyMap<string, Value>;
 
-  constructor(entries: ReadonlyArray<readonly [string, Value]>) {
+  constructor(entries: ReadonlyMap<string, Value>) {
     this.entries = entries;
   }
 }
@@ -47,6 +42,10 @@ export interface Dictionary {
   readonly [key: string]: Value | undefined;
 }
 
+export type IndirectObject =
+  | { readonly ref: PdfRef; readonly value: Value; readonly stream?: undefined }
+  | { readonly ref: PdfRef; readonly value: Dictionary; readonly stream: Uint8Array<ArrayBuffer> };
+
 const escapes: Record<string, string> = {
   '\n': '\\n',
   '\r': '\\r',
@@ -62,8 +61,8 @@ function pad(value: number, length: number) {
   return String(value).padStart(length, '0');
 }
 
-function hex(bytes: Uint8Array) {
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+function hexByte(byte: number) {
+  return byte.toString(16).padStart(2, '0');
 }
 
 export function latin1(text: string) {
@@ -96,15 +95,19 @@ function date(value: Date) {
   );
 }
 
-export function formatNumber(value: number) {
+function formatNumber(value: number) {
   if (value > -1e21 && value < 1e21) {
     return Math.round(value * 1e6) / 1e6;
   }
   throw new Error(`unsupported number: ${value}`);
 }
 
+export function formatNumbers(...values: ReadonlyArray<number>) {
+  return values.map(formatNumber).join(' ');
+}
+
 function nameTree(tree: NameTree) {
-  const entries = tree.entries.toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const entries = [...tree.entries].toSorted(([a], [b]) => (a < b ? -1 : 1));
   const first = entries[0];
   const last = entries.at(-1);
   const limits =
@@ -117,15 +120,14 @@ function nameTree(tree: NameTree) {
   return ['<<', ...limits, '  /Names [', ...names, ']', '>>'].join('\n');
 }
 
-const special = /[^!-~]|[#%()<>[\]{}/]/gu;
+const specialCharacters = /[^!-~]|[#%()<>[\]{}/]/gu;
+
+function escapeInName(char: string) {
+  return Array.from(new TextEncoder().encode(char), (byte) => `#${hexByte(byte)}`).join('');
+}
 
 function name(value: string) {
-  return `/${value.replaceAll(special, (char) =>
-    Array.from(
-      new TextEncoder().encode(char),
-      (byte) => `#${byte.toString(16).padStart(2, '0')}`,
-    ).join(''),
-  )}`;
+  return `/${value.replaceAll(specialCharacters, escapeInName)}`;
 }
 
 export function serializeValue(value: Value): string {
@@ -148,7 +150,7 @@ export function serializeValue(value: Value): string {
     return date(value);
   }
   if (value instanceof Uint8Array) {
-    return `<${hex(value)}>`;
+    return `<${Array.from(value, hexByte).join('')}>`;
   }
   if (value instanceof NameTree) {
     return nameTree(value);
@@ -164,7 +166,3 @@ export function serializeValue(value: Value): string {
     '>>',
   ].join('\n');
 }
-
-export type IndirectObject =
-  | { readonly ref: PdfRef; readonly value: Value; readonly stream?: undefined }
-  | { readonly ref: PdfRef; readonly value: Dictionary; readonly stream: Uint8Array<ArrayBuffer> };

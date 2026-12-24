@@ -1,68 +1,66 @@
-// Ported from react-pdf's render (packages/render/src: primitives/renderNode,
-// primitives/renderPage, primitives/renderBackground, primitives/renderBorders,
-// primitives/renderText, primitives/renderGlyphs, operations/clipNode, operations/transform,
-// operations/encodeGlyphs, operations/setLink, operations/setDestination, utils/resolveHitSlop,
-// primitives/renderDebug), MIT License, Copyright (c) 2017-present
-// Diego Muracciole, and pdfkit's vector, color, font and text operators
-// annotations and image placement (lib/mixins/vector.js, lib/mixins/color.js,
-// lib/mixins/fonts.js, lib/mixins/text.js, lib/mixins/annotations.js, lib/mixins/images.js,
-// lib/document.js), MIT
-// License, Copyright (c) 2014 Devon Govett.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/render/src/operations/clipNode.ts,
+//   packages/render/src/primitives/renderBorders.ts
+// - pdfkit: lib/mixins/vector.js
 
-import type { Box, Radii } from '../layout/box.ts';
+import type { Box, Point, Radii } from '../layout/box.ts';
 import type { Canvas } from './canvas.ts';
 
-export const kappa = 4 * ((Math.sqrt(2) - 1) / 3);
+const kappa = 4 * ((Math.sqrt(2) - 1) / 3);
 
-export function clipToBox(ctx: Canvas, { top, left, width, height }: Box, r: Radii) {
-  const ctr = r.topRight * (1 - kappa);
-  const cbr = r.bottomRight * (1 - kappa);
-  const cbl = r.bottomLeft * (1 - kappa);
-  const ctl = r.topLeft * (1 - kappa);
-  ctx.moveTo(left + r.topRight, top);
-  ctx.lineTo(left + width - r.topRight, top);
-  ctx.bezierCurveTo(
-    left + width - ctr,
-    top,
-    left + width,
-    top + ctr,
-    left + width,
-    top + r.topRight,
-  );
-  ctx.lineTo(left + width, top + height - r.bottomRight);
-  ctx.bezierCurveTo(
-    left + width,
-    top + height - cbr,
-    left + width - cbr,
-    top + height,
-    left + width - r.bottomRight,
-    top + height,
-  );
-  ctx.lineTo(left + r.bottomLeft, top + height);
-  ctx.bezierCurveTo(
-    left + cbl,
-    top + height,
-    left,
-    top + height - cbl,
-    left,
-    top + height - r.bottomLeft,
-  );
-  ctx.lineTo(left, top + r.topLeft);
-  ctx.bezierCurveTo(left, top + ctl, left + ctl, top, left + r.topLeft, top);
+export const controlInset = 1 - kappa;
+
+export interface RoundedCorner {
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+}
+
+export const outerCurve = {
+  topLeft: (ctx: Canvas, { x, y, radius }: RoundedCorner) => {
+    const inset = radius * controlInset;
+    ctx.bezierCurveTo(x, y + inset, x + inset, y, x + radius, y);
+  },
+  topRight: (ctx: Canvas, { x, y, radius }: RoundedCorner) => {
+    const inset = radius * controlInset;
+    ctx.bezierCurveTo(x - inset, y, x, y + inset, x, y + radius);
+  },
+  bottomRight: (ctx: Canvas, { x, y, radius }: RoundedCorner) => {
+    const inset = radius * controlInset;
+    ctx.bezierCurveTo(x, y - inset, x - inset, y, x - radius, y);
+  },
+  bottomLeft: (ctx: Canvas, { x, y, radius }: RoundedCorner) => {
+    const inset = radius * controlInset;
+    ctx.bezierCurveTo(x + inset, y, x, y - inset, x, y - radius);
+  },
+};
+
+export function clipToBox(ctx: Canvas, { top, left, width, height }: Box, radii: Radii) {
+  const right = left + width;
+  const bottom = top + height;
+  ctx.moveTo(left + radii.topRight, top);
+  ctx.lineTo(right - radii.topRight, top);
+  outerCurve.topRight(ctx, { x: right, y: top, radius: radii.topRight });
+  ctx.lineTo(right, bottom - radii.bottomRight);
+  outerCurve.bottomRight(ctx, { x: right, y: bottom, radius: radii.bottomRight });
+  ctx.lineTo(left + radii.bottomLeft, bottom);
+  outerCurve.bottomLeft(ctx, { x: left, y: bottom, radius: radii.bottomLeft });
+  ctx.lineTo(left, top + radii.topLeft);
+  outerCurve.topLeft(ctx, { x: left, y: top, radius: radii.topLeft });
   ctx.closePath();
   ctx.clip();
 }
 
-export function traceCircle(ctx: Canvas, cx: number, cy: number, r: number) {
-  const x = cx - r;
-  const y = cy - r;
-  const o = r * kappa;
-  const xe = x + r * 2;
-  const ye = y + r * 2;
-  ctx.moveTo(x, cy);
-  ctx.bezierCurveTo(x, cy - o, cx - o, y, cx, y);
-  ctx.bezierCurveTo(cx + o, y, xe, cy - o, xe, cy);
-  ctx.bezierCurveTo(xe, cy + o, cx + o, ye, cx, ye);
-  ctx.bezierCurveTo(cx - o, ye, x, cy + o, x, cy);
+export function traceCircle(ctx: Canvas, { left: centerX, top: centerY }: Point, radius: number) {
+  const left = centerX - radius;
+  const top = centerY - radius;
+  const right = left + radius * 2;
+  const bottom = top + radius * 2;
+  const control = radius * kappa;
+  ctx.moveTo(left, centerY);
+  ctx.bezierCurveTo(left, centerY - control, centerX - control, top, centerX, top);
+  ctx.bezierCurveTo(centerX + control, top, right, centerY - control, right, centerY);
+  ctx.bezierCurveTo(right, centerY + control, centerX + control, bottom, centerX, bottom);
+  ctx.bezierCurveTo(centerX - control, bottom, left, centerY + control, left, centerY);
   ctx.closePath();
 }

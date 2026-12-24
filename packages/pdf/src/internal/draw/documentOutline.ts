@@ -1,55 +1,69 @@
-// Ported from react-pdf's bookmarks (packages/layout/src/steps/resolveBookmarks and
-// packages/render/src/operations/addBookmarks), MIT License, Copyright (c) 2017-present
-// Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/layout/src/steps/resolveBookmarks.ts,
+//   packages/render/src/operations/addBookmarks.ts
 
 import type { OutlineItem } from '../file/documentModel.ts';
-import type { LaidPage, Laid } from '../layout/laid.ts';
+import type { Box } from '../layout/box.ts';
+import type { Laid, LaidPage } from '../layout/laid.ts';
 import type { OutlineEntry } from '../tree/nodes.ts';
+
+interface Bookmarked {
+  readonly entry: OutlineEntry;
+  readonly box: Box;
+}
+
+function* bookmarksIn(laid: Laid): Generator<Bookmarked> {
+  const { box, meta } = laid;
+  if (meta.bookmark !== undefined) {
+    yield { entry: meta.bookmark, box };
+  }
+  if (laid._tag === 'Text') {
+    for (const entry of laid.bookmarks) {
+      yield { entry, box };
+    }
+  }
+  if (laid._tag === 'View') {
+    for (const child of laid.children) {
+      yield* bookmarksIn(child);
+    }
+  }
+}
+
+function destinationOf(
+  { entry: { target }, box }: Bookmarked,
+  page: LaidPage,
+): OutlineItem['destination'] {
+  if (target._tag === 'Fit') {
+    return target;
+  }
+  return {
+    _tag: 'Point',
+    left: target.left ?? box.left,
+    top: page.box.height - (target.top ?? box.top),
+    zoom: target.zoom,
+  };
+}
 
 export function outlineOf(pages: ReadonlyArray<LaidPage>): ReadonlyArray<OutlineItem> {
   const roots: Array<OutlineItem> = [];
-  const added = new Map<OutlineEntry, Array<OutlineItem>>();
-  const add = (entry: OutlineEntry, laid: Laid, page: number, height: number) => {
-    if (added.has(entry)) {
-      return;
-    }
-    const { target } = entry;
-    const children: Array<OutlineItem> = [];
-    const siblings = entry.parent === undefined ? undefined : added.get(entry.parent);
-    (siblings ?? roots).push({
-      title: entry.title,
-      expanded: entry.expanded,
-      page,
-      destination:
-        target._tag === 'Fit'
-          ? target
-          : {
-              _tag: 'Point',
-              left: target.left ?? laid.box.left,
-              top: height - (target.top ?? laid.box.top),
-              zoom: target.zoom,
-            },
-      children,
-    });
-    added.set(entry, children);
-  };
-  const walk = (laid: Laid, page: number, height: number) => {
-    if (laid.meta.bookmark !== undefined) {
-      add(laid.meta.bookmark, laid, page, height);
-    }
-    if (laid._tag === 'Text') {
-      for (const entry of laid.bookmarks) {
-        add(entry, laid, page, height);
+  const childrenOf = new Map<OutlineEntry, Array<OutlineItem>>();
+  for (const [pageIndex, page] of pages.entries()) {
+    for (const bookmarked of bookmarksIn(page)) {
+      const { title, expanded, parent } = bookmarked.entry;
+      if (childrenOf.has(bookmarked.entry)) {
+        continue;
       }
+      const siblings = parent === undefined ? roots : (childrenOf.get(parent) ?? roots);
+      const children: Array<OutlineItem> = [];
+      siblings.push({
+        title,
+        expanded,
+        page: pageIndex,
+        destination: destinationOf(bookmarked, page),
+        children,
+      });
+      childrenOf.set(bookmarked.entry, children);
     }
-    if (laid._tag === 'View') {
-      for (const child of laid.children) {
-        walk(child, page, height);
-      }
-    }
-  };
-  pages.forEach((page, index) => {
-    walk(page, index, page.box.height);
-  });
+  }
   return roots;
 }

@@ -1,9 +1,3 @@
-// Ported from pdfkit's `PDFDocument`, `PDFReference`, `PDFPage`, `PDFOutline` and
-// `StandardFont` and its file ID (lib/document.js, lib/reference.js, lib/page.js,
-// lib/outline.js, lib/font.js, lib/font/standard.js, lib/security.js),
-// MIT License, Copyright (c) 2014 Devon Govett.
-// Ported from pdfkit's `JPEG` (lib/image/jpeg.js), MIT License, Copyright (c) 2014 Devon Govett.
-
 import * as Base64 from 'effect/encoding/Base64';
 
 export function owned(bytes: Uint8Array): Uint8Array<ArrayBuffer> {

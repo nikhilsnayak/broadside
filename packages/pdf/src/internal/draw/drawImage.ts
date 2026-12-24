@@ -1,82 +1,88 @@
-// Ported from react-pdf's render (packages/render/src: primitives/renderNode,
-// primitives/renderPage, primitives/renderBackground, primitives/renderBorders,
-// primitives/renderText, primitives/renderGlyphs, operations/clipNode, operations/transform,
-// operations/encodeGlyphs, operations/setLink, operations/setDestination, utils/resolveHitSlop,
-// primitives/renderDebug), MIT License, Copyright (c) 2017-present
-// Diego Muracciole, and pdfkit's vector, color, font and text operators
-// annotations and image placement (lib/mixins/vector.js, lib/mixins/color.js,
-// lib/mixins/fonts.js, lib/mixins/text.js, lib/mixins/annotations.js, lib/mixins/images.js,
-// lib/document.js), MIT
-// License, Copyright (c) 2014 Devon Govett.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/render/src/operations/drawImage.ts,
+//   packages/render/src/primitives/renderImage.ts
+// - pdfkit: lib/mixins/images.js
 
 import type { ImageName } from '../file/documentModel.ts';
 import type { Orientation } from '../image/exif.ts';
 import type { LoadedImage } from '../image/loadedImage.ts';
-import type { LaidView, LaidImage } from '../layout/laid.ts';
-import type { Matrix, Canvas } from './canvas.ts';
+import type { LaidImage, LaidView } from '../layout/laid.ts';
+import type { Rect } from '../text/attributedString.ts';
+import type { Canvas } from './canvas.ts';
+import { type Matrix, rotationAbout } from './matrix.ts';
 import { objectFit } from './objectFit.ts';
 import { clipToBox } from './paths.ts';
 
-const placements: Readonly<
-  Record<Orientation, (x: number, y: number, w: number, h: number) => readonly [Matrix, number]>
-> = {
-  1: (x, y, w, h) => [[w, 0, 0, -h, x, y + h], 0],
-  2: (x, y, w, h) => [[-w, 0, 0, -h, x + w, y + h], 0],
-  3: (x, y, w, h) => [[w, 0, 0, -h, x - w, y], 180],
-  4: (x, y, w, h) => [[w, 0, 0, h, x, y], 0],
-  5: (x, y, w, h) => [[h, 0, 0, w, x, y - w], 90],
-  6: (x, y, w, h) => [[h, 0, 0, -w, x, y], 90],
-  7: (x, y, w, h) => [[-h, 0, 0, -w, x + h, y], 90],
-  8: (x, y, w, h) => [[h, 0, 0, -w, x - h, y + w], -90],
-};
+interface ImagePlacement {
+  readonly matrix: Matrix;
+  readonly degrees: 0 | 90 | 180 | -90;
+}
+
+function placementOf(orientation: Orientation, { x, y, width, height }: Rect): ImagePlacement {
+  switch (orientation) {
+    case 1:
+      return { matrix: [width, 0, 0, -height, x, y + height], degrees: 0 };
+    case 2:
+      return { matrix: [-width, 0, 0, -height, x + width, y + height], degrees: 0 };
+    case 3:
+      return { matrix: [width, 0, 0, -height, x - width, y], degrees: 180 };
+    case 4:
+      return { matrix: [width, 0, 0, height, x, y], degrees: 0 };
+    case 5:
+      return { matrix: [height, 0, 0, width, x, y - width], degrees: 90 };
+    case 6:
+      return { matrix: [height, 0, 0, -width, x, y], degrees: 90 };
+    case 7:
+      return { matrix: [-height, 0, 0, -width, x + height, y], degrees: 90 };
+    case 8:
+      return { matrix: [height, 0, 0, -width, x - height, y + width], degrees: -90 };
+  }
+}
 
 export function placeImage(
   ctx: Canvas,
-  name: ImageName,
-  orientation: Orientation,
-  { x, y, width, height }: { x: number; y: number; width: number; height: number },
+  image: { readonly name: ImageName; readonly orientation: Orientation },
+  rect: Rect,
 ) {
-  const [matrix, angle] = placements[orientation](x, y, width, height);
+  const { matrix, degrees } = placementOf(image.orientation, rect);
   ctx.save();
-  if (angle !== 0) {
-    const radians = (angle * Math.PI) / 180;
-    const cos = Math.cos(radians);
-    const sin = Math.sin(radians);
-    ctx.transform(cos, sin, -sin, cos, x - (x * cos - y * sin), y - (x * sin + y * cos));
+  if (degrees !== 0) {
+    ctx.transform(rotationAbout(rect.x, rect.y, degrees));
   }
-  ctx.transform(...matrix);
-  ctx.useImage(name);
+  ctx.transform(matrix);
+  ctx.useImage(image.name);
   ctx.restore();
 }
 
 export function drawImage(
   ctx: Canvas,
   { style, box, radii }: LaidView | LaidImage,
-  loaded: LoadedImage,
+  image: LoadedImage,
 ) {
   const { paddingTop, paddingRight, paddingBottom, paddingLeft } = box;
-  const width = box.width - paddingLeft - paddingRight;
-  const height = box.height - paddingTop - paddingBottom;
+  const fit = objectFit(style.objectFit, {
+    container: {
+      width: box.width - paddingLeft - paddingRight,
+      height: box.height - paddingTop - paddingBottom,
+    },
+    image,
+    position: { x: style.objectPositionX, y: style.objectPositionY },
+  });
   ctx.save();
   clipToBox(ctx, box, radii);
-  const fit = objectFit(
-    style.objectFit,
-    width,
-    height,
-    loaded.width,
-    loaded.height,
-    style.objectPositionX,
-    style.objectPositionY,
-  );
   if (fit.width !== 0 && fit.height !== 0) {
-    const name = ctx.embed(loaded.write);
+    const name = ctx.embedImage(image.write);
     ctx.fillOpacity(style.opacity ?? 1);
-    placeImage(ctx, name, loaded.orientation, {
-      x: box.left + paddingLeft + fit.xOffset,
-      y: box.top + paddingTop + fit.yOffset,
-      width: fit.width,
-      height: fit.height,
-    });
+    placeImage(
+      ctx,
+      { name, orientation: image.orientation },
+      {
+        x: box.left + paddingLeft + fit.x,
+        y: box.top + paddingTop + fit.y,
+        width: fit.width,
+        height: fit.height,
+      },
+    );
   }
   ctx.restore();
 }

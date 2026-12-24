@@ -1,75 +1,79 @@
-// Ported from pdfkit's `PDFDocument`, `PDFReference`, `PDFPage`, `PDFOutline` and
-// `StandardFont` and its file ID (lib/document.js, lib/reference.js, lib/page.js,
-// lib/outline.js, lib/font.js, lib/font/standard.js, lib/security.js),
-// MIT License, Copyright (c) 2014 Devon Govett.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - pdfkit: lib/outline.js
 
 import type { OutlineItem } from './documentModel.ts';
-import { PdfRef, type IndirectObject, PdfString } from './pdfSyntax.ts';
+import { type IndirectObject, type PdfRef, PdfString } from './pdfSyntax.ts';
 
-interface Allocated {
+interface NumberedItem {
   readonly ref: PdfRef;
   readonly item: OutlineItem;
-  readonly children: ReadonlyArray<Allocated>;
+  readonly children: ReadonlyArray<NumberedItem>;
 }
 
-export function outlineObjects(
-  ref: () => PdfRef,
-  outline: PdfRef,
-  kids: ReadonlyArray<PdfRef>,
-  items: ReadonlyArray<OutlineItem>,
-) {
-  const allocate = (item: OutlineItem): Allocated => ({
-    ref: ref(),
+interface OutlineTargets {
+  readonly root: PdfRef;
+  readonly pages: ReadonlyArray<PdfRef>;
+}
+
+function numberItem(newRef: () => PdfRef, item: OutlineItem): NumberedItem {
+  return {
+    ref: newRef(),
     item,
-    children: item.children.map(allocate),
-  });
-  const allocated = items.map(allocate);
-  const written: Array<IndirectObject> = [];
-  const links = (children: ReadonlyArray<Allocated>, expanded: boolean) =>
-    children.length === 0
-      ? {}
-      : {
-          Count: expanded ? children.length : undefined,
-          First: children[0]?.ref,
-          Last: children.at(-1)?.ref,
-        };
-  const end = (
-    each: Allocated,
-    parent: PdfRef,
-    prev: PdfRef | undefined,
-    next: PdfRef | undefined,
-  ) => {
-    const { item } = each;
-    const page = kids[item.page];
+    children: item.children.map((child) => numberItem(newRef, child)),
+  };
+}
+
+function childLinks(children: ReadonlyArray<NumberedItem>, expanded: boolean) {
+  return children.length === 0
+    ? {}
+    : {
+        Count: expanded ? children.length : undefined,
+        First: children[0]?.ref,
+        Last: children.at(-1)?.ref,
+      };
+}
+
+function destinationOf(page: PdfRef, destination: OutlineItem['destination']) {
+  return destination._tag === 'Fit'
+    ? [page, 'Fit']
+    : [page, 'XYZ', destination.left, destination.top, destination.zoom];
+}
+
+function siblingObjects(
+  siblings: ReadonlyArray<NumberedItem>,
+  parent: PdfRef,
+  pages: ReadonlyArray<PdfRef>,
+): ReadonlyArray<IndirectObject> {
+  return siblings.flatMap(({ ref, item, children }, index): ReadonlyArray<IndirectObject> => {
+    const page = pages[item.page];
     if (page === undefined) {
       throw new Error(`An outline item goes to page ${item.page}, which doesn't exist`);
     }
-    each.children.forEach((child, i) => {
-      end(child, each.ref, each.children[i - 1]?.ref, each.children[i + 1]?.ref);
-    });
-    written.push({
-      ref: each.ref,
-      value: {
-        Dest:
-          item.destination._tag === 'Fit'
-            ? [page, 'Fit']
-            : [
-                page ?? null,
-                'XYZ',
-                item.destination.left,
-                item.destination.top,
-                item.destination.zoom,
-              ],
-        Parent: parent,
-        Title: new PdfString(item.title),
-        Prev: prev,
-        Next: next,
-        ...links(each.children, item.expanded),
+    return [
+      ...siblingObjects(children, ref, pages),
+      {
+        ref,
+        value: {
+          Dest: destinationOf(page, item.destination),
+          Parent: parent,
+          Title: new PdfString(item.title),
+          Prev: siblings[index - 1]?.ref,
+          Next: siblings[index + 1]?.ref,
+          ...childLinks(children, item.expanded),
+        },
       },
-    });
-  };
-  allocated.forEach((each, i) => {
-    end(each, outline, allocated[i - 1]?.ref, allocated[i + 1]?.ref);
+    ];
   });
-  return { written, root: links(allocated, false) };
+}
+
+export function outlineObjects(
+  newRef: () => PdfRef,
+  { root, pages }: OutlineTargets,
+  items: ReadonlyArray<OutlineItem>,
+): ReadonlyArray<IndirectObject> {
+  const numbered = items.map((item) => numberItem(newRef, item));
+  return [
+    ...siblingObjects(numbered, root, pages),
+    { ref: root, value: childLinks(numbered, false) },
+  ];
 }

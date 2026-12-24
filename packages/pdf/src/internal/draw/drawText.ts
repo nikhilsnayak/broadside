@@ -1,165 +1,197 @@
-// Ported from react-pdf's render (packages/render/src: primitives/renderNode,
-// primitives/renderPage, primitives/renderBackground, primitives/renderBorders,
-// primitives/renderText, primitives/renderGlyphs, operations/clipNode, operations/transform,
-// operations/encodeGlyphs, operations/setLink, operations/setDestination, utils/resolveHitSlop,
-// primitives/renderDebug), MIT License, Copyright (c) 2017-present
-// Diego Muracciole, and pdfkit's vector, color, font and text operators
-// annotations and image placement (lib/mixins/vector.js, lib/mixins/color.js,
-// lib/mixins/fonts.js, lib/mixins/text.js, lib/mixins/annotations.js, lib/mixins/images.js,
-// lib/document.js), MIT
-// License, Copyright (c) 2014 Devon Govett.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/render/src/primitives/renderGlyphs.ts,
+//   packages/render/src/primitives/renderText.ts
 
-import type { Font, Glyph } from '../font/font.ts';
+import type { Font } from '../font/font.ts';
 import type { LaidText } from '../layout/laid.ts';
 import { black, type Color } from '../style/color.ts';
-import type { Rect, DecorationLine, TextLine } from '../text/attributedString.ts';
+import type { DecorationLine, Rect, TextLine } from '../text/attributedString.ts';
 import { type Attachment, type MeasuredRun, objectReplacementCode } from '../text/run.ts';
 import type { Canvas } from './canvas.ts';
+import { drawGlyphs } from './drawGlyphs.ts';
 import { placeImage } from './drawImage.ts';
-import { drawGlyphs } from './glyphs.ts';
 
-function drawAttachment(ctx: Canvas, { width, height, image: loaded }: Attachment) {
+function drawAttachment(ctx: Canvas, { width, height, image }: Attachment) {
   ctx.translate(-width, -height);
-  const ratio = loaded.width / loaded.height;
-  const [w, h] = ratio > width / height ? [width, width / ratio] : [height * ratio, height];
-  placeImage(ctx, ctx.embed(loaded.write), loaded.orientation, {
-    x: width / 2 - w / 2,
-    y: height - h,
-    width: w,
-    height: h,
-  });
+  const ratio = image.width / image.height;
+  const [fitWidth, fitHeight] =
+    ratio > width / height ? [width, width / ratio] : [height * ratio, height];
+  const name = ctx.embedImage(image.write);
+  placeImage(
+    ctx,
+    { name, orientation: image.orientation },
+    {
+      x: width / 2 - fitWidth / 2,
+      y: height - fitHeight,
+      width: fitWidth,
+      height: fitHeight,
+    },
+  );
 }
 
-function drawAttachments(ctx: Canvas, target: MeasuredRun, font: Font): ReadonlyArray<Glyph> {
-  const drawn = [...target.glyphs];
-  ctx.save();
-  const space = font.glyph(0x20);
-  const replacement = font.glyph(objectReplacementCode);
+function drawAttachments(ctx: Canvas, run: MeasuredRun, font: Font) {
+  const { attachment } = run.attributes;
+  if (!attachment) {
+    return;
+  }
+  const placeholder = font.glyph(objectReplacementCode);
   let advance = 0;
-  for (const [index, glyph] of target.glyphs.entries()) {
-    const position = target.positions[index];
+  for (const [index, glyph] of run.glyphs.entries()) {
+    const position = run.positions[index];
     advance += position?.xAdvance || 0;
-    if (glyph.id === replacement.id && target.attributes.attachment) {
+    if (glyph.id === placeholder.id) {
       ctx.translate(advance, position?.yOffset || 0);
-      drawAttachment(ctx, target.attributes.attachment);
-      drawn[index] = space;
+      drawAttachment(ctx, attachment);
       advance = 0;
     }
   }
-  ctx.restore();
-  return drawn;
 }
 
-function drawRun(ctx: Canvas, target: MeasuredRun) {
-  const font = target.attributes.font?.[0];
+function blankAttachments({ attributes, glyphs }: MeasuredRun, font: Font) {
+  if (!attributes.attachment) {
+    return glyphs;
+  }
+  const placeholder = font.glyph(objectReplacementCode);
+  const space = font.glyph(0x20);
+  return glyphs.map((glyph) => (glyph.id === placeholder.id ? space : glyph));
+}
+
+function drawRunGlyphs(ctx: Canvas, run: MeasuredRun, font: Font) {
+  const size = run.attributes.fontSize ?? 12;
+  const glyphs = blankAttachments(run, font);
+  const advanceScale = 1000 / size;
+  const glyphScale = 1000 / font.unitsPerEm;
+  drawGlyphs(ctx, {
+    font,
+    size,
+    glyphs,
+    placements: run.positions.map(({ xAdvance, xOffset, yOffset }, index) => ({
+      xAdvance: xAdvance * advanceScale,
+      advanceWidth: (glyphs[index]?.advanceWidth ?? 0) * glyphScale,
+      xOffset,
+      yOffset,
+    })),
+    start: { x: 0, y: ctx.pageHeight },
+  });
+}
+
+function drawRun(ctx: Canvas, run: MeasuredRun) {
+  const { font: fonts, color = black, opacity, link } = run.attributes;
+  const font = fonts?.[0];
   if (font === undefined) {
     return;
   }
-  const size = target.attributes.fontSize ?? 12;
-  const color = target.attributes.color ?? black;
   ctx.fillColor(color);
-  ctx.fillOpacity(target.attributes.opacity ?? color.opacity);
-  const { link } = target.attributes;
+  ctx.fillOpacity(opacity ?? color.opacity);
   if (link) {
-    ctx.link(0, -target.height - target.descent, target.xAdvance, target.height, link);
+    const area = {
+      x: 0,
+      y: -run.height - run.descent,
+      width: run.xAdvance,
+      height: run.height,
+    };
+    ctx.link(area, link);
   }
-  const drawn = drawAttachments(ctx, target, font);
-  const scale = 1000 / size;
-  drawGlyphs(
-    ctx,
-    font,
-    size,
-    drawn,
-    target.positions.map((position, index) => ({
-      xAdvance: position.xAdvance * scale,
-      yAdvance: position.yAdvance * scale,
-      xOffset: position.xOffset,
-      yOffset: position.yOffset,
-      advanceWidth: (drawn[index]?.advanceWidth ?? 0) * (1000 / font.unitsPerEm),
-    })),
-  );
-  ctx.translate(target.xAdvance, 0);
+  ctx.save();
+  drawAttachments(ctx, run, font);
+  ctx.restore();
+  drawRunGlyphs(ctx, run, font);
+  ctx.translate(run.xAdvance, 0);
 }
 
 function drawRunBackground(ctx: Canvas, rect: Rect, color: Color) {
   ctx.save();
   ctx.fillOpacity(color.opacity);
-  ctx.rect(rect.x, rect.y, rect.width, rect.height);
+  ctx.rect(rect);
   ctx.fillColor(color);
   ctx.fill();
   ctx.restore();
 }
 
-function drawDecoration(ctx: Canvas, line: DecorationLine) {
-  const color = line.color ?? black;
-  const { x, y, width, height } = line.rect;
+function traceWave(ctx: Canvas, { x, y, width, height }: Rect) {
+  const amplitude = Math.max(2, height);
+  const idealStep = 1.1 * amplitude;
+  const waveCount = Math.floor(width / (2 * idealStep));
+  const step = idealStep + (width - waveCount * 2 * idealStep) / waveCount / 2;
+  let waveX = x;
+  ctx.moveTo(x, y);
+  for (let wave = 0; wave < waveCount; wave += 1) {
+    ctx.bezierCurveTo(
+      waveX + step,
+      y + amplitude,
+      waveX + step,
+      y - amplitude,
+      waveX + 2 * step,
+      y,
+    );
+    waveX += 2 * step;
+  }
+}
+
+function traceDecoration(ctx: Canvas, { rect, style }: DecorationLine) {
+  if (style.includes('wavy')) {
+    traceWave(ctx, rect);
+    return;
+  }
+  const { x, y, width, height } = rect;
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + width, y);
+  if (style.includes('double')) {
+    ctx.moveTo(x, y + height * 2);
+    ctx.lineTo(x + width, y + height * 2);
+  }
+}
+
+function drawDecoration(ctx: Canvas, decoration: DecorationLine) {
+  const { rect, style, opacity, color = black } = decoration;
   ctx.save();
-  ctx.lineWidth(height);
-  ctx.strokeOpacity(line.opacity ?? color.opacity);
-  if (line.style.includes('dashed')) {
-    ctx.dash(3 * height, 3 * height);
-  } else if (line.style.includes('dotted')) {
-    ctx.dash(height, height);
+  ctx.lineWidth(rect.height);
+  ctx.strokeOpacity(opacity ?? color.opacity);
+  if (style.includes('dashed')) {
+    ctx.dash(3 * rect.height, 3 * rect.height);
+  } else if (style.includes('dotted')) {
+    ctx.dash(rect.height, rect.height);
   }
-  if (line.style.includes('wavy')) {
-    const distance = Math.max(2, height);
-    let step = 1.1 * distance;
-    const count = Math.floor(width / (2 * step));
-    step += (width - count * 2 * step) / count / 2;
-    let at = x;
-    ctx.moveTo(x, y);
-    for (let index = 0; index < count; index += 1) {
-      ctx.bezierCurveTo(at + step, y + distance, at + step, y - distance, at + 2 * step, y);
-      at += 2 * step;
-    }
-  } else {
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + width, y);
-    if (line.style.includes('double')) {
-      ctx.moveTo(x, y + height * 2);
-      ctx.lineTo(x + width, y + height * 2);
-    }
-  }
+  traceDecoration(ctx, decoration);
   ctx.strokeColor(color);
   ctx.stroke();
   ctx.restore();
 }
 
-function drawLine(ctx: Canvas, target: TextLine) {
-  const { box } = target;
-  const { ascent } = target;
+function drawRuns(ctx: Canvas, { box, ascent, runs, overflowRight }: TextLine) {
   ctx.save();
   ctx.translate(box.x, box.y + ascent);
-  for (const [index, each] of target.runs.entries()) {
-    const color = each.attributes.backgroundColor;
-    if (color) {
-      const overflowRight = index === target.runs.length - 1 ? target.overflowRight : 0;
-      drawRunBackground(
-        ctx,
-        { x: 0, y: -ascent, height: box.height, width: each.xAdvance - overflowRight },
-        color,
-      );
+  for (const [index, run] of runs.entries()) {
+    const { backgroundColor } = run.attributes;
+    if (backgroundColor) {
+      const hidden = index === runs.length - 1 ? overflowRight : 0;
+      const area = { x: 0, y: -ascent, width: run.xAdvance - hidden, height: box.height };
+      drawRunBackground(ctx, area, backgroundColor);
     }
-    drawRun(ctx, each);
+    drawRun(ctx, run);
   }
   ctx.restore();
+}
+
+function drawDecorations(ctx: Canvas, { box, decorationLines }: TextLine) {
   ctx.save();
   ctx.translate(box.x, box.y);
-  for (const decoration of target.decorationLines) {
+  for (const decoration of decorationLines) {
     drawDecoration(ctx, decoration);
   }
   ctx.restore();
 }
 
 export function drawText(ctx: Canvas, { box, lines, alignOffset }: LaidText) {
-  const initialY = lines[0]?.box.y ?? 0;
+  const firstLineY = lines[0]?.box.y ?? 0;
   ctx.save();
   ctx.translate(
     box.left + (box.paddingLeft || 0) - alignOffset,
-    box.top + (box.paddingTop || 0) - initialY,
+    box.top + (box.paddingTop || 0) - firstLineY,
   );
-  for (const each of lines) {
-    drawLine(ctx, each);
+  for (const line of lines) {
+    drawRuns(ctx, line);
+    drawDecorations(ctx, line);
   }
   ctx.restore();
 }

@@ -1,22 +1,20 @@
-// Ported from react-pdf's render (packages/render/src: primitives/renderNode,
-// primitives/renderPage, primitives/renderBackground, primitives/renderBorders,
-// primitives/renderText, primitives/renderGlyphs, operations/clipNode, operations/transform,
-// operations/encodeGlyphs, operations/setLink, operations/setDestination, utils/resolveHitSlop,
-// primitives/renderDebug), MIT License, Copyright (c) 2017-present
-// Diego Muracciole, and pdfkit's vector, color, font and text operators
-// annotations and image placement (lib/mixins/vector.js, lib/mixins/color.js,
-// lib/mixins/fonts.js, lib/mixins/text.js, lib/mixins/annotations.js, lib/mixins/images.js,
-// lib/document.js), MIT
-// License, Copyright (c) 2014 Devon Govett.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - pdfkit: lib/document.js, lib/mixins/annotations.js, lib/mixins/color.js, lib/mixins/fonts.js,
+//   lib/mixins/images.js, lib/mixins/vector.js
 
-import type { WriteImage, ImageName, PageObject, Destination } from '../file/documentModel.ts';
-import { formatNumber } from '../file/pdfSyntax.ts';
-import type { FontProgram, Font } from '../font/font.ts';
+import type {
+  Destination,
+  ImageName,
+  PageObject,
+  Resource,
+  WriteImage,
+} from '../file/documentModel.ts';
+import { formatNumbers } from '../file/pdfSyntax.ts';
+import type { Font, FontProgram } from '../font/font.ts';
+import { helvetica } from '../font/standardFont.ts';
 import type { Color } from '../style/color.ts';
-
-export function points(...values: ReadonlyArray<number>) {
-  return values.map(formatNumber).join(' ');
-}
+import type { Rect } from '../text/attributedString.ts';
+import { identity, isIdentity, type Matrix, multiply, transformedBounds } from './matrix.ts';
 
 interface NamedFont {
   readonly name: string;
@@ -24,88 +22,68 @@ interface NamedFont {
   readonly program: FontProgram;
 }
 
-export interface Shared {
-  readonly opacities: Map<string, string>;
+interface SharedResources {
+  readonly graphicsStates: Map<string, string>;
   readonly fonts: Map<Font, NamedFont>;
   readonly images: Map<WriteImage, ImageName>;
-  embedded: number;
-  current: Font;
+  currentFont: Font;
 }
 
-export type Matrix = readonly [number, number, number, number, number, number];
-
-const identity: Matrix = [1, 0, 0, 1, 0, 0];
-
-function multiply([m0, m1, m2, m3, m4, m5]: Matrix, [a, b, c, d, e, f]: Matrix): Matrix {
-  return [
-    m0 * a + m2 * b,
-    m1 * a + m3 * b,
-    m0 * c + m2 * d,
-    m1 * c + m3 * d,
-    m0 * e + m2 * f + m4,
-    m1 * e + m3 * f + m5,
-  ];
-}
-
-export function namedFont(font: Font, order: number): NamedFont {
+function nameFont(font: Font, order: number): NamedFont {
   const name = `F${order}`;
   return { name, order, program: font.program(name) };
 }
 
-export function canvas(shared: Shared, pageHeight: number) {
-  const { opacities, fonts } = shared;
+export function makeSharedResources(): SharedResources {
+  return {
+    graphicsStates: new Map(),
+    fonts: new Map([[helvetica, nameFont(helvetica, 1)]]),
+    images: new Map(),
+    currentFont: helvetica,
+  };
+}
+
+function clampOpacity(value: number) {
+  return Math.max(0, Math.min(1, value));
+}
+
+function colorChannels({ rgb }: Color) {
+  return rgb.map((channel) => channel / 255).join(' ');
+}
+
+export function makeCanvas(shared: SharedResources, pageHeight: number) {
   const content: Array<string> = [];
   const objects: Array<PageObject> = [];
   const destinations: Array<Destination> = [];
-  const used = new Set<string>();
-  let ctm: Matrix = [1, 0, 0, -1, 0, pageHeight];
-  const stack: Array<Matrix> = [];
+  const usedNames = new Set<string>();
+  const savedMatrices: Array<Matrix> = [];
+  let currentMatrix: Matrix = [1, 0, 0, -1, 0, pageHeight];
 
-  const opacity = (fill: number | undefined, stroke: number | undefined) => {
-    const ca = fill === undefined ? undefined : Math.max(0, Math.min(1, fill));
-    const CA = stroke === undefined ? undefined : Math.max(0, Math.min(1, stroke));
-    const key = `${ca}_${CA}`;
-    let name = opacities.get(key);
-    if (name === undefined) {
-      name = `Gs${opacities.size + 1}`;
-      opacities.set(key, name);
-    }
-    if (!used.has(name)) {
-      used.add(name);
-      objects.push({ category: 'ExtGState', name, value: { Type: 'ExtGState', ca, CA } });
-    }
-    content.push(`/${name} gs`);
+  const write = (operator: string) => {
+    content.push(operator);
   };
 
-  const color = ({ rgb }: Color, stroke: boolean) => {
-    content.push(
-      `/DeviceRGB ${stroke ? 'CS' : 'cs'}`,
-      `${rgb.map((channel) => channel / 255).join(' ')} ${stroke ? 'SCN' : 'scn'}`,
-    );
-  };
-
-  const transform = (...matrix: Matrix) => {
-    const [a, b, c, d, e, f] = matrix;
-    if (!(a === 1 && b === 0 && c === 0 && d === 1 && e === 0 && f === 0)) {
-      ctm = multiply(ctm, matrix);
-      content.push(`${points(...matrix)} cm`);
+  const useResource = (resource: Resource) => {
+    if (!usedNames.has(resource.name)) {
+      usedNames.add(resource.name);
+      objects.push(resource);
     }
   };
 
-  const rectOf = (x: number, y: number, w: number, h: number) => {
-    const [m0, m1, m2, m3, m4, m5] = ctm;
-    const ox = m0 * x + m2 * y + m4;
-    const oy = m1 * x + m3 * y + m5;
-    const wx = m0 * w;
-    const wy = m1 * w;
-    const hx = m2 * h;
-    const hy = m3 * h;
-    return [
-      ox + Math.min(wx, 0) + Math.min(hx, 0),
-      oy + Math.min(wy, 0) + Math.min(hy, 0),
-      ox + Math.max(wx, 0) + Math.max(hx, 0),
-      oy + Math.max(wy, 0) + Math.max(hy, 0),
-    ] as const;
+  const setOpacity = (opacity: { readonly ca?: number; readonly CA?: number }) => {
+    const { graphicsStates } = shared;
+    const key = `${opacity.ca}_${opacity.CA}`;
+    const name = graphicsStates.get(key) ?? `Gs${graphicsStates.size + 1}`;
+    graphicsStates.set(key, name);
+    useResource({ category: 'ExtGState', name, value: { Type: 'ExtGState', ...opacity } });
+    write(`/${name} gs`);
+  };
+
+  const transform = (matrix: Matrix) => {
+    if (!isIdentity(matrix)) {
+      currentMatrix = multiply(currentMatrix, matrix);
+      write(`${formatNumbers(...matrix)} cm`);
+    }
   };
 
   return {
@@ -113,88 +91,115 @@ export function canvas(shared: Shared, pageHeight: number) {
     objects,
     destinations,
     pageHeight,
-    link: (x: number, y: number, width: number, height: number, target: string) => {
-      const name = /^#.+/u.test(target) ? target.slice(1) : undefined;
+    write,
+
+    link: (rect: Rect, target: string) => {
       objects.push({
         category: 'Annotation',
-        rect: rectOf(x, y, width, height),
-        action: name === undefined ? { S: 'URI', URI: target } : { S: 'GoTo', D: name },
+        rect: transformedBounds(currentMatrix, rect),
+        action: /^#.+/u.test(target)
+          ? { S: 'GoTo', D: target.slice(1) }
+          : { S: 'URI', URI: target },
       });
     },
-    embed: (write: WriteImage): ImageName => {
-      const known = shared.images.get(write);
+    destination: (name: string, left: number, top: number) => {
+      destinations.push({ name, left, top: pageHeight - top });
+    },
+
+    embedImage: (writeImage: WriteImage): ImageName => {
+      const known = shared.images.get(writeImage);
       if (known !== undefined) {
         return known;
       }
-      const name = `I${++shared.embedded}` as ImageName;
-      shared.images.set(write, name);
-      objects.push({ category: 'EmbedImage', name, write });
+      const name = `I${shared.images.size + 1}` as ImageName;
+      shared.images.set(writeImage, name);
+      objects.push({ category: 'EmbedImage', name, write: writeImage });
       return name;
     },
     useImage: (name: ImageName) => {
       objects.push({ category: 'UseImage', name });
-      content.push(`/${name} Do`);
+      write(`/${name} Do`);
     },
-    destination: (name: string, left: number, top: number) =>
-      destinations.push({ name, left, top: pageHeight - top }),
-    raw: (line: string) => content.push(line),
-    currentFont: () => shared.current,
-    font: (font: Font) => {
-      shared.current = font;
-      const named = fonts.get(font) ?? namedFont(font, fonts.size + 1);
-      fonts.set(font, named);
-      if (!used.has(named.name)) {
-        used.add(named.name);
-        objects.push({ category: 'Font', ...named });
-      }
+
+    currentFont: () => shared.currentFont,
+    useFont: (font: Font) => {
+      const named = shared.fonts.get(font) ?? nameFont(font, shared.fonts.size + 1);
+      shared.fonts.set(font, named);
+      shared.currentFont = font;
+      useResource({ category: 'Font', ...named });
       return named;
     },
+
     save: () => {
-      stack.push(ctm);
-      content.push('q');
+      savedMatrices.push(currentMatrix);
+      write('q');
     },
     restore: () => {
-      ctm = stack.pop() ?? identity;
-      content.push('Q');
+      currentMatrix = savedMatrices.pop() ?? identity;
+      write('Q');
     },
     transform,
     translate: (x: number, y: number) => {
-      transform(1, 0, 0, 1, x, y);
+      transform([1, 0, 0, 1, x, y]);
     },
-    moveTo: (x: number, y: number) => content.push(`${points(x, y)} m`),
-    lineTo: (x: number, y: number) => content.push(`${points(x, y)} l`),
-    bezierCurveTo: (a: number, b: number, c: number, d: number, x: number, y: number) =>
-      content.push(`${points(a, b, c, d, x, y)} c`),
-    rect: (x: number, y: number, width: number, height: number) =>
-      content.push(`${points(x, y, width, height)} re`),
-    closePath: () => content.push('h'),
-    clip: () => content.push('W n'),
-    fill: () => content.push('f'),
-    stroke: () => content.push('S'),
-    lineWidth: (width: number) => content.push(`${points(width)} w`),
+
+    moveTo: (x: number, y: number) => {
+      write(`${formatNumbers(x, y)} m`);
+    },
+    lineTo: (x: number, y: number) => {
+      write(`${formatNumbers(x, y)} l`);
+    },
+    bezierCurveTo: (x1: number, y1: number, x2: number, y2: number, x: number, y: number) => {
+      write(`${formatNumbers(x1, y1, x2, y2, x, y)} c`);
+    },
+    rect: ({ x, y, width, height }: Rect) => {
+      write(`${formatNumbers(x, y, width, height)} re`);
+    },
+    closePath: () => {
+      write('h');
+    },
+    clip: () => {
+      write('W n');
+    },
+    fill: () => {
+      write('f');
+    },
+    stroke: () => {
+      write('S');
+    },
+
+    lineWidth: (width: number) => {
+      write(`${formatNumbers(width)} w`);
+    },
     dash: (length: number, space: number) => {
       if (!(Number.isFinite(length) && length > 0 && Number.isFinite(space) && space > 0)) {
         throw new Error(`dash(${length}) invalid, lengths must be numeric and greater than zero`);
       }
-      content.push(`[${points(length, space)}] 0 d`);
+      write(`[${formatNumbers(length, space)}] 0 d`);
     },
-    undash: () => content.push('[] 0 d'),
-    fillColor: (value: Color) => {
-      color(value, false);
+    undash: () => {
+      write('[] 0 d');
     },
-    strokeColor: (value: Color) => {
-      color(value, true);
+
+    fillColor: (color: Color) => {
+      write('/DeviceRGB cs');
+      write(`${colorChannels(color)} scn`);
+    },
+    strokeColor: (color: Color) => {
+      write('/DeviceRGB CS');
+      write(`${colorChannels(color)} SCN`);
     },
     opacity: (value: number) => {
-      opacity(value, value);
+      const opacity = clampOpacity(value);
+      setOpacity({ ca: opacity, CA: opacity });
     },
     fillOpacity: (value: number) => {
-      opacity(value, undefined);
+      setOpacity({ ca: clampOpacity(value) });
     },
     strokeOpacity: (value: number) => {
-      opacity(undefined, value);
+      setOpacity({ CA: clampOpacity(value) });
     },
   };
 }
 
-export type Canvas = ReturnType<typeof canvas>;
+export type Canvas = ReturnType<typeof makeCanvas>;

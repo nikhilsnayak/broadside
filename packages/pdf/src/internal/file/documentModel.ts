@@ -1,11 +1,9 @@
-// Ported from pdfkit's `PDFDocument`, `PDFReference`, `PDFPage`, `PDFOutline` and
-// `StandardFont` and its file ID (lib/document.js, lib/reference.js, lib/page.js,
-// lib/outline.js, lib/font.js, lib/font/standard.js, lib/security.js),
-// MIT License, Copyright (c) 2014 Devon Govett.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - pdfkit: lib/document.js, lib/outline.js, lib/page.js
 
 import type { PageLayout, PageMode } from '../../Pdf.ts';
 import type { FontProgram } from '../font/font.ts';
-import { type Dictionary, PdfRef, type IndirectObject } from './pdfSyntax.ts';
+import type { Dictionary, IndirectObject, PdfRef } from './pdfSyntax.ts';
 
 export interface Info {
   readonly Producer: string;
@@ -65,10 +63,10 @@ export interface Destination {
 
 export interface Page {
   readonly size: readonly [width: number, height: number];
-  readonly userUnit?: number | undefined;
+  readonly userUnit: number;
   readonly content: ReadonlyArray<string>;
-  readonly objects?: ReadonlyArray<PageObject> | undefined;
-  readonly destinations?: ReadonlyArray<Destination> | undefined;
+  readonly objects: ReadonlyArray<PageObject>;
+  readonly destinations: ReadonlyArray<Destination>;
 }
 
 export interface OutlineItem {
@@ -92,5 +90,5 @@ export interface Document {
   readonly pageLayout?: PageLayout | undefined;
   readonly pageMode?: PageMode | undefined;
   readonly pages: ReadonlyArray<Page>;
-  readonly outline?: ReadonlyArray<OutlineItem> | undefined;
+  readonly outline: ReadonlyArray<OutlineItem>;
 }
