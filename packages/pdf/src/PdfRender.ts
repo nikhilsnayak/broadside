@@ -32,11 +32,12 @@ import * as Renderer from 'effect/ui/Renderer';
 
 import { outlineOf } from './internal/draw/documentOutline.ts';
 import { drawPages } from './internal/draw/drawPages.ts';
+import type { Info } from './internal/file/documentModel.ts';
 import { write } from './internal/file/writeFile.ts';
 import { makeFontLoader, type FontLoader } from './internal/font/fontLoader.ts';
 import { hyphenator } from './internal/hyphenation/hyphenate.ts';
 import { makeImageLoader, type ImageLoader } from './internal/image/imageLoader.ts';
-import type { Resolver } from './internal/layout/dynamicContent.ts';
+import type { DynamicCall, Resolver } from './internal/layout/dynamicContent.ts';
 import { loadEngine } from './internal/layout/engine.ts';
 import { paginateDocument } from './internal/layout/paginate.ts';
 import { preparePage } from './internal/layout/preparePage.ts';
@@ -116,34 +117,48 @@ function prerender<Name extends string, Props, Model, Msg, Events, R, RP = never
   );
 }
 
-function rendered(view: (h: Pdf.H<never>) => View.Content<never>) {
-  return prerender(Pdf.template({ name: 'Render' }).make({ view }), {}).pipe(
-    Effect.map(childNodes),
-  );
+function resolver(images: ImageLoader, fonts: FontLoader): Resolver<RenderError | AssetError> {
+  const renderDynamic = Effect.fnUntraced(function* (
+    { dynamic, page }: DynamicCall,
+    viewOf: (h: Pdf.H<never>, output: unknown) => View.Content<never>,
+  ) {
+    const output = yield* Effect.sync(() => dynamic.render(page));
+    const template = Pdf.template({ name: 'Render' }).make({ view: (h) => viewOf(h, output) });
+    const rendered = yield* prerender(template, {});
+    const nodes = childNodes(rendered);
+    yield* fonts.loadFor(nodes);
+
+    return nodes;
+  });
+  return {
+    nodes: Effect.fnUntraced(function* (call) {
+      const nodes = yield* renderDynamic(call, (h, output) =>
+        h.view.children(output as Pdf.NoTextInput<never>),
+      );
+
+      return yield* images.nodes(nodesOf(nodes, 'view', call.dynamic.parent), call.pageWidth);
+    }),
+    phrases: Effect.fnUntraced(function* (call) {
+      const nodes = yield* renderDynamic(call, (h, output) =>
+        h.text.children(output as View.Input<never>),
+      );
+
+      return yield* images.phrases(phrasesOf(nodes, 'text', call.dynamic.parent), call.pageWidth);
+    }),
+  };
 }
 
-function resolver(images: ImageLoader, fonts: FontLoader): Resolver<RenderError | AssetError> {
+function infoOf(props: Pdf.DocumentProps, now: number): Info {
   return {
-    view: Effect.fnUntraced(function* (dynamic, page, sheet) {
-      const output = yield* Effect.sync(() => dynamic.render(page));
-      const nodes = yield* rendered((h) => h.view.children(output as Pdf.NoTextInput<never>));
-      yield* fonts.loadFor(nodes);
-
-      return yield* images.nodes(
-        nodesOf(nodes, 'view', dynamic.parent),
-        sheet.scope.container.width,
-      );
-    }),
-    text: Effect.fnUntraced(function* (dynamic, page, sheet) {
-      const output = yield* Effect.sync(() => dynamic.render(page));
-      const nodes = yield* rendered((h) => h.text.children(output as View.Input<never>));
-      yield* fonts.loadFor(nodes);
-
-      return yield* images.phrases(
-        phrasesOf(nodes, 'text', dynamic.parent),
-        sheet.scope.container.width,
-      );
-    }),
+    Producer: props.producer ?? '@broadside/pdf',
+    Creator: props.creator ?? '@broadside/pdf',
+    // oxlint-disable-next-line effecttsgo/global-date -- `now` comes from the Clock
+    CreationDate: props.creationDate ?? new Date(now),
+    Title: props.title,
+    Author: props.author,
+    Subject: props.subject,
+    Keywords: props.keywords,
+    ModificationDate: props.modificationDate,
   };
 }
 
@@ -214,23 +229,13 @@ export const render = Effect.fn('PdfRender.render')(
       resolver(images, fonts),
       document.pages.map((page) => preparePage(engine, scope, page)),
     );
-    const { props: info } = document;
+    const { props: documentProps } = document;
     return yield* write(
       {
-        info: {
-          Producer: info.producer ?? '@broadside/pdf',
-          Creator: info.creator ?? '@broadside/pdf',
-          // oxlint-disable-next-line effecttsgo/global-date-in-effect -- `now` comes from the Clock
-          CreationDate: info.creationDate ?? new Date(now),
-          Title: info.title,
-          Author: info.author,
-          Subject: info.subject,
-          Keywords: info.keywords,
-          ModificationDate: info.modificationDate,
-        },
-        lang: info.language,
-        pageLayout: info.pageLayout,
-        pageMode: info.pageMode,
+        info: infoOf(documentProps, now),
+        lang: documentProps.language,
+        pageLayout: documentProps.pageLayout,
+        pageMode: documentProps.pageMode,
         pages: drawPages(laid),
         outline: outlineOf(laid),
       },

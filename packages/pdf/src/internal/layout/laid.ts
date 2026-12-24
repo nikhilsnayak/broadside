@@ -1,9 +1,3 @@
-// Ported from react-pdf's layout (packages/layout/src: steps/resolvePageSizes,
-// steps/resolveStyles, steps/resolvePagePaddings, steps/resolvePercentHeight,
-// steps/resolveInheritance, steps/resolveDimensions, steps/resolvePercentRadius,
-// steps/resolveOrigins, steps/resolveZIndex, yoga and node), MIT License, Copyright (c)
-// 2017-present Diego Muracciole.
-
 import type { LoadedImage } from '../image/loadedImage.ts';
 import type { ResolvedStyle } from '../style/resolvedStyle.ts';
 import type { TextLine } from '../text/attributedString.ts';

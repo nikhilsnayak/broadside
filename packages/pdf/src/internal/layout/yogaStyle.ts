@@ -1,8 +1,5 @@
-// Ported from react-pdf's layout (packages/layout/src: steps/resolvePageSizes,
-// steps/resolveStyles, steps/resolvePagePaddings, steps/resolvePercentHeight,
-// steps/resolveInheritance, steps/resolveDimensions, steps/resolvePercentRadius,
-// steps/resolveOrigins, steps/resolveZIndex, yoga and node), MIT License, Copyright (c)
-// 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/layout/src/node, packages/layout/src/steps/resolveDimensions.ts
 
 import {
   Edge,
@@ -20,23 +17,25 @@ import {
 import type { ResolvedStyle } from '../style/resolvedStyle.ts';
 import { percent } from '../style/units.ts';
 
-type Setter = {
-  readonly fixed: (value: number) => void;
-  readonly percent: (value: number) => void;
-  readonly auto?: () => void;
-};
+type YogaLength = number | `${number}%`;
 
-function set(value: number | string | undefined, setter: Setter) {
-  if (value === undefined) {
-    return;
-  }
+function yogaLength(value: number | string): YogaLength {
   const share = percent(value);
-  if (share !== undefined) {
-    setter.percent(share);
-  } else if (value === 'auto') {
-    setter.auto?.();
-  } else {
-    setter.fixed(value as number);
+  return share === undefined ? (value as YogaLength) : `${share}%`;
+}
+
+function setLength(value: number | string | undefined, assign: (length: YogaLength) => void) {
+  if (value !== undefined && value !== 'auto') {
+    assign(yogaLength(value));
+  }
+}
+
+function setLengthOrAuto(
+  value: number | string | undefined,
+  assign: (length: YogaLength | 'auto') => void,
+) {
+  if (value !== undefined) {
+    assign(value === 'auto' ? value : yogaLength(value));
   }
 }
 
@@ -46,6 +45,73 @@ const edges = [
   ['Bottom', 'bottom', Edge.Bottom],
   ['Left', 'left', Edge.Left],
 ] as const;
+
+function setSizes(node: YogaNode, style: ResolvedStyle) {
+  setLengthOrAuto(style.height, (length) => {
+    node.setHeight(length);
+  });
+  setLengthOrAuto(style.width, (length) => {
+    node.setWidth(length);
+  });
+  setLength(style.minWidth, (length) => {
+    node.setMinWidth(length);
+  });
+  setLength(style.maxWidth, (length) => {
+    node.setMaxWidth(length);
+  });
+  setLength(style.minHeight, (length) => {
+    node.setMinHeight(length);
+  });
+  setLength(style.maxHeight, (length) => {
+    node.setMaxHeight(length);
+  });
+}
+
+function setSpacing(node: YogaNode, style: ResolvedStyle) {
+  for (const [side, , edge] of edges) {
+    setLengthOrAuto(style[`margin${side}`], (length) => {
+      node.setMargin(edge, length);
+    });
+  }
+  for (const [side, , edge] of edges) {
+    setLength(style[`padding${side}`], (length) => {
+      node.setPadding(edge, length);
+    });
+  }
+}
+
+const positions: Readonly<Record<string, PositionType>> = {
+  absolute: PositionType.Absolute,
+  relative: PositionType.Relative,
+  static: PositionType.Static,
+};
+
+function setPosition(node: YogaNode, style: ResolvedStyle) {
+  if (style.position !== undefined) {
+    node.setPositionType(positions[style.position] ?? PositionType.Relative);
+  }
+  for (const [, offset, edge] of edges) {
+    if (style[offset] === 'auto') {
+      node.setPositionAuto(edge);
+    } else {
+      setLength(style[offset], (length) => {
+        node.setPosition(edge, length);
+      });
+    }
+  }
+}
+
+function setBorders(node: YogaNode, style: ResolvedStyle) {
+  for (const [side, , edge] of edges) {
+    const width = style[`border${side}Width`];
+    if (percent(width) !== undefined) {
+      throw new Error("You can't pass percentage values to border property");
+    }
+    if (width !== undefined && width !== 'auto') {
+      node.setBorder(edge, width as number);
+    }
+  }
+}
 
 const aligns: Readonly<Record<string, Align>> = {
   'flex-start': Align.FlexStart,
@@ -77,121 +143,7 @@ const wraps: Readonly<Record<string, Wrap>> = {
   'wrap-reverse': Wrap.WrapReverse,
 };
 
-const positions: Readonly<Record<string, PositionType>> = {
-  absolute: PositionType.Absolute,
-  relative: PositionType.Relative,
-  static: PositionType.Static,
-};
-
-export function configure(
-  node: YogaNode,
-  style: ResolvedStyle,
-  height: number | string | undefined,
-) {
-  set(height, {
-    fixed: (v) => {
-      node.setHeight(v);
-    },
-    percent: (v) => {
-      node.setHeightPercent(v);
-    },
-    auto: () => {
-      node.setHeightAuto();
-    },
-  });
-  set(style.width, {
-    fixed: (v) => {
-      node.setWidth(v);
-    },
-    percent: (v) => {
-      node.setWidthPercent(v);
-    },
-    auto: () => {
-      node.setWidthAuto();
-    },
-  });
-  set(style.minWidth, {
-    fixed: (v) => {
-      node.setMinWidth(v);
-    },
-    percent: (v) => {
-      node.setMinWidthPercent(v);
-    },
-  });
-  set(style.maxWidth, {
-    fixed: (v) => {
-      node.setMaxWidth(v);
-    },
-    percent: (v) => {
-      node.setMaxWidthPercent(v);
-    },
-  });
-  set(style.minHeight, {
-    fixed: (v) => {
-      node.setMinHeight(v);
-    },
-    percent: (v) => {
-      node.setMinHeightPercent(v);
-    },
-  });
-  set(style.maxHeight, {
-    fixed: (v) => {
-      node.setMaxHeight(v);
-    },
-    percent: (v) => {
-      node.setMaxHeightPercent(v);
-    },
-  });
-  for (const [side, , edge] of edges) {
-    set(style[`margin${side}`], {
-      fixed: (v) => {
-        node.setMargin(edge, v);
-      },
-      percent: (v) => {
-        node.setMarginPercent(edge, v);
-      },
-      auto: () => {
-        node.setMarginAuto(edge);
-      },
-    });
-  }
-  for (const [side, , edge] of edges) {
-    set(style[`padding${side}`], {
-      fixed: (v) => {
-        node.setPadding(edge, v);
-      },
-      percent: (v) => {
-        node.setPaddingPercent(edge, v);
-      },
-    });
-  }
-  if (style.position !== undefined) {
-    node.setPositionType(positions[style.position] ?? PositionType.Relative);
-  }
-  for (const [, offset, edge] of edges) {
-    set(style[offset], {
-      fixed: (v) => {
-        node.setPosition(edge, v);
-      },
-      percent: (v) => {
-        node.setPositionPercent(edge, v);
-      },
-      auto: () => {
-        node.setPositionAuto(edge);
-      },
-    });
-  }
-  for (const [side, , edge] of edges) {
-    set(style[`border${side}Width`], {
-      fixed: (v) => {
-        node.setBorder(edge, v);
-      },
-      percent: () => {
-        throw new Error("You can't pass percentage values to border property");
-      },
-    });
-  }
-  node.setDisplay(style.display === 'none' ? Display.None : Display.Flex);
+function setFlexbox(node: YogaNode, style: ResolvedStyle) {
   node.setFlexDirection(directions[style.flexDirection ?? ''] ?? FlexDirection.Column);
   node.setAlignSelf(aligns[style.alignSelf ?? ''] ?? Align.Auto);
   node.setAlignContent(aligns[style.alignContent ?? ''] ?? Align.Auto);
@@ -200,39 +152,30 @@ export function configure(
     node.setJustifyContent(justifies[style.justifyContent] ?? Justify.FlexStart);
   }
   node.setFlexWrap(wraps[style.flexWrap ?? ''] ?? Wrap.NoWrap);
+  setLengthOrAuto(style.flexBasis, (length) => {
+    node.setFlexBasis(length);
+  });
+  node.setFlexGrow(style.flexGrow || 0);
+  node.setFlexShrink(style.flexShrink ?? 1);
+  setLength(style.rowGap, (length) => {
+    node.setGap(Gutter.Row, length);
+  });
+  setLength(style.columnGap, (length) => {
+    node.setGap(Gutter.Column, length);
+  });
+}
+
+export function applyStyle(node: YogaNode, style: ResolvedStyle) {
+  setSizes(node, style);
+  setSpacing(node, style);
+  setPosition(node, style);
+  setBorders(node, style);
+  node.setDisplay(style.display === 'none' ? Display.None : Display.Flex);
   if (style.overflow !== undefined) {
     node.setOverflow(style.overflow === 'hidden' ? Overflow.Hidden : Overflow.Visible);
   }
   if (style.aspectRatio !== undefined) {
     node.setAspectRatio(style.aspectRatio);
   }
-  set(style.flexBasis, {
-    fixed: (v) => {
-      node.setFlexBasis(v);
-    },
-    percent: (v) => {
-      node.setFlexBasisPercent(v);
-    },
-    auto: () => {
-      node.setFlexBasisAuto();
-    },
-  });
-  node.setFlexGrow(style.flexGrow || 0);
-  node.setFlexShrink(style.flexShrink ?? 1);
-  set(style.rowGap, {
-    fixed: (v) => {
-      node.setGap(Gutter.Row, v);
-    },
-    percent: (v) => {
-      node.setGapPercent(Gutter.Row, v);
-    },
-  });
-  set(style.columnGap, {
-    fixed: (v) => {
-      node.setGap(Gutter.Column, v);
-    },
-    percent: (v) => {
-      node.setGapPercent(Gutter.Column, v);
-    },
-  });
+  setFlexbox(node, style);
 }

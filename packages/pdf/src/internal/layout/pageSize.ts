@@ -1,7 +1,7 @@
-// Ported from react-pdf's page size (packages/layout/src/page/getSize.ts), MIT License,
-// Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/layout/src/page/getSize.ts
 
-import type { StandardPageSize, Length, PageProps } from '../../Pdf.ts';
+import type { Length, PageProps, PageSize, StandardPageSize } from '../../Pdf.ts';
 
 const sizes: Readonly<Record<StandardPageSize, readonly [number, number]>> = {
   '4A0': [4767.87, 6740.79],
@@ -88,25 +88,27 @@ export interface Size {
   readonly height: number | undefined;
 }
 
-function measured(width: Length, height: Length | undefined, dpi: number): Size {
-  return {
-    width: toPoints(width, dpi) ?? 0,
-    height: toPoints(height, dpi),
-  };
-}
-
 export function dpiOf(props: PageProps): number {
   return props.dpi || 72;
 }
 
+function dimensionsOf(size: PageSize): {
+  readonly width: Length;
+  readonly height?: Length | undefined;
+} {
+  if (typeof size === 'string') {
+    const [width, height] = sizes[size.toUpperCase() as StandardPageSize];
+    return { width, height };
+  }
+  if (typeof size === 'number') {
+    return { width: size, height: size };
+  }
+  return 'width' in size ? size : { width: size[0], height: size[1] };
+}
+
 export function pageSize({ size = 'A4', orientation }: PageProps, dpi: number): Size {
-  const { width, height } =
-    typeof size === 'string'
-      ? measured(...sizes[size.toUpperCase() as StandardPageSize], dpi)
-      : typeof size === 'number'
-        ? measured(size, size, dpi)
-        : 'width' in size
-          ? measured(size.width, size.height, dpi)
-          : measured(size[0], size[1], dpi);
+  const dimensions = dimensionsOf(size);
+  const width = toPoints(dimensions.width, dpi) ?? 0;
+  const height = toPoints(dimensions.height, dpi);
   return orientation === 'landscape' ? { width: height ?? 0, height: width } : { width, height };
 }

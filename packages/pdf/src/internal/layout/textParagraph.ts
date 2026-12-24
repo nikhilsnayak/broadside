@@ -39,12 +39,16 @@ function linesWidth(lines: ReadonlyArray<TextLine>) {
   return Math.max(0, ...lines.map((line) => line.xAdvance));
 }
 
+interface TextArea {
+  readonly width: number;
+  readonly height: number;
+  readonly exclusions?: ReadonlyArray<Exclusion>;
+}
+
 export function typeset(
   style: ResolvedStyle,
   text: Paragraph,
-  width: number,
-  height: number,
-  exclusions: ReadonlyArray<Exclusion> = [],
+  { width, height, exclusions = [] }: TextArea,
 ) {
   return layoutText(
     styledFragments(text.inline, text.fontStack, text.missingCharacter),
@@ -67,12 +71,12 @@ export function typeset(
 export function measure(style: ResolvedStyle, text: Paragraph, measured: Measured) {
   return (width: number, widthMode: MeasureMode, height: number) => {
     if (widthMode === MeasureMode.Exactly) {
-      measured.lines ??= typeset(style, text, width, height);
+      measured.lines ??= typeset(style, text, { width, height });
       return { width, height: linesHeight(measured.lines) };
     }
     if (widthMode === MeasureMode.AtMost) {
       if (measured.lines === undefined) {
-        measured.lines = typeset(style, text, width, height);
+        measured.lines = typeset(style, text, { width, height });
         measured.alignOffset = (width - linesWidth(measured.lines)) * alignFactor(style.textAlign);
       }
       return {

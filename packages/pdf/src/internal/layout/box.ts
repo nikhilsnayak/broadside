@@ -1,8 +1,5 @@
-// Ported from react-pdf's layout (packages/layout/src: steps/resolvePageSizes,
-// steps/resolveStyles, steps/resolvePagePaddings, steps/resolvePercentHeight,
-// steps/resolveInheritance, steps/resolveDimensions, steps/resolvePercentRadius,
-// steps/resolveOrigins, steps/resolveZIndex, yoga and node), MIT License, Copyright (c)
-// 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/layout/src/types/base.ts
 
 export interface Box {
   readonly top: number;
@@ -54,4 +51,8 @@ export interface Radii {
   readonly topRight: number;
   readonly bottomRight: number;
   readonly bottomLeft: number;
+}
+
+export function contentWidth({ width, paddingRight, paddingLeft }: Box) {
+  return width - paddingRight - paddingLeft;
 }

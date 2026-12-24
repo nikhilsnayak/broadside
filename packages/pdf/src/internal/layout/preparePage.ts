@@ -1,8 +1,7 @@
-// Ported from react-pdf's layout (packages/layout/src: steps/resolvePageSizes,
-// steps/resolveStyles, steps/resolvePagePaddings, steps/resolvePercentHeight,
-// steps/resolveInheritance, steps/resolveDimensions, steps/resolvePercentRadius,
-// steps/resolveOrigins, steps/resolveZIndex, yoga and node), MIT License, Copyright (c)
-// 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/layout/src/steps/resolvePagePaddings.ts,
+//   packages/layout/src/steps/resolvePageSizes.ts,
+//   packages/layout/src/steps/resolvePercentHeight.ts, packages/layout/src/steps/resolveStyles.ts
 
 import type { Yoga } from '#yoga';
 
@@ -11,12 +10,12 @@ import { resolveStyle } from '../style/resolveStyle.ts';
 import { type Container, fixedPercent, numberOrZero } from '../style/units.ts';
 import type { Page } from '../tree/nodes.ts';
 import { dpiOf, pageSize } from './pageSize.ts';
-import { type Scope, type StyledView, styled } from './styled.ts';
+import type { Styled, StyledView } from './styled.ts';
+import { type Scope, styleNode } from './styleNode.ts';
 
 export interface Sheet {
   readonly yoga: Yoga;
   readonly scope: Scope;
-  readonly dpi: number;
   readonly wrap: boolean;
   readonly height: number | undefined;
   readonly pageArea: number;
@@ -24,45 +23,50 @@ export interface Sheet {
   readonly paddingBottom: number;
 }
 
+export interface PreparedPage {
+  readonly sheet: Sheet;
+  readonly root: StyledView;
+}
+
+function withFixedPaddings(style: ResolvedStyle, { width, height }: Container): ResolvedStyle {
+  return {
+    ...style,
+    paddingTop: fixedPercent(style.paddingTop, height),
+    paddingRight: fixedPercent(style.paddingRight, width),
+    paddingBottom: fixedPercent(style.paddingBottom, height),
+    paddingLeft: fixedPercent(style.paddingLeft, width),
+  };
+}
+
+function withFixedHeight(node: Styled, pageArea: number): Styled {
+  return {
+    ...node,
+    style: { ...node.style, height: fixedPercent(node.style.height, pageArea) },
+  };
+}
+
 export function preparePage(
   yoga: Yoga,
   resources: Omit<Scope, 'container'>,
   page: Page,
-): { readonly sheet: Sheet; readonly root: StyledView } {
+): PreparedPage {
   const dpi = dpiOf(page.props);
   const size = pageSize(page.props, dpi);
-  const container: Container = {
-    width: size.width,
-    height: size.height ?? Number.NaN,
-    dpi,
-  };
-  const resolved = resolveStyle(container, { ...page.style, ...size });
-  const style: ResolvedStyle = {
-    ...resolved,
-    paddingTop: fixedPercent(resolved.paddingTop, container.height),
-    paddingRight: fixedPercent(resolved.paddingRight, size.width),
-    paddingBottom: fixedPercent(resolved.paddingBottom, container.height),
-    paddingLeft: fixedPercent(resolved.paddingLeft, size.width),
-  };
-  const scope: Scope = { ...resources, container };
-  const children = page.children.map((child) => {
-    const node = styled(scope, child, style);
-    if (size.height === undefined) {
-      return node;
-    }
-    const area = size.height - numberOrZero(style.paddingTop) - numberOrZero(style.paddingBottom);
-    return { ...node, style: { ...node.style, height: fixedPercent(node.style.height, area) } };
-  });
+  const { width, height } = size;
+  const container: Container = { width, height: height ?? Number.NaN, dpi };
+  const style = withFixedPaddings(resolveStyle(container, { ...page.style, ...size }), container);
   const paddingTop = numberOrZero(style.paddingTop);
   const paddingBottom = numberOrZero(style.paddingBottom);
+  const pageArea = height === undefined ? Infinity : height - paddingTop - paddingBottom;
+  const scope: Scope = { ...resources, container };
+  const children = page.children.map((child) => styleNode(scope, child, style));
   return {
     sheet: {
       yoga,
       scope,
-      dpi,
       wrap: page.props.wrap !== false,
-      height: size.height,
-      pageArea: size.height === undefined ? Infinity : size.height - paddingTop - paddingBottom,
+      height,
+      pageArea,
       paddingTop,
       paddingBottom,
     },
@@ -71,11 +75,11 @@ export function preparePage(
       style,
       meta: page.meta,
       placement: { _tag: 'Flowing', break: false, wrap: true, minPresenceAhead: 0 },
-      corners: undefined,
-      previousBox: undefined,
+      previous: undefined,
       dynamic: undefined,
       background: undefined,
-      children,
+      children:
+        height === undefined ? children : children.map((child) => withFixedHeight(child, pageArea)),
     },
   };
 }

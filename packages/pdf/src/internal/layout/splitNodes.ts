@@ -1,303 +1,199 @@
-// Ported from react-pdf's layout (packages/layout/src: steps/resolvePagination, node/shouldBreak,
-// node/splitNode, node/getWrap, text/splitText, text/lineIndexAtHeight, page/getWrapArea and
-// page/getContentArea), MIT License, Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/layout/src/node/getWrap.ts, packages/layout/src/node/shouldBreak.ts,
+//   packages/layout/src/node/splitNode.ts, packages/layout/src/steps/resolvePagination.ts
 
-import type { Flow, FlowText, FlowView } from './flow.ts';
-import type { Typeset } from './textParagraph.ts';
+import type { Flow, FlowView } from './flow.ts';
+import { overruns, withoutBottomEdge, withoutTopEdge } from './pageCut.ts';
+import { splitText } from './splitText.ts';
 
-export type Item = Flow<Typeset>;
+export interface Split {
+  readonly current: ReadonlyArray<Flow>;
+  readonly next: ReadonlyArray<Flow>;
+  readonly oversized: ReadonlyArray<Flow>;
+}
 
-const safetyThreshold = 0.001;
+interface Room {
+  readonly height: number;
+  readonly fullPageHeight: number;
+  readonly mustPlaceFirst: boolean;
+}
 
-function isFixed(node: Item) {
+function isFixed(node: Flow) {
   return node.placement._tag === 'Fixed';
 }
 
-function allFixed(nodes: ReadonlyArray<Item>) {
-  return nodes.every(isFixed);
-}
-
-function canWrap(node: Item) {
+function canWrap(node: Flow) {
   return node.placement._tag === 'Flowing' && node.placement.wrap;
 }
 
-function tagOf(node: Item) {
-  return node._tag.toLowerCase();
+function mustBreakBefore(node: Flow) {
+  return node.placement._tag === 'Flowing' && node.placement.break;
 }
 
-function moved(node: Item): Item {
-  return node.placement._tag === 'Fixed'
-    ? node
-    : {
-        ...node,
-        placement: { ...node.placement, break: false, wrap: node._tag !== 'Image' },
-      };
-}
-
-function furthestEnd(nodes: ReadonlyArray<Item>) {
-  return nodes.length === 0 ? undefined : Math.max(...nodes.map(({ box }) => box.top + box.height));
-}
-
-function endOfPresence(child: Item, future: ReadonlyArray<Item>) {
+function endOfPresence(child: Flow, rest: ReadonlyArray<Flow>) {
   const ahead = child.placement._tag === 'Flowing' ? child.placement.minPresenceAhead : 0;
   const end = child.box.top + child.box.height + child.box.marginBottom + ahead;
-  const furthest = furthestEnd(future.filter((node) => !isFixed(node)));
-  return furthest === undefined ? end : Math.min(end, furthest);
+  const flowing = rest.filter((node) => !isFixed(node));
+  return flowing.length === 0
+    ? end
+    : Math.min(end, Math.max(...flowing.map(({ box }) => box.top + box.height)));
 }
 
-function shouldBreak(
-  child: Item,
-  future: ReadonlyArray<Item>,
-  height: number,
-  previous: ReadonlyArray<Item>,
+function belongsOnNextPage(
+  child: Flow,
+  rest: ReadonlyArray<Flow>,
+  { height, isFirst }: { readonly height: number; readonly isFirst: boolean },
 ) {
-  if (child.placement._tag === 'Fixed') {
-    return false;
+  if (mustBreakBefore(child)) {
+    return true;
   }
-  const shouldSplit = height < child.box.top + child.box.height;
-  const improves = previous.some((node) => !isFixed(node));
-  return (
-    child.placement.break ||
-    (shouldSplit && !canWrap(child)) ||
-    (!shouldSplit && endOfPresence(child, future) > height && improves)
-  );
+  if (height < child.box.top + child.box.height) {
+    return !canWrap(child);
+  }
+  return !isFirst && endOfPresence(child, rest) > height;
 }
 
-function lineTop(lines: Typeset['lines'], index: number) {
-  const first = lines[0];
-  const last = lines.at(-1);
-  if (first === undefined || last === undefined || index <= 0) {
-    return 0;
-  }
-  const line = lines[index];
-  return line === undefined ? last.box.y - first.box.y + last.box.height : line.box.y - first.box.y;
+function movedToNextPage(node: Flow): Flow {
+  return node.placement._tag === 'Fixed'
+    ? node
+    : { ...node, placement: { ...node.placement, break: false, wrap: node._tag !== 'Image' } };
 }
 
-function lineIndexAtHeight(lines: Typeset['lines'], height: number) {
-  for (let i = 0; i < lines.length; i++) {
-    const bottom = lineTop(lines, i) + (lines[i]?.box.height ?? 0);
-    if (bottom > height + safetyThreshold) {
-      return i;
-    }
-  }
-  return lines.length;
-}
-
-function lineBreak(node: FlowText<Typeset>, height: number, force: boolean) {
-  const { orphans, widows } = node.lineBreaks;
-  const count = node.text.lines.length;
-  const sliced = lineIndexAtHeight(node.text.lines, height - node.box.top);
-  if (force) {
-    return Math.min(Math.max(sliced, 1), count);
-  }
-  if (sliced === 0) {
-    return 0;
-  }
-  if (count < orphans) {
-    return count;
-  }
-  if (sliced < orphans || count < orphans + widows) {
-    return 0;
-  }
-  if (count === orphans + widows) {
-    return orphans;
-  }
-  if (count - sliced < widows) {
-    return count - widows;
-  }
-  return sliced;
-}
-
-function bottomless<N extends Item>(node: N): N {
-  return {
-    ...node,
-    style: {
-      ...node.style,
-      marginBottom: 0,
-      paddingBottom: 0,
-      borderBottomWidth: 0,
-      borderBottomLeftRadius: 0,
-      borderBottomRightRadius: 0,
-    },
-    corners: { ...node.corners, bottomLeft: 0, bottomRight: 0 },
-  };
-}
-
-function topless<N extends Item>(node: N): N {
-  return {
-    ...node,
-    style: {
-      ...node.style,
-      marginTop: 0,
-      paddingTop: 0,
-      borderTopWidth: 0,
-      borderTopLeftRadius: 0,
-      borderTopRightRadius: 0,
-    },
-    corners: { ...node.corners, topLeft: 0, topRight: 0 },
-  };
-}
-
-function splitText(node: FlowText<Typeset>, height: number, force: boolean) {
-  const index = lineBreak(node, height, force);
-  const { lines } = node.text;
-  const current: FlowText<Typeset> = {
-    ...bottomless(node),
-    text: { ...node.text, lines: lines.slice(0, index) },
-    split: true,
-    exclusions: [],
-  };
-  const next: FlowText<Typeset> = {
-    ...topless(node),
-    text: { ...node.text, lines: lines.slice(index) },
-    split: true,
-    exclusions: [],
-  };
-  return [current, next] as const;
-}
-
-function splitView(
-  node: FlowView<Typeset>,
-  height: number,
-  contentArea: number,
-  force: boolean,
-  warnings: Array<string>,
-): readonly [FlowView<Typeset>, FlowView<Typeset>] {
-  const top = node.box.top;
-  const nextHeight = node.box.height - (height - top);
-  const [current, next] = splitNodes(height - top, contentArea, node.children, force, warnings);
-  const bottom = bottomless(node);
-  const rest = topless(node);
-  return [
-    { ...bottom, style: { ...bottom.style, height: height - top }, children: current },
-    {
-      ...rest,
-      style:
-        node.style.height !== undefined && nextHeight
-          ? { ...rest.style, height: nextHeight }
-          : rest.style,
-      children: next,
-    },
-  ];
-}
-
-export function childrenOf(node: Item): ReadonlyArray<Item> {
+function childrenOf(node: Flow): ReadonlyArray<Flow> {
   return node._tag === 'View' ? node.children : [];
 }
 
-function splitNodes(
-  height: number,
-  contentArea: number,
-  nodes: ReadonlyArray<Item>,
-  force: boolean,
-  warnings: Array<string>,
-): readonly [ReadonlyArray<Item>, ReadonlyArray<Item>] {
-  const current: Array<Item> = [];
-  const next: Array<Item> = [];
-  for (const [i, child] of nodes.entries()) {
-    const future = nodes.slice(i + 1);
-    const futureFixed = future.filter(isFixed);
-    const { top, height: nodeHeight } = child.box;
-    if (isFixed(child)) {
-      next.push(child);
-      current.push(child);
-      continue;
-    }
-    const forced = force && current.every(isFixed);
-    if (height <= top) {
-      if (forced) {
-        current.push(child);
-        next.push(...future);
-        warnings.push(tagOf(child));
-        break;
-      }
-      next.push(child);
-      continue;
-    }
-    if (!(nodeHeight <= contentArea) && !canWrap(child)) {
-      current.push(child);
-      next.push(...future);
-      warnings.push(tagOf(child));
-      break;
-    }
-    if (!forced && shouldBreak(child, future, height, current)) {
-      current.push(...futureFixed);
-      next.push(moved(child), ...future);
-      break;
-    }
-    if (height + safetyThreshold < top + nodeHeight) {
-      if (!canWrap(child) || child._tag === 'Image') {
-        current.push(child, ...futureFixed);
-        next.push(...future);
-        break;
-      }
-      const [currentChild, nextChild] =
-        child._tag === 'Text'
-          ? splitText(child, height, forced)
-          : splitView(child, height, contentArea, forced, warnings);
-      if (childrenOf(child).length > 0 && childrenOf(currentChild).length === 0) {
-        if (allFixed(current) || forced) {
-          current.push(child, ...futureFixed);
-          next.push(...future);
-        } else {
-          current.push(...futureFixed);
-          next.push(child, ...future);
-        }
-        break;
-      }
-      current.push(currentChild);
-      next.push(nextChild);
-      continue;
-    }
-    current.push(child);
-  }
-  return [current, next];
+interface SplitNode {
+  readonly current: Flow;
+  readonly next: Flow;
+  readonly oversized: ReadonlyArray<Flow>;
 }
 
-export function sizeOf(nodes: ReadonlyArray<Item>): number {
+function splitView(node: FlowView, room: Room): SplitNode {
+  const height = room.height - node.box.top;
+  const nextHeight = node.box.height - height;
+  const children = splitNodes(node.children, { ...room, height });
+  const current = withoutBottomEdge(node);
+  const next = withoutTopEdge(node);
+  return {
+    current: { ...current, style: { ...current.style, height }, children: children.current },
+    next: {
+      ...next,
+      style:
+        node.style.height !== undefined && nextHeight
+          ? { ...next.style, height: nextHeight }
+          : next.style,
+      children: children.next,
+    },
+    oversized: children.oversized,
+  };
+}
+
+function splitNode(node: Flow, room: Room): SplitNode | undefined {
+  if (!canWrap(node)) {
+    return undefined;
+  }
+  switch (node._tag) {
+    case 'View':
+      return splitView(node, room);
+    case 'Text':
+      return { ...splitText(node, room.height, room.mustPlaceFirst), oversized: [] };
+    case 'Image':
+      return undefined;
+  }
+}
+
+export function splitNodes(nodes: ReadonlyArray<Flow>, room: Room): Split {
+  const current: Array<Flow> = [];
+  const next: Array<Flow> = [];
+  const oversized: Array<Flow> = [];
+  for (const [index, child] of nodes.entries()) {
+    if (isFixed(child)) {
+      current.push(child);
+      next.push(child);
+      continue;
+    }
+    const rest = nodes.slice(index + 1);
+    const restFixed = rest.filter(isFixed);
+    const isFirst = current.every(isFixed);
+    const mustPlace = room.mustPlaceFirst && isFirst;
+    const isBelowPage = room.height <= child.box.top;
+    if (isBelowPage && !mustPlace) {
+      next.push(child);
+      continue;
+    }
+    if (isBelowPage || (!(child.box.height <= room.fullPageHeight) && !canWrap(child))) {
+      return {
+        current: [...current, child],
+        next: [...next, ...rest],
+        oversized: [...oversized, child],
+      };
+    }
+    if (!mustPlace && belongsOnNextPage(child, rest, { height: room.height, isFirst })) {
+      return {
+        current: [...current, ...restFixed],
+        next: [...next, movedToNextPage(child), ...rest],
+        oversized,
+      };
+    }
+    if (!overruns(child.box.top + child.box.height, room.height)) {
+      current.push(child);
+      continue;
+    }
+    const split = splitNode(child, { ...room, mustPlaceFirst: mustPlace });
+    const keepsNothing =
+      split !== undefined && childrenOf(child).length > 0 && childrenOf(split.current).length === 0;
+    if (keepsNothing && !isFirst) {
+      return {
+        current: [...current, ...restFixed],
+        next: [...next, child, ...rest],
+        oversized,
+      };
+    }
+    if (split === undefined || keepsNothing) {
+      return {
+        current: [...current, child, ...restFixed],
+        next: [...next, ...rest],
+        oversized,
+      };
+    }
+    current.push(split.current);
+    next.push(split.next);
+    oversized.push(...split.oversized);
+  }
+  return { current, next, oversized };
+}
+
+export function placeFirstWhole(nodes: ReadonlyArray<Flow>): Split {
+  const first = nodes.findIndex((node) => !isFixed(node));
+  return {
+    current: nodes.filter((node, index) => index <= first || isFixed(node)),
+    next: nodes.filter((node, index) => index > first || isFixed(node)),
+    oversized: nodes.slice(first, first + 1),
+  };
+}
+
+export function hasNextPage({ next }: Split) {
+  return !next.every(isFixed);
+}
+
+export function remainingWork(nodes: ReadonlyArray<Flow>): number {
   return nodes.reduce((total, node) => {
     if (node.placement._tag === 'Fixed') {
       return total;
     }
-    const held =
-      node._tag === 'View'
-        ? sizeOf(node.children)
-        : node._tag === 'Text'
-          ? node.text.lines.length
-          : 0;
-    return total + 1 + held + Number(node.placement.break) + Number(!node.placement.wrap);
+    const pendingProps = Number(node.placement.break) + Number(!node.placement.wrap);
+    return total + 1 + workInside(node) + pendingProps;
   }, 0);
 }
 
-export interface Split {
-  readonly current: ReadonlyArray<Item>;
-  readonly next: ReadonlyArray<Item>;
-  readonly warnings: ReadonlyArray<string>;
-}
-
-export function attempt(
-  height: number,
-  contentArea: number,
-  nodes: ReadonlyArray<Item>,
-  force: boolean,
-): Split {
-  const warnings: Array<string> = [];
-  const [current, next] = splitNodes(height, contentArea, nodes, force, warnings);
-  return { current, next, warnings };
-}
-
-export function whole(nodes: ReadonlyArray<Item>): Split {
-  const index = nodes.findIndex((node) => !isFixed(node));
-  const child = nodes[index];
-  return child === undefined
-    ? { current: nodes, next: [], warnings: [] }
-    : {
-        current: nodes.filter((node, i) => i <= index || isFixed(node)),
-        next: nodes.filter((node, i) => i > index || isFixed(node)),
-        warnings: [tagOf(child)],
-      };
-}
-
-export function finished({ next }: Split) {
-  return next.length === 0 || allFixed(next);
+function workInside(node: Flow) {
+  switch (node._tag) {
+    case 'View':
+      return remainingWork(node.children);
+    case 'Text':
+      return node.text.lines.length;
+    case 'Image':
+      return 0;
+  }
 }

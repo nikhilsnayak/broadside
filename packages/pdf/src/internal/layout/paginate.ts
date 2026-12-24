@@ -1,131 +1,139 @@
-// Ported from react-pdf's layout (packages/layout/src: steps/resolvePagination, node/shouldBreak,
-// node/splitNode, node/getWrap, text/splitText, text/lineIndexAtHeight, page/getWrapArea and
-// page/getContentArea), MIT License, Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/layout/src/page/getContentArea.ts, packages/layout/src/page/getWrapArea.ts,
+//   packages/layout/src/steps/resolvePagination.ts
 
 import * as Effect from 'effect/Effect';
 
-import { type Laid, type Resolver, resolveDynamicPage, layOut } from './dynamicContent.ts';
+import { type Resolver, resolveDynamicPage } from './dynamicContent.ts';
 import { finishPage } from './finishPage.ts';
-import { type FlowView, restyleView, restyle } from './flow.ts';
-import type { LaidPage } from './laid.ts';
-import type { Sheet } from './preparePage.ts';
-import { type Item, type Split, finished, sizeOf, attempt, whole } from './splitNodes.ts';
-import type { StyledView } from './styled.ts';
-import type { Typeset } from './textParagraph.ts';
+import type { Flow, FlowView } from './flow.ts';
+import { layOutPage } from './layOutPage.ts';
+import type { PreparedPage, Sheet } from './preparePage.ts';
+import { restyleView } from './restyle.ts';
+import {
+  hasNextPage,
+  placeFirstWhole,
+  remainingWork,
+  type Split,
+  splitNodes,
+} from './splitNodes.ts';
 
-function withChildren(page: FlowView<Typeset>, children: ReadonlyArray<Item>): StyledView {
-  return {
-    ...restyleView({ ...page, children: [] }),
-    children: children.map(restyle),
-  };
-}
-
-interface LaidSplit {
-  readonly split: Split;
-  readonly next: Laid | undefined;
-}
-
-const splitPage = Effect.fnUntraced(function* <E>(
-  resolver: Resolver<E>,
-  page: Laid,
-  height: number,
-  pageNumber: number,
-) {
-  const { sheet } = page;
-  const resolved = yield* resolveDynamicPage(resolver, { _tag: 'Splitting', pageNumber }, page);
-  const nodes = resolved.flow.children;
-  const wrapArea = height - sheet.paddingBottom;
-  const contentArea = wrapArea - sheet.paddingTop;
-  const laidOut = (split: Split): Effect.Effect<LaidSplit> =>
-    finished(split)
-      ? Effect.succeed({ split, next: undefined })
-      : layOut(sheet, withChildren(page.flow, split.next), undefined).pipe(
-          Effect.map((next) => ({
-            split,
-            next,
-          })),
-        );
-  const progresses = ({ split, next }: LaidSplit) =>
-    next === undefined ||
-    sizeOf(split.next) < sizeOf(nodes) ||
-    next.flow.box.height < page.flow.box.height;
-  const choose = Effect.gen(function* () {
-    const normal = yield* laidOut(attempt(wrapArea, contentArea, nodes, false));
-    if (progresses(normal)) {
-      return normal;
-    }
-    const forced = yield* laidOut(attempt(wrapArea, contentArea, nodes, true));
-    if (progresses(forced)) {
-      return forced;
-    }
-    return yield* laidOut(whole(nodes));
-  });
-  const chosen = yield* choose;
-  for (const tag of chosen.split.warnings) {
-    yield* Effect.logWarning(
-      `Node of type ${tag} can't wrap between pages and it's bigger than available page height`,
-    );
+const withNextPage = Effect.fnUntraced(function* (sheet: Sheet, page: FlowView, split: Split) {
+  if (!hasNextPage(split)) {
+    return { split, next: undefined };
   }
-  const current = yield* layOut(sheet, withChildren(page.flow, chosen.split.current), height);
+  const root = restyleView({ ...page, children: split.next });
+  const next = yield* layOutPage(sheet, root, undefined);
 
-  return [current, chosen.next] as const;
+  return { split, next };
+});
+
+interface PageToSplit {
+  readonly sheet: Sheet;
+  readonly page: FlowView;
+  readonly nodes: ReadonlyArray<Flow>;
+  readonly height: number;
+}
+
+const splitWithProgress = Effect.fnUntraced(function* ({
+  sheet,
+  page,
+  nodes,
+  height: pageHeight,
+}: PageToSplit) {
+  const height = pageHeight - sheet.paddingBottom;
+  const fullPageHeight = height - sheet.paddingTop;
+  for (const mustPlaceFirst of [false, true]) {
+    const split = splitNodes(nodes, { height, fullPageHeight, mustPlaceFirst });
+    const attempt = yield* withNextPage(sheet, page, split);
+    if (
+      attempt.next === undefined ||
+      remainingWork(split.next) < remainingWork(nodes) ||
+      attempt.next.box.height < page.box.height
+    ) {
+      return attempt;
+    }
+  }
+  return yield* withNextPage(sheet, page, placeFirstWhole(nodes));
 });
 
 const paginate = Effect.fnUntraced(function* <E>(
   resolver: Resolver<E>,
-  { sheet, root }: Prepared,
-  pageNumber: number,
+  { sheet, root }: PreparedPage,
+  firstPageNumber: number,
 ) {
-  if (!sheet.wrap || sheet.height === undefined) {
-    const only = yield* layOut(sheet, root, sheet.height);
+  const { height } = sheet;
+  if (!sheet.wrap || height === undefined) {
+    const only = yield* layOutPage(sheet, root, height);
 
     return [only];
   }
-  const pages: Array<Laid> = [];
-  let next: Laid | undefined = yield* layOut(sheet, root, undefined);
-  while (next !== undefined) {
-    const [current, rest]: readonly [Laid, Laid | undefined] = yield* splitPage(
-      resolver,
-      next,
-      sheet.height,
-      pageNumber + pages.length,
+  const pages: Array<FlowView> = [];
+  let remaining: FlowView | undefined = yield* layOutPage(sheet, root, undefined);
+  while (remaining !== undefined) {
+    const page: FlowView = remaining;
+    const pageNumber = firstPageNumber + pages.length;
+    const resolved = yield* resolveDynamicPage(
+      { resolver, sheet, page: { _tag: 'Splitting', pageNumber } },
+      page,
+    );
+    const { split, next } = yield* splitWithProgress({
+      sheet,
+      page,
+      nodes: resolved.children,
+      height,
+    });
+    for (const { _tag } of split.oversized) {
+      yield* Effect.logWarning(
+        `Node of type ${_tag.toLowerCase()} can't wrap between pages and it's bigger than available page height`,
+      );
+    }
+    const current = yield* layOutPage(
+      sheet,
+      restyleView({ ...page, children: split.current }),
+      height,
     );
     pages.push(current);
-    next = rest;
+    remaining = next;
   }
   return pages;
 });
 
-export interface Prepared {
-  readonly sheet: Sheet;
-  readonly root: StyledView;
-}
-
 export const paginateDocument = Effect.fnUntraced(function* <E>(
   resolver: Resolver<E>,
-  prepared: ReadonlyArray<Prepared>,
+  prepared: ReadonlyArray<PreparedPage>,
 ) {
-  const pages: Array<{ readonly page: Laid; readonly sub: number; readonly subTotal: number }> = [];
+  const pages: Array<{
+    readonly sheet: Sheet;
+    readonly flow: FlowView;
+    readonly subPageNumber: number;
+    readonly subPageTotalPages: number;
+  }> = [];
   for (const each of prepared) {
-    const subpages = yield* paginate(resolver, each, pages.length + 1);
-    for (const [sub, page] of subpages.entries()) {
-      pages.push({ page, sub, subTotal: subpages.length });
+    const subPages = yield* paginate(resolver, each, pages.length + 1);
+    for (const [index, flow] of subPages.entries()) {
+      pages.push({
+        sheet: each.sheet,
+        flow,
+        subPageNumber: index + 1,
+        subPageTotalPages: subPages.length,
+      });
     }
   }
   return yield* Effect.forEach(
     pages,
-    ({ page, sub, subTotal }, index) =>
-      resolveDynamicPage(
-        resolver,
-        {
-          _tag: 'Final',
-          pageNumber: index + 1,
-          totalPages: pages.length,
-          subPageNumber: sub + 1,
-          subPageTotalPages: subTotal,
-        },
-        page,
-      ).pipe(Effect.map(({ sheet, flow }): LaidPage => finishPage(sheet, flow))),
+    ({ sheet, flow, subPageNumber, subPageTotalPages }, index) => {
+      const page = {
+        _tag: 'Final',
+        pageNumber: index + 1,
+        totalPages: pages.length,
+        subPageNumber,
+        subPageTotalPages,
+      } as const;
+      return resolveDynamicPage({ resolver, sheet, page }, flow).pipe(
+        Effect.map((resolved) => finishPage(resolved, sheet.scope.container.dpi)),
+      );
+    },
     { concurrency: 1 },
   );
 });
