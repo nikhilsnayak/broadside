@@ -1,13 +1,13 @@
 /**
  * A heading, `<h1>` to `<h6>`, with margin shorthands.
  *
- * Ported from react-email's `Heading` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ * Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+ * - react-email: packages/react-email/src/components/heading/heading.tsx,
+ *   packages/react-email/src/components/heading/utils/spaces.ts
  *
  * @stability experimental
  * @since 0.1.0
  */
-import * as View from 'effect/ui/View';
-
 import type * as Email from '../Email.ts';
 
 type HeadingTag = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
@@ -40,38 +40,38 @@ export interface HeadingProps {
   readonly ml?: number | string | undefined;
 }
 
-const number = /^-?(\d+(\.\d*)?|\.\d+)$/u;
+const bareNumber = /^-?(\d+(\.\d*)?|\.\d+)$/u;
 
-const length =
+const lengthOrAuto =
   /^auto$|^-?(\d+(\.\d*)?|\.\d+)(px|em|rem|%|vh|vw|vmin|vmax|svh|svw|lvh|lvw|dvh|dvw|in|cm|mm|pt|pc|q|ex|ch|cap|ic|lh|rlh|vi|vb|cqw|cqh|cqi|cqb|cqmin|cqmax)?$/u;
 
-function space(
+function margin(
   value: number | string | undefined,
   properties: ReadonlyArray<Margin>,
 ): ReadonlyArray<readonly [Margin, string]> {
   if (value === undefined) {
     return [];
   }
-  const tokens = String(value).trim().split(/\s+/u);
-  if (
-    tokens.length > (properties.includes('margin') ? 4 : 1) ||
-    !tokens.every((token) => length.test(token))
-  ) {
+  const maxLengths = properties.includes('margin') ? 4 : 1;
+  const lengths = String(value).trim().split(/\s+/u);
+  if (lengths.length > maxLengths || !lengths.every((length) => lengthOrAuto.test(length))) {
     return [];
   }
-  const resolved = tokens.map((token) => (number.test(token) ? `${token}px` : token)).join(' ');
-  return properties.map((property) => [property, resolved] as const);
+  const withUnits = lengths
+    .map((length) => (bareNumber.test(length) ? `${length}px` : length))
+    .join(' ');
+  return properties.map((property) => [property, withUnits] as const);
 }
 
-function marginOf(props: HeadingProps): Partial<Record<Margin, string>> {
+function marginStyle(props: HeadingProps): Partial<Record<Margin, string>> {
   return Object.fromEntries([
-    ...space(props.m, ['margin']),
-    ...space(props.mx, ['marginLeft', 'marginRight']),
-    ...space(props.my, ['marginTop', 'marginBottom']),
-    ...space(props.mt, ['marginTop']),
-    ...space(props.mr, ['marginRight']),
-    ...space(props.mb, ['marginBottom']),
-    ...space(props.ml, ['marginLeft']),
+    ...margin(props.m, ['margin']),
+    ...margin(props.mx, ['marginLeft', 'marginRight']),
+    ...margin(props.my, ['marginTop', 'marginBottom']),
+    ...margin(props.mt, ['marginTop']),
+    ...margin(props.mr, ['marginRight']),
+    ...margin(props.mb, ['marginBottom']),
+    ...margin(props.ml, ['marginLeft']),
   ]);
 }
 
@@ -112,10 +112,7 @@ export function Heading<Msg>(
 ): Email.Element<Msg, never, HeadingTag> {
   const props = options.props ?? {};
   const heading: Email.Element<Msg, never, HeadingTag> = h[props.as ?? 'h1'];
-  return heading.style(marginOf(props)).forward((node) => {
-    const { style, ...attrs } = node.elementAttrs;
-    return style === undefined
-      ? node
-      : View.withFields(node, { elementAttrs: { ...attrs, style } });
-  });
+  return heading
+    .style(marginStyle(props))
+    .forward((node) => node.attr('style', node.elementAttrs.style));
 }

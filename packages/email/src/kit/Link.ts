@@ -1,13 +1,12 @@
 /**
  * A link that opens in a new tab, in blue without an underline.
  *
- * Ported from react-email's `Link` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ * Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+ * - react-email: packages/react-email/src/components/link/link.tsx
  *
  * @stability experimental
  * @since 0.1.0
  */
-import * as View from 'effect/ui/View';
-
 import type * as Email from '../Email.ts';
 
 /**
@@ -44,13 +43,7 @@ import type * as Email from '../Email.ts';
  */
 export function Link<Msg>(h: Pick<Email.Tags<Msg>, 'a'>): Email.Element<Msg, never, 'a'> {
   return h.a.style({ color: '#067df7', textDecorationLine: 'none' }).forward((node) => {
-    const { style, target, ...attrs } = node.elementAttrs;
-    return View.withFields(node, {
-      elementAttrs: {
-        ...attrs,
-        ...(style === undefined ? {} : { style }),
-        target: target ?? '_blank',
-      },
-    });
+    const { style, target } = node.elementAttrs;
+    return node.attrs({ style, target: target ?? '_blank' });
   });
 }

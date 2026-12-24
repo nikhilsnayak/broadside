@@ -1,73 +1,27 @@
 /**
  * A paragraph: 14px text on a 24px line, 16px above and below.
  *
- * Ported from react-email's `Text` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ * Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+ * - react-email: packages/react-email/src/components/text/text.tsx
  *
  * @stability experimental
  * @since 0.1.0
  */
-import * as View from 'effect/ui/View';
-
 import type * as Email from '../Email.ts';
+import { resolveSides, type SideValues } from '../internal/boxSides.ts';
 import { memoize } from '../internal/cache.ts';
-import { join, parse, tokens } from '../internal/style.ts';
+import { joinDeclarations, parseDeclarations } from '../internal/declarations.ts';
 
-type Side = 'top' | 'right' | 'bottom' | 'left';
-
-function valueOf(declaration: string): string {
-  return declaration.slice(declaration.indexOf(':') + 1).trim();
-}
-
-function shorthand(value: string): ReadonlyArray<readonly [Side, string | undefined]> {
-  const [a, b, c, d, ...rest] = tokens(value);
-  if (a === undefined || rest.length > 0) {
-    return [
-      ['top', undefined],
-      ['bottom', undefined],
-      ['left', undefined],
-      ['right', undefined],
-    ];
-  }
-  if (b === undefined) {
-    return [
-      ['top', a],
-      ['bottom', a],
-      ['left', a],
-      ['right', a],
-    ];
-  }
-  return [
-    ['top', a],
-    ['right', b],
-    ['bottom', c ?? a],
-    ['left', d ?? b],
-  ];
-}
-
-function margins(declarations: ReadonlyMap<string, string>): Map<Side, string | undefined> {
-  let result = new Map<Side, string | undefined>([
-    ['top', declarations.has('margin-top') ? undefined : '16px'],
-    ['right', undefined],
-    ['bottom', declarations.has('margin-bottom') ? undefined : '16px'],
-    ['left', undefined],
-  ]);
-  for (const [property, declaration] of declarations) {
-    const value = valueOf(declaration);
-    if (property === 'margin') {
-      result = new Map(shorthand(value));
-    } else if (property.startsWith('margin-')) {
-      const side = property.slice('margin-'.length);
-      if (side === 'top' || side === 'right' || side === 'bottom' || side === 'left') {
-        result.set(side, value);
-      }
-    }
-  }
-  return result;
-}
+const defaultMargins: SideValues = new Map([
+  ['top', '16px'],
+  ['right', undefined],
+  ['bottom', '16px'],
+  ['left', undefined],
+]);
 
 const withMargins = memoize((style) => {
-  const declarations = parse(style);
-  for (const [side, value] of margins(declarations)) {
+  const declarations = parseDeclarations(style);
+  for (const [side, value] of resolveSides('margin', declarations, defaultMargins)) {
     const property = `margin-${side}`;
     if (value === undefined) {
       declarations.delete(property);
@@ -75,7 +29,7 @@ const withMargins = memoize((style) => {
       declarations.set(property, `${property}:${value}`);
     }
   }
-  return join(declarations);
+  return joinDeclarations(declarations);
 });
 
 /**
@@ -119,11 +73,7 @@ const withMargins = memoize((style) => {
  * @since 0.1.0
  */
 export function Text<Msg>(h: Pick<Email.Tags<Msg>, 'p'>): Email.Element<Msg, never, 'p'> {
-  return h.p.style({ fontSize: '14px', lineHeight: '24px' }).forward((node) => {
-    const { style, ...attrs } = node.elementAttrs;
-    const written = withMargins(style ?? '');
-    return View.withFields(node, {
-      elementAttrs: { ...attrs, ...(written === undefined ? {} : { style: written }) },
-    });
-  });
+  return h.p
+    .style({ fontSize: '14px', lineHeight: '24px' })
+    .forward((node) => node.attr('style', withMargins(node.elementAttrs.style ?? '')));
 }

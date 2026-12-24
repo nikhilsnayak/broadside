@@ -30,7 +30,7 @@ import * as View from 'effect/ui/View';
 
 import * as EmailHead from './EmailHead.ts';
 import type { CssProperty } from './internal/cssProperty.ts';
-import { merge } from './internal/style.ts';
+import { mergeStyle } from './internal/style.ts';
 
 /**
  * The email host marker. An email is rendered, never mounted, so the marker
@@ -89,19 +89,6 @@ export type Style = { readonly [K in CssProperty]?: StyleValue } & {
  */
 export type ClassToken = string | false | null | undefined;
 
-function joinClassTokens(tokens: ReadonlyArray<ClassToken>): string {
-  return tokens.filter((token): token is string => Boolean(token)).join(' ');
-}
-
-function mergeStyle<B extends View.ElementBuilder<any, any, any, any>>(
-  builder: B,
-  style: Style,
-): B {
-  const current = builder.elementAttrs.style;
-  const next = merge(current, style);
-  return next === current ? builder : builder.attr('style', next);
-}
-
 /**
  * A builder without children, such as `h.img` or `h.hr`. Extends the core
  * builder with `id`, `style` and `class`. `Element` adds children.
@@ -151,7 +138,9 @@ export class VoidElement<
    * @since 0.1.0
    */
   style(style: Style): this {
-    return mergeStyle(this, style);
+    const current = this.elementAttrs.style;
+    const merged = mergeStyle(current, style);
+    return merged === current ? this : this.attr('style', merged);
   }
   /**
    * Appends class tokens to the `class` attribute, skipping `false`, `null`,
@@ -160,12 +149,8 @@ export class VoidElement<
    * @since 0.1.0
    */
   class(...tokens: ReadonlyArray<ClassToken>): this {
-    const added = joinClassTokens(tokens);
-    const current = this.elementAttrs.class;
-    return this.attr(
-      'class',
-      current && added ? `${current} ${added}` : current || added || undefined,
-    );
+    const joined = [this.elementAttrs.class, ...tokens].filter(Boolean).join(' ');
+    return this.attr('class', joined || undefined);
   }
 }
 

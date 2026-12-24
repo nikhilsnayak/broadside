@@ -109,7 +109,7 @@ callers that want one part.
 
 For ordinary templates, the text is what react-email's default `toPlainText` (html-to-text with
 react-email's selectors) gives for the HTML `render` writes, apart from headings and phone links:
-[Differences](#differences-from-react-email). `src/internal/plainText.ts` is a line-by-line port of react-email's in-house `unstableToPlainText` in
+[Differences](#differences-from-react-email). `src/internal/plainText.ts`, with `textBlocks.ts` and `textWriter.ts`, is a port of react-email's in-house `unstableToPlainText` in
 `packages/render/src/shared/utils/`, which approximates html-to-text, walking the rendered tree in
 place of parsed HTML. It puts right where that port differs from html-to-text:
 

@@ -1,7 +1,10 @@
 /**
  * A link styled as a button, padded in Outlook too.
  *
- * Ported from react-email's `Button` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ * Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+ * - react-email: packages/react-email/src/components/button/button.tsx,
+ *   packages/react-email/src/components/button/utils/parse-padding.ts,
+ *   packages/react-email/src/components/button/utils/px-to-pt.ts
  *
  * @stability experimental
  * @since 0.1.0
@@ -9,16 +12,22 @@
 import * as View from 'effect/ui/View';
 
 import type * as Email from '../Email.ts';
-import { join, parse, tokens } from '../internal/style.ts';
+import { clockwise, resolveSides, type Side } from '../internal/boxSides.ts';
+import {
+  type Declarations,
+  joinDeclarations,
+  parseDeclarations,
+} from '../internal/declarations.ts';
 
-type Side = 'top' | 'right' | 'bottom' | 'left';
+const hairSpace = '\u200A';
+const zeroWidthSpace = '\u200B';
 
-const sides: ReadonlyArray<Side> = ['top', 'right', 'bottom', 'left'];
+const maxFontWidth = 5;
 
-function pixels(token: string): number | undefined {
-  const match = /^([\d.]+)(px|pt|em|rem|%)$/u.exec(token);
+function toPixels(length: string): number | undefined {
+  const match = /^([\d.]+)(px|pt|em|rem|%)$/u.exec(length);
   if (match === null) {
-    return /^[+-]?(?:0+(?:\.0+)?|\.0+)$/u.test(token) ? 0 : undefined;
+    return /^[+-]?(?:0+(?:\.0+)?|\.0+)$/u.test(length) ? 0 : undefined;
   }
   const [, digits = '', unit] = match;
   const value = Number.parseFloat(digits);
@@ -39,50 +48,47 @@ function pixels(token: string): number | undefined {
   }
 }
 
-function shorthand(value: string): ReadonlyArray<readonly [Side, number | undefined]> {
-  const [top, right, bottom, left, ...rest] = tokens(value);
-  if (top === undefined || rest.length > 0) {
-    return sides.map((side) => [side, undefined] as const);
-  }
-  return [
-    ['top', pixels(top)],
-    ['right', pixels(right ?? top)],
-    ['bottom', pixels(bottom ?? top)],
-    ['left', pixels(left ?? right ?? top)],
-  ];
+function toPoints(pixels: number): number {
+  return (pixels * 3) / 4;
 }
 
-function padding(declarations: ReadonlyMap<string, string>): Map<Side, number | undefined> {
-  const out = new Map<Side, number | undefined>();
-  for (const [property, declaration] of declarations) {
-    const value = declaration.slice(declaration.indexOf(':') + 1).trim();
-    if (property === 'padding') {
-      for (const [side, length] of shorthand(value)) {
-        out.set(side, length);
-      }
-    } else {
-      const side = sides.find((name) => property === `padding-${name}`);
-      if (side !== undefined) {
-        out.set(side, pixels(value));
-      }
+type Padding = Readonly<Partial<Record<Side, number>>>;
+
+function paddingInPixels(declarations: Declarations): Padding {
+  const padding: Partial<Record<Side, number>> = {};
+  for (const [side, length] of resolveSides('padding', declarations, new Map())) {
+    const pixels = length === undefined ? undefined : toPixels(length);
+    if (pixels !== undefined) {
+      padding[side] = pixels;
     }
   }
-  return out;
+  return padding;
 }
 
-function spaces(width: number): readonly [number, number] {
+function withPaddingLonghands(declarations: Declarations, padding: Padding): string | undefined {
+  const withLonghands = new Map(declarations);
+  for (const side of clockwise) {
+    const pixels = padding[side];
+    if (pixels !== undefined) {
+      const length = pixels === 0 ? '0' : `${pixels}px`;
+      withLonghands.set(`padding-${side}`, `padding-${side}:${length}`);
+    }
+  }
+  return joinDeclarations(withLonghands);
+}
+
+function outlookSpacing(width: number): {
+  readonly fontWidth: number;
+  readonly spaceCount: number;
+} {
   if (width === 0) {
-    return [0, 0];
+    return { fontWidth: 0, spaceCount: 0 };
   }
-  let count = 1;
-  while (width / count / 2 > 5) {
-    count++;
+  let spaceCount = 1;
+  while (width / spaceCount / 2 > maxFontWidth) {
+    spaceCount++;
   }
-  return [width / count / 2, count];
-}
-
-function points(px: number | undefined): number | undefined {
-  return px === undefined ? undefined : (px * 3) / 4;
+  return { fontWidth: width / spaceCount / 2, spaceCount };
 }
 
 /**
@@ -145,32 +151,27 @@ export function Button<Msg>(
     })
     .forward((node) => {
       const { style, target, ...attrs } = node.elementAttrs;
-      const declarations = parse(style);
-      const sizes = padding(declarations);
-      for (const side of sides) {
-        const length = sizes.get(side);
-        if (length !== undefined) {
-          declarations.set(
-            `padding-${side}`,
-            `padding-${side}:${length === 0 ? '0' : `${length}px`}`,
-          );
-        }
-      }
-      const [top = 0, right = 0, bottom = 0, left = 0] = sides.map((side) => sizes.get(side));
-      const [leftWidth, leftCount] = spaces(left);
-      const [rightWidth, rightCount] = spaces(right);
+      const declarations = parseDeclarations(style);
+      const padding = paddingInPixels(declarations);
+      const { bottom, left = 0, right = 0, top = 0 } = padding;
+      const before = outlookSpacing(left);
+      const after = outlookSpacing(right);
       return h.a
-        .attrs({ ...attrs, style: join(declarations), target: target ?? '_blank' })
+        .attrs({
+          ...attrs,
+          style: withPaddingLonghands(declarations, padding),
+          target: target ?? '_blank',
+        })
         .children(
           h.span(
             h.mso(
               h.i
                 .style({
-                  msoFontWidth: `${leftWidth * 100}%`,
-                  msoTextRaise: `${((top + bottom) * 3) / 4}px`,
+                  msoFontWidth: `${before.fontWidth * 100}%`,
+                  msoTextRaise: `${toPoints(top + (bottom ?? 0))}px`,
                 })
                 .attr('hidden', '')
-                .children(' '.repeat(leftCount)),
+                .children(hairSpace.repeat(before.spaceCount)),
             ),
           ),
           h.span
@@ -179,15 +180,15 @@ export function Button<Msg>(
               display: 'inline-block',
               lineHeight: '120%',
               msoPaddingAlt: '0px',
-              msoTextRaise: points(sizes.get('bottom')),
+              msoTextRaise: bottom === undefined ? undefined : toPoints(bottom),
             })
             .children(...View.build(node, []).children),
           h.span(
             h.mso(
               h.i
-                .style({ msoFontWidth: `${rightWidth * 100}%` })
+                .style({ msoFontWidth: `${after.fontWidth * 100}%` })
                 .attr('hidden', '')
-                .children(`${' '.repeat(rightCount)}​`),
+                .children(hairSpace.repeat(after.spaceCount) + zeroWidthSpace),
             ),
           ),
         );

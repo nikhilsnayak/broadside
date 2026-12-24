@@ -1,29 +1,24 @@
 /**
  * A horizontal rule: a thin grey line across the content.
  *
- * Ported from react-email's `Hr` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ * Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+ * - react-email: packages/react-email/src/components/hr/hr.tsx
  *
  * @stability experimental
  * @since 0.1.0
  */
-import * as View from 'effect/ui/View';
-
 import type * as Email from '../Email.ts';
-import { join, parse } from '../internal/style.ts';
+import { parseDeclarations } from '../internal/declarations.ts';
 
 function withBorderColor(style: string): string | undefined {
-  const declarations = parse(style);
+  const declarations = parseDeclarations(style);
   if (declarations.has('border-color')) {
     return style;
   }
-  const out = new Map<string, string>();
-  for (const [property, declaration] of declarations) {
-    if (property === 'border-top') {
-      out.set('border-color', 'border-color:transparent');
-    }
-    out.set(property, declaration);
-  }
-  return join(out);
+  const colored = [...declarations].flatMap(([property, declaration]) =>
+    property === 'border-top' ? ['border-color:transparent', declaration] : [declaration],
+  );
+  return colored.join(';') || undefined;
 }
 
 /**
@@ -69,11 +64,5 @@ export function Hr<Msg>(h: Pick<Email.Tags<Msg>, 'hr'>): Email.VoidElement<Msg, 
       border: 'none',
       borderTop: '1px solid #eaeaea',
     })
-    .forward((node) => {
-      const { style, ...attrs } = node.elementAttrs;
-      const written = withBorderColor(style ?? '');
-      return View.withFields(node, {
-        elementAttrs: { ...attrs, ...(written === undefined ? {} : { style: written }) },
-      });
-    });
+    .forward((node) => node.attr('style', withBorderColor(node.elementAttrs.style ?? '')));
 }

@@ -1,13 +1,12 @@
 /**
  * An image, as a block without a border or outline.
  *
- * Ported from react-email's `Img` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ * Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+ * - react-email: packages/react-email/src/components/img/img.tsx
  *
  * @stability experimental
  * @since 0.1.0
  */
-import * as View from 'effect/ui/View';
-
 import type * as Email from '../Email.ts';
 
 /**
@@ -50,10 +49,7 @@ export function Img<Msg>(h: Pick<Email.Tags<Msg>, 'img'>): Email.VoidElement<Msg
   return h.img
     .style({ display: 'block', outline: 'none', border: 'none', textDecoration: 'none' })
     .forward((node) => {
-      const { alt, height, src, style, width, ...attrs } = node.elementAttrs;
-      const last = Object.entries({ alt: alt ?? '', height, src, style, width }).filter(
-        (entry): entry is [string, string] => entry[1] !== undefined,
-      );
-      return View.withFields(node, { elementAttrs: { ...attrs, ...Object.fromEntries(last) } });
+      const { alt, height, src, style, width } = node.elementAttrs;
+      return node.attrs({ alt: alt ?? '', height, src, style, width });
     });
 }

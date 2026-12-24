@@ -178,7 +178,8 @@ export interface Dir {
  * email's title when no `Head.title` is set. An email has one `<title>`, so a
  * `Head.title` wins over the preview.
  *
- * Ported from react-email's `Preview` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ * Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+ * - react-email: packages/react-email/src/components/preview/preview.tsx
  *
  * @stability experimental
  * @category constructors
@@ -220,7 +221,8 @@ export function preview(
  * Gmail, Yahoo and Outlook on Windows don't load web fonts: they use the
  * fallbacks.
  *
- * Ported from react-email's `Font` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ * Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+ * - react-email: packages/react-email/src/components/font/font.tsx
  *
  * @stability experimental
  * @category constructors
@@ -460,86 +462,63 @@ function slotsOf(head: EmailHead): ReadonlyMap<string, string> {
   return out;
 }
 
+function headOf(entries: ReadonlyArray<Entry>): EmailHead {
+  return {
+    title: undefined,
+    preview: entries.findLast((entry) => entry._tag === 'Preview'),
+    meta: entries.filter((entry) => entry._tag === 'Meta'),
+    fonts: entries.filter((entry) => entry._tag === 'Font'),
+    styles: entries.filter((entry) => entry._tag === 'Style'),
+    html: {
+      lang: entries.findLast((entry) => entry._tag === 'Lang')?.code,
+      dir: entries.findLast((entry) => entry._tag === 'Dir')?.dir,
+    },
+  };
+}
+
+function lastSet<A>(values: ReadonlyArray<A | undefined>): A | undefined {
+  return values.findLast((value) => value !== undefined);
+}
+
+function lastPerIdentity<A extends Meta | Font | Style>(
+  entries: ReadonlyArray<A>,
+  conflicted: ReadonlySet<string>,
+): ReadonlyArray<A> {
+  const byIdentity = new Map(entries.map((entry) => [identity(entry), entry]));
+  for (const slot of conflicted) {
+    byIdentity.delete(slot);
+  }
+  return [...byIdentity.values()];
+}
+
 function combine(
   node: Head.Tree<Entry>,
   children: ReadonlyArray<EmailHead>,
   conflicted: ReadonlySet<string>,
 ): EmailHead {
-  const meta = new Map<string, Meta>();
-  const fonts = new Map<string, Font>();
-  const styles = new Map<string, Style>();
-  let previewEntry: Preview | undefined;
-  let langCode: string | undefined;
-  let dirValue: 'ltr' | 'rtl' | undefined;
-  for (const entry of node.entries) {
-    switch (entry._tag) {
-      case 'Preview': {
-        previewEntry = entry;
-        break;
-      }
-      case 'Font': {
-        fonts.set(identity(entry), entry);
-        break;
-      }
-      case 'Meta': {
-        meta.set(identity(entry), entry);
-        break;
-      }
-      case 'Style': {
-        styles.set(identity(entry), entry);
-        break;
-      }
-      case 'Lang': {
-        langCode = entry.code;
-        break;
-      }
-      case 'Dir': {
-        dirValue = entry.dir;
-        break;
-      }
-      default: {
-        break;
-      }
-    }
-  }
-  let below: string | undefined;
-  for (const child of children) {
-    if (child.title !== undefined) {
-      below = child.title;
-    }
-    if (child.preview !== undefined) {
-      previewEntry = child.preview;
-    }
-    for (const entry of child.meta) {
-      meta.set(identity(entry), entry);
-    }
-    for (const entry of child.fonts) {
-      fonts.set(identity(entry), entry);
-    }
-    for (const entry of child.styles) {
-      styles.set(identity(entry), entry);
-    }
-    if (child.html.lang !== undefined) {
-      langCode = child.html.lang;
-    }
-    if (child.html.dir !== undefined) {
-      dirValue = child.html.dir;
-    }
-  }
-  for (const slot of conflicted) {
-    meta.delete(slot);
-    fonts.delete(slot);
-    styles.delete(slot);
-  }
+  const heads = [headOf(node.entries), ...children];
+  const ifAgreed = <A>(slot: string, value: A): A | undefined =>
+    conflicted.has(slot) ? undefined : value;
   return {
-    title: conflicted.has('title') ? undefined : Head.resolveTitle(node, below),
-    preview: conflicted.has('preview') ? undefined : previewEntry,
-    meta: [...meta.values()],
-    fonts: [...fonts.values()],
-    styles: [...styles.values()],
+    title: conflicted.has('title')
+      ? undefined
+      : Head.resolveTitle(node, lastSet(children.map((child) => child.title))),
+    preview: ifAgreed('preview', lastSet(heads.map((head) => head.preview))),
+    meta: lastPerIdentity(
+      heads.flatMap((head) => head.meta),
+      conflicted,
+    ),
+    fonts: lastPerIdentity(
+      heads.flatMap((head) => head.fonts),
+      conflicted,
+    ),
+    styles: lastPerIdentity(
+      heads.flatMap((head) => head.styles),
+      conflicted,
+    ),
     html: {
-      lang: conflicted.has('lang') ? undefined : langCode,
-      dir: conflicted.has('dir') ? undefined : dirValue,
+      lang: ifAgreed('lang', lastSet(heads.map((head) => head.html.lang))),
+      dir: ifAgreed('dir', lastSet(heads.map((head) => head.html.dir))),
     },
   };
 }

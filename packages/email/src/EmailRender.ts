@@ -31,8 +31,8 @@ import type { Component } from 'effect/ui';
 import * as Renderer from 'effect/ui/Renderer';
 
 import * as Email from './Email.ts';
+import { writeDocument } from './internal/htmlDocument.ts';
 import { plainText as toPlainText } from './internal/plainText.ts';
-import * as serializer from './internal/serializer.ts';
 
 /**
  * A render where an instance failed: its view, its `init` or a Layer it
@@ -98,7 +98,7 @@ export const render = Effect.fnUntraced(function* <
 ): Effect.fn.Return<string, RenderError, R | RP> {
   const rendered = yield* prerender(component, props);
 
-  return serializer.document(rendered.nodes, rendered.head);
+  return writeDocument(rendered.nodes, rendered.head);
 });
 
 /**
@@ -214,7 +214,7 @@ export const renderParts = Effect.fnUntraced(function* <
   const rendered = yield* prerender(component, props);
 
   return {
-    html: serializer.document(rendered.nodes, rendered.head),
+    html: writeDocument(rendered.nodes, rendered.head),
     text: toPlainText(rendered.nodes),
   };
 });

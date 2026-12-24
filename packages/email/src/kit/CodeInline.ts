@@ -1,7 +1,8 @@
 /**
  * Inline code.
  *
- * Ported from react-email's `CodeInline` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ * Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+ * - react-email: packages/react-email/src/components/code-inline/code-inline.tsx
  *
  * @stability experimental
  * @since 0.1.0

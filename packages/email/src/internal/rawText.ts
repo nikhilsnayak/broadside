@@ -1,14 +1,14 @@
-// Ported from effect/ui's `styleText`,
-// MIT License, Copyright (c) 2023 Effectful Technologies Inc.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - Effect: packages/effect/src/ui/html/internal/headAttributes.ts
+// - React: packages/react-dom-bindings/src/server/ReactFizzConfigDOM.js
+
 export function headStyle(css: string): string {
   return css
     .replaceAll(/\r\n?/gu, '\n')
-    .replaceAll('\u0000', '�')
+    .replaceAll('\u0000', '\uFFFD')
     .replaceAll(/<(?=\/[Ss][Tt][Yy][Ll][Ee])/gu, '<\\');
 }
 
-// `style` and `script` are ported from React DOM's server renderer,
-// MIT License, Copyright (c) Meta Platforms, Inc. and affiliates.
 export function style(text: string): string {
   return text.replaceAll(/(?<=<\/?)[Ss](?=[Tt][Yy][Ll][Ee])/gu, (s) =>
     s === 's' ? '\\73 ' : '\\53 ',

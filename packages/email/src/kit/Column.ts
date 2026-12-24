@@ -1,13 +1,12 @@
 /**
  * A column of a `Row`: a table cell.
  *
- * Ported from react-email's `Column` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ * Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+ * - react-email: packages/react-email/src/components/column/column.tsx
  *
  * @stability experimental
  * @since 0.1.0
  */
-import * as View from 'effect/ui/View';
-
 import type * as Email from '../Email.ts';
 
 /**
@@ -43,10 +42,5 @@ import type * as Email from '../Email.ts';
  * @since 0.1.0
  */
 export function Column<Msg>(h: Pick<Email.Tags<Msg>, 'td'>): Email.Element<Msg, never, 'td'> {
-  return h.td.forward((node) => {
-    const { style, ...attrs } = node.elementAttrs;
-    return style === undefined
-      ? node
-      : View.withFields(node, { elementAttrs: { ...attrs, style } });
-  });
+  return h.td.forward((node) => node.attr('style', node.elementAttrs.style));
 }

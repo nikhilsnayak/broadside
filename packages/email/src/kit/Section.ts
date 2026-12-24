@@ -1,7 +1,8 @@
 /**
  * A full-width block of the email: a presentation table with one cell.
  *
- * Ported from react-email's `Section` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ * Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+ * - react-email: packages/react-email/src/components/section/section.tsx
  *
  * @stability experimental
  * @since 0.1.0
@@ -9,7 +10,7 @@
 import * as View from 'effect/ui/View';
 
 import type * as Email from '../Email.ts';
-import { join, parse } from '../internal/style.ts';
+import { splitPadding } from '../internal/declarations.ts';
 
 /**
  * Props for `Section`.
@@ -67,11 +68,7 @@ export function Section<Msg>(
 ): Email.Element<Msg, never, 'table'> {
   return h.table.forward((node) => {
     const { style, ...attrs } = node.elementAttrs;
-    const table = new Map<string, string>();
-    const cell = new Map<string, string>();
-    for (const [property, declaration] of parse(style)) {
-      (property.startsWith('padding') ? cell : table).set(property, declaration);
-    }
+    const { cellStyle, tableStyle } = splitPadding(style);
     return h.table
       .attrs({
         align: 'center',
@@ -81,13 +78,13 @@ export function Section<Msg>(
         cellSpacing: '0',
         role: 'presentation',
         ...attrs,
-        style: join(table),
+        style: tableStyle,
       })
       .children(
         h.tbody(
           h.tr(
             h.td
-              .attrs({ class: options.props?.tdClassName, style: join(cell) })
+              .attrs({ class: options.props?.tdClassName, style: cellStyle })
               .children(...View.build(node, []).children),
           ),
         ),

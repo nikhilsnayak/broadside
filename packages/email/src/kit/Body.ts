@@ -1,7 +1,9 @@
 /**
  * The email's `<body>`, with its content in a full-width table cell.
  *
- * Ported from react-email's `Body` component, MIT License, Copyright 2024 Plus Five Five, Inc.
+ * Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+ * - react-email: packages/react-email/src/components/body/body.tsx,
+ *   packages/react-email/src/components/body/margin-properties.ts
  *
  * @stability experimental
  * @since 0.1.0
@@ -9,9 +11,11 @@
 import * as View from 'effect/ui/View';
 
 import type * as Email from '../Email.ts';
-import { join, parse } from '../internal/style.ts';
+import { parseDeclarations } from '../internal/declarations.ts';
 
-const spacing = ['margin', 'padding'].flatMap((side) => [
+const backgroundProperties = ['background', 'background-color'];
+
+const spacingProperties = ['margin', 'padding'].flatMap((side) => [
   side,
   `${side}-top`,
   `${side}-bottom`,
@@ -60,22 +64,16 @@ export function Body<Msg>(
 ): Email.Element<Msg, never, 'body'> {
   return h.body.forward((node) => {
     const { style, ...attrs } = node.elementAttrs;
-    const declarations = parse(style);
-    const kept = new Map<string, string>();
-    for (const property of ['background', 'background-color']) {
-      const declaration = declarations.get(property);
-      if (declaration !== undefined) {
-        kept.set(property, declaration);
-      }
-    }
-    for (const property of spacing) {
-      if (declarations.has(property)) {
-        kept.set(property, `${property}:0`);
-      }
-    }
+    const declarations = parseDeclarations(style);
+    const bodyStyle = [
+      ...backgroundProperties.flatMap((property) => declarations.get(property) ?? []),
+      ...spacingProperties
+        .filter((property) => declarations.has(property))
+        .map((property) => `${property}:0`),
+    ].join(';');
     const dir = attrs.dir ?? 'ltr';
     const lang = attrs.lang ?? 'en';
-    return h.body.attrs({ ...attrs, dir, lang, style: join(kept) }).children(
+    return h.body.attrs({ ...attrs, dir, lang, style: bodyStyle || undefined }).children(
       h.table
         .attrs({
           border: '0',
