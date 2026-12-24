@@ -76,7 +76,18 @@ export interface TableProps<Cols extends Columns, Rows> {
   readonly cellStyle?: Pdf.Style | undefined;
 }
 
-const items = { center: 'center', right: 'flex-end' } as const;
+const contentAlignment = {
+  left: {},
+  center: { alignItems: 'center' },
+  right: { alignItems: 'flex-end' },
+} as const;
+
+function columnStyle({ width, flex, align }: Column): Pdf.Style {
+  return {
+    ...(width === undefined ? { flex: flex ?? 1 } : { width }),
+    ...(align === undefined ? {} : { textAlign: align }),
+  };
+}
 
 /**
  * A table: a `view` of rows, each a row of cells sized and aligned by its
@@ -134,16 +145,15 @@ export function Table<
 ): Pdf.Element<Msg, View.Requirements<Rows[number][number]>, 'view'> {
   const { columns, rows, headerStyle, rowStyle, cellStyle } = options.props;
   const cell = (column: Column, content: TableCell<Msg, unknown>) =>
-    h.view
-      .style({
-        ...(column.width === undefined ? { flex: column.flex ?? 1 } : { width: column.width }),
-        ...(column.align === undefined ? {} : { textAlign: column.align }),
-        ...(typeof content === 'string' || column.align === undefined || column.align === 'left'
-          ? {}
-          : { alignItems: items[column.align] }),
-        ...cellStyle,
-      })
-      .children(typeof content === 'string' ? h.text(content) : content);
+    typeof content === 'string'
+      ? h.view.style({ ...columnStyle(column), ...cellStyle }).children(h.text(content))
+      : h.view
+          .style({
+            ...columnStyle(column),
+            ...contentAlignment[column.align ?? 'left'],
+            ...cellStyle,
+          })
+          .children(content);
   const header = columns.some((column) => column.header !== undefined)
     ? h.view
         .props({ fixed: true })
