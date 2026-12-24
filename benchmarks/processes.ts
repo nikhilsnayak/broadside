@@ -2,8 +2,8 @@ import * as Effect from 'effect/Effect';
 import * as ChildProcess from 'effect/process/ChildProcess';
 import * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner';
 
-export const warmup = { renders: 20, milliseconds: 1000 };
-export const samples = 50;
+const warmup = { renders: 20, milliseconds: 1000 };
+const samples = 50;
 
 function cold(file: string) {
   return `

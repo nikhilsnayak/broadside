@@ -1,32 +1,11 @@
+import type { Comparison, Results } from './results.ts';
 import { type Spread, verdict } from './stats.ts';
 
-export interface Comparison {
-  readonly measure: string;
-  readonly original: string;
-  readonly unit: 'ms' | 'kB';
-  readonly broadside: Spread;
-  readonly against: Spread;
-}
-
-export interface Results {
-  readonly date: string;
-  readonly machine: string;
-  readonly load: { readonly start: number; readonly peak: number };
-  readonly warmRender: ReadonlyArray<Comparison>;
-  readonly coldStart: {
-    readonly baseline: Spread;
-    readonly added: ReadonlyArray<Comparison & { readonly total: Spread }>;
-  };
-  readonly bundleSize: {
-    readonly gzipped: ReadonlyArray<Comparison>;
-    readonly minified: ReadonlyArray<Comparison>;
-  };
-}
-
 function value(unit: Comparison['unit'], amount: number) {
-  return unit === 'kB'
-    ? `${amount.toFixed(1)} kB`
-    : `${amount < 10 ? amount.toFixed(2) : amount.toFixed(0)} ms`;
+  if (unit === 'kB') {
+    return `${amount.toFixed(1)} kB`;
+  }
+  return `${amount.toFixed(amount < 10 ? 2 : 0)} ms`;
 }
 
 function ranged(unit: Comparison['unit'], { median, low, high }: Spread) {
@@ -35,20 +14,15 @@ function ranged(unit: Comparison['unit'], { median, low, high }: Spread) {
     : `${value(unit, median)} (${value(unit, low).replace(/ \w+$/u, '')}–${value(unit, high)})`;
 }
 
-function better(unit: Comparison['unit']) {
-  return unit === 'kB' ? 'smaller' : 'faster';
-}
-function worse(unit: Comparison['unit']) {
-  return unit === 'kB' ? 'larger' : 'slower';
-}
-
 function outcome({ unit, broadside, against }: Comparison) {
-  const result = verdict(broadside, against);
-  return result === 'tie'
-    ? 'tie'
-    : result === 'faster'
-      ? `${(against.median / broadside.median).toFixed(1)}× ${better(unit)}`
-      : `${(broadside.median / against.median).toFixed(1)}× ${worse(unit)}`;
+  switch (verdict(broadside, against)) {
+    case 'tie':
+      return 'tie';
+    case 'faster':
+      return `${(against.median / broadside.median).toFixed(1)}× ${unit === 'kB' ? 'smaller' : 'faster'}`;
+    case 'slower':
+      return `${(broadside.median / against.median).toFixed(1)}× ${unit === 'kB' ? 'larger' : 'slower'}`;
+  }
 }
 
 function table(head: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>) {
@@ -60,16 +34,21 @@ const packages = [
   { title: 'PDF', original: 'react-pdf' },
 ] as const;
 
+function comparedWith<A extends Comparison>(original: string, comparisons: ReadonlyArray<A>) {
+  return comparisons.filter((comparison) => comparison.original === original);
+}
+
 function summaryOf(results: Results, original: string) {
-  const of = <A extends Comparison>(comparisons: ReadonlyArray<A>) =>
-    comparisons.filter((comparison) => comparison.original === original);
   const rows = [
-    ...of(results.warmRender).map((comparison) => ({
+    ...comparedWith(original, results.warmRender).map((comparison) => ({
       comparison,
       label: `Warm render · ${comparison.measure}`,
     })),
-    ...of(results.coldStart.added).map((comparison) => ({ comparison, label: 'Cold start ¹' })),
-    ...of(results.bundleSize.gzipped).map((comparison) => ({
+    ...comparedWith(original, results.coldStart.added).map((comparison) => ({
+      comparison,
+      label: 'Cold start ¹',
+    })),
+    ...comparedWith(original, results.bundleSize.gzipped).map((comparison) => ({
       comparison,
       label: 'Bundle, gzipped',
     })),
@@ -86,21 +65,19 @@ function summaryOf(results: Results, original: string) {
 }
 
 function detailsOf(results: Results, original: string) {
-  const of = <A extends Comparison>(comparisons: ReadonlyArray<A>) =>
-    comparisons.filter((comparison) => comparison.original === original);
   return table(
     ['Measure', 'Broadside', original],
     [
-      ...of(results.warmRender).map((comparison) => [
+      ...comparedWith(original, results.warmRender).map((comparison) => [
         `Warm render · ${comparison.measure}`,
         ranged('ms', comparison.broadside),
         ranged('ms', comparison.against),
       ]),
-      ...of(results.coldStart.added).flatMap((comparison) => [
+      ...comparedWith(original, results.coldStart.added).flatMap((comparison) => [
         ['Cold start, in total', ranged('ms', comparison.total), ranged('ms', comparison.against)],
         ['Cold start, over effect/ui', ranged('ms', comparison.broadside), ''],
       ]),
-      ...of(results.bundleSize.minified).map((comparison) => [
+      ...comparedWith(original, results.bundleSize.minified).map((comparison) => [
         'Bundle, minified',
         ranged('kB', comparison.broadside),
         ranged('kB', comparison.against),

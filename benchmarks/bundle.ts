@@ -1,7 +1,7 @@
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import * as Effect from 'effect/Effect';
-import { build, type InlineConfig, type Plugin, type Rolldown } from 'vite-plus';
+import { build, type InlineConfig, type Plugin } from 'vite-plus';
 
 const root = fileURLToPath(new URL('./', import.meta.url));
 
@@ -62,17 +62,6 @@ export function browserBundle(file: string) {
       },
     }),
   ).pipe(Effect.flatMap(outputOf));
-}
-
-export function loaded(
-  output: ReadonlyArray<Rolldown.OutputChunk | Rolldown.OutputAsset>,
-  lazy: ReadonlyArray<string>,
-) {
-  return output.filter(
-    (file) =>
-      file.type === 'asset' ||
-      !file.moduleIds.every((id) => lazy.some((path) => id.includes(`/node_modules/${path}`))),
-  );
 }
 
 export function nodeBundles(files: ReadonlyArray<string>) {

@@ -27,9 +27,8 @@ export function exactly(value: number): Spread {
 }
 
 export function verdict(broadside: Spread, original: Spread): Verdict {
-  return broadside.median > original.median
-    ? 'slower'
-    : broadside.high < original.low
-      ? 'faster'
-      : 'tie';
+  if (broadside.median > original.median) {
+    return 'slower';
+  }
+  return broadside.high < original.low ? 'faster' : 'tie';
 }
