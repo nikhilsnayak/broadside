@@ -1,8 +1,5 @@
-// Ported from react-pdf's color parsing (packages/stylesheet/src/utils/colors.ts,
-// packages/render/src/utils/parseColor.ts), MIT License, Copyright (c) 2017-present Diego
-// Muracciole; color-string, MIT License, Copyright (c) 2011 Heather Arthur; color-name, MIT
-// License, Copyright (c) 2015 Dmitry Ivanov; and hsl-to-hex and hsl-to-rgb-for-reals by David
-// Mark Clements, ISC License.
+// Copied from, with licenses in THIRD_PARTY_NOTICES.md:
+// - color-name: index.js
 
 export const namedColors: Readonly<Record<string, readonly [number, number, number]>> = {
   aliceblue: [240, 248, 255],

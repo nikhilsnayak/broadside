@@ -1,356 +1,289 @@
-// Link substitution and link styles ported from react-pdf's layout
-// (packages/layout/src/steps/resolveLinkSubstitution, steps/resolveStyles), MIT License,
-// Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/layout/src/steps/resolveLinkSubstitution.ts,
+//   packages/layout/src/steps/resolveStyles.ts
 
 import type { Renderer } from 'effect/ui';
 
 import type {
-  Style,
-  Bookmark,
-  PlacementProps,
-  ViewProps,
-  TextProps,
-  ImageProps,
   ImageBackgroundProps,
+  ImageProps,
   LinkProps,
+  Style,
+  TextProps,
+  ViewProps,
 } from '../../Pdf.ts';
+import {
+  bookmarkOf,
+  metaOf,
+  placementOf,
+  propsWithSrc,
+  styleOf,
+  withArticle,
+  type Element,
+} from './elementProps.ts';
 import type {
-  NodeMeta,
-  OutlineEntry,
-  Link,
-  Placement,
   Content,
-  Phrase,
+  ImageNode,
   ImageSrc,
   InlineImage,
+  Node,
+  OutlineEntry,
+  Page,
+  Phrase,
   Span,
   TextNode,
-  ViewNode,
-  Node,
-  ImageNode,
-  Page,
   Tree,
+  ViewNode,
 } from './nodes.ts';
+
+type ServerNodes = ReadonlyArray<Renderer.ServerNode>;
 
 type Leaf = Exclude<Renderer.ServerNode, { readonly _tag: 'Range' }>;
 
-type Element = Extract<Leaf, { readonly _tag: 'Element' }>;
-
-const none: NodeMeta = { debug: false, id: undefined, link: undefined, bookmark: undefined };
-
 const linkStyle: Style = { color: 'blue', textDecoration: 'underline' };
 
-function withArticle(noun: string) {
-  return /^[aeiou]/iu.test(noun) ? `An ${noun}` : `A ${noun}`;
-}
+const defaultMinimumLines = 2;
 
-function styleOf(node: Element) {
-  return node.props.style as Style | undefined;
-}
-
-function bookmarkOf(node: Element, parent: OutlineEntry | undefined): OutlineEntry | undefined {
-  const bookmark = node.props.bookmark as Bookmark | false | null | undefined;
-  if (bookmark === undefined || bookmark === null || bookmark === false) {
-    return undefined;
-  }
-  if (typeof bookmark !== 'object' || typeof bookmark.title !== 'string') {
-    throw new Error('A bookmark needs a title');
-  }
-  if (bookmark.fit === true) {
-    for (const key of ['top', 'left', 'zoom'] as const) {
-      if (bookmark[key] !== undefined) {
-        throw new Error(`A bookmark that fits the page can't set ${key}`);
-      }
-    }
+export function readTree(nodes: ServerNodes): Tree<ImageSrc> {
+  const [document, ...rest] = elementsOf(nodes, 'template');
+  if (document === undefined || rest.length > 0 || document.tag !== 'document') {
+    throw new Error('A PDF template renders one document element');
   }
   return {
-    title: bookmark.title,
-    expanded: bookmark.expanded === true,
-    target:
-      bookmark.fit === true
-        ? { _tag: 'Fit' }
-        : { _tag: 'Point', top: bookmark.top, left: bookmark.left, zoom: bookmark.zoom ?? 0 },
-    parent,
+    props: document.props,
+    pages: elementsOf(document.children, 'document').map(readPage),
   };
 }
 
-function metaOf(node: Element, bookmark: OutlineEntry | undefined, link?: Link): NodeMeta {
-  return {
-    debug: Boolean(node.props.debug),
-    id: node.props.id as string | undefined,
-    link,
-    bookmark,
-  };
-}
-
-const flowing: Placement = { _tag: 'Flowing', break: false, wrap: true, minPresenceAhead: 0 };
-
-function placementOf(node: Element, wraps = true): Placement {
-  const props = node.props as PlacementProps;
-  if (props.fixed === true) {
-    for (const key of ['break', 'wrap', 'minPresenceAhead'] as const) {
-      if (props[key] !== undefined) {
-        throw new Error(`A fixed ${node.tag} can't set ${key}`);
-      }
-    }
-    return { _tag: 'Fixed' };
+function readPage(element: Element): Page<ImageSrc> {
+  if (element.tag !== 'page') {
+    throw new Error(`A document holds page elements, not ${element.tag}`);
   }
+  const bookmark = bookmarkOf(element, undefined);
   return {
-    _tag: 'Flowing',
-    break: props.break === true,
-    wrap: wraps && props.wrap !== false,
-    minPresenceAhead: props.minPresenceAhead ?? 0,
+    props: element.props,
+    style: styleOf(element),
+    meta: metaOf(element, bookmark),
+    children: nodesOf(element.children, 'page', bookmark),
   };
 }
 
-function contentOf<A>(
-  node: Element,
+export function nodesOf(
+  nodes: ServerNodes,
+  parent: string,
   enclosing: OutlineEntry | undefined,
-  of: (nodes: ReadonlyArray<Renderer.ServerNode>) => ReadonlyArray<A>,
-): Content<A> {
-  const { render } = node.props as ViewProps | TextProps;
+): ReadonlyArray<Node<ImageSrc>> {
+  return elementsOf(nodes, parent).map((element) => {
+    switch (element.tag) {
+      case 'text':
+        return readText(element, enclosing);
+      case 'view':
+        return readView(element, enclosing, undefined);
+      case 'imageBackground':
+        return readView(element, enclosing, propsWithSrc<ImageBackgroundProps>(element).src);
+      case 'link':
+        return readLink(element, enclosing);
+      case 'image':
+        return readImage(element, enclosing);
+      default:
+        throw new Error(
+          `${withArticle(parent)} holds view, text, link, image and imageBackground elements, not ${element.tag}`,
+        );
+    }
+  });
+}
+
+function readView(
+  element: Element,
+  enclosing: OutlineEntry | undefined,
+  background: ImageSrc | undefined,
+): ViewNode<ImageSrc> {
+  const bookmark = bookmarkOf(element, enclosing);
+  const childBookmark = bookmark ?? enclosing;
+  return {
+    _tag: 'View',
+    style: styleOf(element),
+    meta: metaOf(element, bookmark),
+    placement: placementOf(element),
+    background,
+    content: contentOf(element, childBookmark, () =>
+      nodesOf(element.children, element.tag, childBookmark),
+    ),
+  };
+}
+
+function readText(element: Element, enclosing: OutlineEntry | undefined): TextNode<ImageSrc> {
+  const { hyphenationCallback, hyphenationPenalty, orphans, widows } = element.props as TextProps;
+  const bookmark = bookmarkOf(element, enclosing);
+  const childBookmark = bookmark ?? enclosing;
+  return {
+    _tag: 'Text',
+    style: styleOf(element),
+    hyphenation: { hyphenationCallback, hyphenationPenalty },
+    meta: metaOf(element, bookmark),
+    placement: placementOf(element),
+    lineBreaks: {
+      orphans: orphans || defaultMinimumLines,
+      widows: widows || defaultMinimumLines,
+    },
+    content: contentOf(element, childBookmark, () =>
+      phrasesOf(element.children, 'text', childBookmark),
+    ),
+  };
+}
+
+function contentOf<Child>(
+  element: Element,
+  childBookmark: OutlineEntry | undefined,
+  readChildren: () => ReadonlyArray<Child>,
+): Content<Child> {
+  const { render } = element.props as ViewProps | TextProps;
   if (render === undefined) {
-    return { _tag: 'Children', children: of(node.children) };
+    return { _tag: 'Children', children: readChildren() };
   }
-  if (node.children.length > 0) {
-    throw new Error(`${withArticle(node.tag)} with render holds no children`);
+  if (element.children.length > 0) {
+    throw new Error(`${withArticle(element.tag)} with render holds no children`);
   }
-  return { _tag: 'Render', dynamic: { render, parent: enclosing } };
+  return { _tag: 'Render', dynamic: { render, parent: childBookmark } };
 }
 
-export function childNodes(nodes: ReadonlyArray<Renderer.ServerNode>) {
-  return flat(nodes).flatMap((node) => (node._tag === 'Element' ? node.children : []));
+function readImage(element: Element, enclosing: OutlineEntry | undefined): ImageNode<ImageSrc> {
+  return {
+    _tag: 'Image',
+    style: styleOf(element),
+    meta: metaOf(element, bookmarkOf(element, enclosing)),
+    placement: placementOf(element),
+    image: imageSrcOf(element),
+  };
 }
 
-function flat(nodes: ReadonlyArray<Renderer.ServerNode>): ReadonlyArray<Leaf> {
-  return nodes.flatMap((node) => (node._tag === 'Range' ? flat(node.children) : [node]));
+function imageSrcOf(element: Element) {
+  if (element.children.length > 0) {
+    throw new Error('An image holds no children');
+  }
+  return propsWithSrc<ImageProps>(element).src;
 }
 
-function elements(nodes: ReadonlyArray<Leaf>, parent: string): ReadonlyArray<Element> {
-  return nodes.map((node) => {
-    if (node._tag === 'Text') {
+function readLink(element: Element, enclosing: OutlineEntry | undefined): ViewNode<ImageSrc> {
+  const { src, hitSlop } = propsWithSrc<LinkProps>(element);
+  const bookmark = bookmarkOf(element, enclosing);
+  const childBookmark = bookmark ?? enclosing;
+  return {
+    _tag: 'View',
+    style: { ...linkStyle, ...styleOf(element) },
+    meta: metaOf(element, bookmark, { target: src || undefined, hitSlop }),
+    placement: placementOf(element),
+    background: undefined,
+    content: {
+      _tag: 'Children',
+      children: isTextLink(element)
+        ? [plainText(phrasesOf(element.children, 'link', childBookmark))]
+        : nodesOf(element.children, 'link', childBookmark),
+    },
+  };
+}
+
+function isTextLink(link: Element) {
+  const leaves = leavesOf(link.children);
+  const isString = (leaf: Leaf) => leaf._tag === 'Text';
+  const isTextElement = (leaf: Leaf) => leaf._tag === 'Element' && leaf.tag === 'text';
+  return (
+    leaves.length === 0 ||
+    (leaves.some(isString) && leaves.every((leaf) => isString(leaf) || isTextElement(leaf)))
+  );
+}
+
+function plainText(phrases: ReadonlyArray<Phrase<ImageSrc>>): TextNode<ImageSrc> {
+  return {
+    _tag: 'Text',
+    style: undefined,
+    hyphenation: {},
+    meta: { debug: false, id: undefined, link: undefined, bookmark: undefined },
+    placement: { _tag: 'Flowing', break: false, wrap: true, minPresenceAhead: 0 },
+    lineBreaks: { orphans: defaultMinimumLines, widows: defaultMinimumLines },
+    content: { _tag: 'Children', children: phrases },
+  };
+}
+
+export function phrasesOf(
+  nodes: ServerNodes,
+  parent: string,
+  enclosing: OutlineEntry | undefined,
+): ReadonlyArray<Phrase<ImageSrc>> {
+  return leavesOf(nodes).map((leaf) => {
+    if (leaf._tag === 'Text') {
+      return leaf.text;
+    }
+    switch (leaf.tag) {
+      case 'text':
+        return readSpan(leaf, enclosing);
+      case 'link':
+        return readInlineLink(leaf, enclosing);
+      case 'image':
+        return readInlineImage(leaf, enclosing);
+      default:
+        throw new Error(
+          `${withArticle(parent)} holds strings, text, link and image elements, not ${leaf.tag}`,
+        );
+    }
+  });
+}
+
+function readSpan(element: Element, enclosing: OutlineEntry | undefined): Span<ImageSrc> {
+  if ((element.props as TextProps).render !== undefined) {
+    throw new Error("A nested text can't have render");
+  }
+  const bookmark = bookmarkOf(element, enclosing);
+  return {
+    _tag: 'Span',
+    style: styleOf(element),
+    link: undefined,
+    bookmark,
+    children: phrasesOf(element.children, 'text', bookmark ?? enclosing),
+  };
+}
+
+function readInlineLink(element: Element, enclosing: OutlineEntry | undefined): Span<ImageSrc> {
+  const { src } = propsWithSrc<LinkProps>(element);
+  const bookmark = bookmarkOf(element, enclosing);
+  return {
+    _tag: 'Span',
+    style: { ...linkStyle, ...styleOf(element) },
+    link: { target: src || undefined, hitSlop: undefined },
+    bookmark,
+    children: phrasesOf(element.children, 'link inside a text', bookmark ?? enclosing),
+  };
+}
+
+function readInlineImage(
+  element: Element,
+  enclosing: OutlineEntry | undefined,
+): InlineImage<ImageSrc> {
+  return {
+    _tag: 'Image',
+    style: styleOf(element),
+    bookmark: bookmarkOf(element, enclosing),
+    image: imageSrcOf(element),
+  };
+}
+
+export function childNodes(nodes: ServerNodes) {
+  return leavesOf(nodes).flatMap((leaf) => (leaf._tag === 'Element' ? leaf.children : []));
+}
+
+function elementsOf(nodes: ServerNodes, parent: string): ReadonlyArray<Element> {
+  return leavesOf(nodes).map((leaf) => {
+    if (leaf._tag === 'Text') {
       throw new Error(
         parent === 'link'
           ? 'A link holds strings only alongside text elements'
           : 'Text must be inside a text or link element',
       );
     }
-    return node;
+    return leaf;
   });
 }
 
-function expect(tag: string, node: Element, parent: string) {
-  if (node.tag !== tag) {
-    throw new Error(`${withArticle(parent)} holds ${tag} elements, not ${node.tag}`);
-  }
-  return node;
-}
-
-export function phrasesOf(
-  nodes: ReadonlyArray<Renderer.ServerNode>,
-  parent: string,
-  enclosing: OutlineEntry | undefined,
-): ReadonlyArray<Phrase<ImageSrc>> {
-  return flat(nodes).map((node) => {
-    if (node._tag === 'Text') {
-      return node.text;
-    }
-    switch (node.tag) {
-      case 'text':
-        return span(node, enclosing);
-      case 'link':
-        return inlineLink(node, enclosing);
-      case 'image':
-        return inlineImage(node, enclosing);
-      default:
-        throw new Error(
-          `${withArticle(parent)} holds strings, text, link and image elements, not ${node.tag}`,
-        );
-    }
-  });
-}
-
-function propsOf<Props extends ImageProps | ImageBackgroundProps | LinkProps>(
-  node: Element,
-): Props {
-  const props = node.props as Partial<Props>;
-  if (props.src === undefined) {
-    throw new Error(`${withArticle(node.tag)} needs a src`);
-  }
-  return props as Props;
-}
-
-function sourceOf(node: Element): ImageSrc {
-  if (node.children.length > 0) {
-    throw new Error('An image holds no children');
-  }
-  return propsOf<ImageProps>(node).src;
-}
-
-function inlineImage(node: Element, enclosing: OutlineEntry | undefined): InlineImage<ImageSrc> {
-  return {
-    _tag: 'Image',
-    style: styleOf(node),
-    bookmark: bookmarkOf(node, enclosing),
-    image: sourceOf(node),
-  };
-}
-
-function span(node: Element, enclosing: OutlineEntry | undefined): Span<ImageSrc> {
-  if ((node.props as TextProps).render !== undefined) {
-    throw new Error("A nested text can't have render");
-  }
-  const bookmark = bookmarkOf(node, enclosing);
-  return {
-    _tag: 'Span',
-    style: styleOf(node),
-    link: undefined,
-    bookmark,
-    children: phrasesOf(node.children, 'text', bookmark ?? enclosing),
-  };
-}
-
-function text(node: Element, enclosing: OutlineEntry | undefined): TextNode<ImageSrc> {
-  const { hyphenationCallback, hyphenationPenalty, orphans, widows } = node.props as TextProps;
-  const bookmark = bookmarkOf(node, enclosing);
-  const inner = bookmark ?? enclosing;
-  return {
-    _tag: 'Text',
-    style: styleOf(node),
-    hyphenation: { hyphenationCallback, hyphenationPenalty },
-    meta: metaOf(node, bookmark),
-    placement: placementOf(node),
-    lineBreaks: { orphans: orphans || 2, widows: widows || 2 },
-    content: contentOf(node, inner, (nodes) => phrasesOf(nodes, 'text', inner)),
-  };
-}
-
-function inlineLink(node: Element, enclosing: OutlineEntry | undefined): Span<ImageSrc> {
-  const { src } = propsOf<LinkProps>(node);
-  const bookmark = bookmarkOf(node, enclosing);
-  return {
-    _tag: 'Span',
-    style: { ...linkStyle, ...styleOf(node) },
-    link: { target: src || undefined, hitSlop: undefined },
-    bookmark,
-    children: phrasesOf(node.children, 'link inside a text', bookmark ?? enclosing),
-  };
-}
-
-function isText(node: Leaf) {
-  return node._tag === 'Element' && node.tag === 'text';
-}
-
-function link(node: Element, enclosing: OutlineEntry | undefined): ViewNode<ImageSrc> {
-  const { src, hitSlop } = propsOf<LinkProps>(node);
-  const bookmark = bookmarkOf(node, enclosing);
-  const inner = bookmark ?? enclosing;
-  const nodes = flat(node.children);
-  const wraps =
-    nodes.every((each) => each._tag === 'Text') ||
-    (!nodes.every(isText) && nodes.every((each) => each._tag === 'Text' || isText(each)));
-  return {
-    _tag: 'View',
-    style: { ...linkStyle, ...styleOf(node) },
-    meta: metaOf(node, bookmark, { target: src || undefined, hitSlop }),
-    placement: placementOf(node),
-    background: undefined,
-    content: {
-      _tag: 'Children',
-      children: wraps
-        ? [
-            {
-              _tag: 'Text',
-              style: undefined,
-              hyphenation: {},
-              meta: none,
-              placement: flowing,
-              lineBreaks: { orphans: 2, widows: 2 },
-              content: { _tag: 'Children', children: phrasesOf(nodes, 'link', inner) },
-            },
-          ]
-        : elements(nodes, 'link').map((each) => nodeOf(each, 'link', inner)),
-    },
-  };
-}
-
-export function nodeOf(
-  node: Element,
-  parent: string,
-  enclosing: OutlineEntry | undefined,
-): Node<ImageSrc> {
-  switch (node.tag) {
-    case 'text':
-      return text(node, enclosing);
-    case 'view':
-      return view(node, enclosing, undefined);
-    case 'imageBackground':
-      return view(node, enclosing, propsOf<ImageBackgroundProps>(node).src);
-    case 'link':
-      return link(node, enclosing);
-    case 'image':
-      return image(node, enclosing);
-    default:
-      throw new Error(
-        `${withArticle(parent)} holds view, text, link, image and imageBackground elements, not ${node.tag}`,
-      );
-  }
-}
-
-export function nodesOf(
-  nodes: ReadonlyArray<Renderer.ServerNode>,
-  parent: string,
-  enclosing: OutlineEntry | undefined,
-) {
-  return elements(flat(nodes), parent).map((each) => nodeOf(each, parent, enclosing));
-}
-
-function image(node: Element, enclosing: OutlineEntry | undefined): ImageNode<ImageSrc> {
-  return {
-    _tag: 'Image',
-    style: styleOf(node),
-    meta: metaOf(node, bookmarkOf(node, enclosing)),
-    placement: placementOf(node, false),
-    image: sourceOf(node),
-  };
-}
-
-function view(
-  node: Element,
-  enclosing: OutlineEntry | undefined,
-  background: ImageSrc | undefined,
-): ViewNode<ImageSrc> {
-  const bookmark = bookmarkOf(node, enclosing);
-  const inner = bookmark ?? enclosing;
-  return {
-    _tag: 'View',
-    style: styleOf(node),
-    meta: metaOf(node, bookmark),
-    placement: placementOf(node),
-    background,
-    content: contentOf(node, inner, (nodes) => nodesOf(nodes, node.tag, inner)),
-  };
-}
-
-export function page(node: Element): Page<ImageSrc> {
-  const bookmark = bookmarkOf(node, undefined);
-  return {
-    props: node.props,
-    style: styleOf(node),
-    meta: metaOf(node, bookmark),
-    children: nodesOf(node.children, 'page', bookmark),
-  };
-}
-
-export function readTree(nodes: ReadonlyArray<Renderer.ServerNode>): Tree<ImageSrc> {
-  const [document, ...rest] = elements(flat(nodes), 'template');
-  if (document === undefined || rest.length > 0 || document.tag !== 'document') {
-    throw new Error('A PDF template renders one document element');
-  }
-  return {
-    props: document.props,
-    pages: elements(flat(document.children), 'document').map((each) =>
-      page(expect('page', each, 'document')),
-    ),
-  };
+function leavesOf(nodes: ServerNodes): ReadonlyArray<Leaf> {
+  return nodes.flatMap((node) => (node._tag === 'Range' ? leavesOf(node.children) : [node]));
 }

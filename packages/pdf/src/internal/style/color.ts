@@ -1,50 +1,152 @@
-// Ported from react-pdf's color parsing (packages/stylesheet/src/utils/colors.ts,
-// packages/render/src/utils/parseColor.ts), MIT License, Copyright (c) 2017-present Diego
-// Muracciole; color-string, MIT License, Copyright (c) 2011 Heather Arthur; color-name, MIT
-// License, Copyright (c) 2015 Dmitry Ivanov; and hsl-to-hex and hsl-to-rgb-for-reals by David
-// Mark Clements, ISC License.
-// Ported from react-pdf's stylesheet (packages/stylesheet/src: resolve, utils/units,
-// utils/offsetKeyword, utils/castFloat) and its `parseFloat` and `matchPercent` helpers
-// (packages/fns), MIT License, Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/render/src/utils/parseColor.ts, packages/stylesheet/src/utils/colors.ts
+// - color-string: index.js
+// - hsl-to-hex: index.js
+// - hsl-to-rgb-for-reals: converter.js
 
 import { namedColors } from './namedColors.ts';
 
+type Rgb = readonly [red: number, green: number, blue: number];
+
 export interface Color {
-  readonly rgb: readonly [red: number, green: number, blue: number];
+  readonly rgb: Rgb;
   readonly opacity: number;
 }
 
 export const black: Color = { rgb: [0, 0, 0], opacity: 1 };
 
-function clamp(value: number, min: number, max: number) {
-  return Math.min(Math.max(min, value), max);
+const transparent: Color = { rgb: [0, 0, 0], opacity: 0 };
+
+export function parseColor(value: string): Color {
+  return parseNotation(value.trim()) ?? black;
 }
 
-const number = String.raw`([+-]?(?:\d*\.)?\d+(?:e\d+)?)`;
+export function colorOf(value: string) {
+  return value.trim() === '' ? undefined : parseColor(value);
+}
+
+function parseNotation(text: string): Color | undefined {
+  if (/^rgba?\(/iu.test(text)) {
+    return parseRgbNumbers(text) ?? parseRgbPercents(text);
+  }
+  if (/^hsla?\(/iu.test(text)) {
+    return parseHsl(text);
+  }
+  if (/^hwb/iu.test(text)) {
+    return parseHwb(text);
+  }
+  if (text.startsWith('#')) {
+    return parseHex(text.slice(1));
+  }
+  return parseName(text.toLowerCase());
+}
+
+const number = String.raw`[+-]?(?:\d*\.)?\d+(?:e\d+)?`;
 const rgbNumbers = new RegExp(
-  String.raw`^rgba?\(\s*${number}(?=[\s,])\s*(?:,\s*)?${number}(?=[\s,])\s*(?:,\s*)?${number}\s*(?:[\s,|/]\s*${number}(%?)\s*)?\)$`,
+  String.raw`^rgba?\(\s*(?<red>${number})(?=[\s,])\s*(?:,\s*)?(?<green>${number})(?=[\s,])\s*(?:,\s*)?(?<blue>${number})\s*(?:[\s,|/]\s*(?<alpha>${number})(?<percentSign>%?)\s*)?\)$`,
   'iu',
 );
+
+function parseRgbNumbers(text: string): Color | undefined {
+  const groups = rgbNumbers.exec(text)?.groups;
+  if (groups === undefined) {
+    return undefined;
+  }
+  const { red, green, blue, alpha, percentSign } = groups;
+  return toBytes([float(red), float(green), float(blue)], opacityOf(alpha, percentSign));
+}
+
 const rgbPercents =
-  /^rgba?\(\s*([+-]?[\d.]+)%\s*,?\s*([+-]?[\d.]+)%\s*,?\s*([+-]?[\d.]+)%\s*(?:[\s,|/]\s*([+-]?[\d.]+)(%?)\s*)?\)$/iu;
+  /^rgba?\(\s*(?<red>[+-]?[\d.]+)%\s*,?\s*(?<green>[+-]?[\d.]+)%\s*,?\s*(?<blue>[+-]?[\d.]+)%\s*(?:[\s,|/]\s*(?<alpha>[+-]?[\d.]+)(?<percentSign>%?)\s*)?\)$/iu;
+
+function parseRgbPercents(text: string): Color | undefined {
+  const groups = rgbPercents.exec(text)?.groups;
+  if (groups === undefined) {
+    return undefined;
+  }
+  const { red, green, blue, alpha, percentSign } = groups;
+  const channel = (percentage: string | undefined) => Math.round(float(percentage) * 2.55);
+  return toBytes([channel(red), channel(green), channel(blue)], opacityOf(alpha, percentSign));
+}
+
 const hsl =
-  /^hsla?\(\s*([+-]?(?:\d{0,3}\.)?\d+)(?:deg)?\s*,?\s*([+-]?[\d.]+)%\s*,?\s*([+-]?[\d.]+)%\s*(?:[,|/]\s*([+-]?(?=\.\d|\d)(?:0|[1-9]\d*)?(?:\.\d*)?(?:e[+-]?\d+)?)\s*)?\)$/iu;
+  /^hsla?\(\s*(?<hue>[+-]?(?:\d{0,3}\.)?\d+)(?:deg)?\s*,?\s*(?<saturation>[+-]?[\d.]+)%\s*,?\s*(?<lightness>[+-]?[\d.]+)%\s*(?:[,|/]\s*(?<alpha>[+-]?(?=\.\d|\d)(?:0|[1-9]\d*)?(?:\.\d*)?(?:e[+-]?\d+)?)\s*)?\)$/iu;
+
+function parseHsl(text: string): Color | undefined {
+  const groups = hsl.exec(text)?.groups;
+  if (groups === undefined) {
+    return undefined;
+  }
+  const { hue, saturation, lightness, alpha } = groups;
+  const rgb = hslToRgb(
+    Math.round(degreesOf(hue)) % 360,
+    Math.round(percentageOf(saturation)) / 100,
+    Math.round(percentageOf(lightness)) / 100,
+  );
+  return toBytes(rgb, opacityOf(alpha));
+}
+
 const hwb =
-  /^hwb\(\s*([+-]?\d{0,3}(?:\.\d+)?)(?:deg)?\s*[\s,]\s*([+-]?[\d.]+)%\s*[\s,]\s*([+-]?[\d.]+)%\s*(?:[\s,]\s*([+-]?(?=\.\d|\d)(?:0|[1-9]\d*)?(?:\.\d*)?(?:e[+-]?\d+)?)\s*)?\)$/iu;
+  /^hwb\(\s*(?<hue>[+-]?\d{0,3}(?:\.\d+)?)(?:deg)?\s*[\s,]\s*(?<whiteness>[+-]?[\d.]+)%\s*[\s,]\s*(?<blackness>[+-]?[\d.]+)%\s*(?:[\s,]\s*(?<alpha>[+-]?(?=\.\d|\d)(?:0|[1-9]\d*)?(?:\.\d*)?(?:e[+-]?\d+)?)\s*)?\)$/iu;
+
+function parseHwb(text: string): Color | undefined {
+  const groups = hwb.exec(text)?.groups;
+  if (groups === undefined) {
+    return undefined;
+  }
+  const { hue, whiteness, blackness, alpha } = groups;
+  return {
+    rgb: hwbToRgb(degreesOf(hue), percentageOf(whiteness) / 100, percentageOf(blackness) / 100),
+    opacity: clamp(opacityOf(alpha), 0, 1),
+  };
+}
+
+function parseHex(digits: string): Color | undefined {
+  const isShort = digits.length === 3 || digits.length === 4;
+  const full = isShort ? digits.replaceAll(/./gu, '$&$&') : digits;
+  if (!/^[\da-f]{6}(?:[\da-f]{2})?$/iu.test(full)) {
+    return undefined;
+  }
+  const byteAt = (index: number) => Number.parseInt(full.slice(index, index + 2), 16);
+  return {
+    rgb: [byteAt(0), byteAt(2), byteAt(4)],
+    opacity: full.length === 8 ? byteAt(6) / 255 : 1,
+  };
+}
+
+function parseName(name: string): Color | undefined {
+  if (name === 'transparent') {
+    return transparent;
+  }
+  const rgb = Object.hasOwn(namedColors, name) ? namedColors[name] : undefined;
+  return rgb === undefined ? undefined : { rgb, opacity: 1 };
+}
 
 function float(value: string | undefined) {
   return Number.parseFloat(value ?? '');
 }
 
-function alphaOf(value: string | undefined, percent: string | undefined) {
-  return value === undefined || value === '' ? 1 : percent ? float(value) * 0.01 : float(value);
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(min, value), max);
 }
 
-function byte(value: number) {
-  return clamp(Math.round(value), 0, 255);
+function degreesOf(hue: string | undefined) {
+  return ((float(hue) % 360) + 360) % 360;
 }
 
-function quantized(red: number, green: number, blue: number, alpha: number): Color {
+function percentageOf(value: string | undefined) {
+  return clamp(float(value), 0, 100);
+}
+
+function opacityOf(alpha: string | undefined, percentSign?: string) {
+  if (alpha === undefined) {
+    return 1;
+  }
+  return percentSign ? float(alpha) * 0.01 : float(alpha);
+}
+
+function toBytes([red, green, blue]: Rgb, alpha: number): Color {
+  const byte = (channel: number) => clamp(Math.round(channel), 0, 255);
   const opacity = clamp(alpha, 0, 1);
   return {
     rgb: [byte(red), byte(green), byte(blue)],
@@ -52,128 +154,40 @@ function quantized(red: number, green: number, blue: number, alpha: number): Col
   };
 }
 
-function hue(value: string | undefined) {
-  return ((float(value) % 360) + 360) % 360;
+function hslToRgb(hue: number, saturation: number, lightness: number): Rgb {
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const sextant = hue / 60;
+  const secondary = chroma * (1 - Math.abs((sextant % 2) - 1));
+  const base = lightness - chroma / 2;
+  const channel = (value: number) => Math.abs(Math.round((value + base) * 255));
+  const [red, green, blue] = pureRgb(Math.floor(sextant), chroma, secondary);
+  return [channel(red), channel(green), channel(blue)];
 }
 
-function fromHsl(h: number, s: number, l: number): readonly [number, number, number] {
-  const chroma = (1 - Math.abs(2 * l - 1)) * s;
-  const prime = h / 60;
-  const second = chroma * (1 - Math.abs((prime % 2) - 1));
-  const sector = Math.floor(prime);
-  const [r, g, b] =
-    sector === 0
-      ? [chroma, second, 0]
-      : sector === 1
-        ? [second, chroma, 0]
-        : sector === 2
-          ? [0, chroma, second]
-          : sector === 3
-            ? [0, second, chroma]
-            : sector === 4
-              ? [second, 0, chroma]
-              : [chroma, 0, second];
-  const m = l - chroma / 2;
-  return [
-    Math.abs(Math.round((r + m) * 255)),
-    Math.abs(Math.round((g + m) * 255)),
-    Math.abs(Math.round((b + m) * 255)),
-  ];
+function pureRgb(sextant: number, chroma: number, secondary: number): Rgb {
+  switch (sextant) {
+    case 0:
+      return [chroma, secondary, 0];
+    case 1:
+      return [secondary, chroma, 0];
+    case 2:
+      return [0, chroma, secondary];
+    case 3:
+      return [0, secondary, chroma];
+    case 4:
+      return [secondary, 0, chroma];
+    default:
+      return [chroma, 0, secondary];
+  }
 }
 
-function fromHwb(h: number, w: number, b: number): readonly [number, number, number] {
-  const white = w / 100;
-  const dark = b / 100;
+function hwbToRgb(hue: number, white: number, dark: number): Rgb {
   if (white + dark >= 1) {
     const gray = Math.round((white / (white + dark)) * 255);
     return [gray, gray, gray];
   }
-  const pure = fromHsl(h, 1, 0.5);
+  const [red, green, blue] = hslToRgb(hue, 1, 0.5);
   const mix = (channel: number) =>
     Math.round((channel / 255) * (1 - white - dark) * 255 + white * 255);
-  return [mix(pure[0]), mix(pure[1]), mix(pure[2])];
-}
-
-function hex(digits: string): Color | undefined {
-  const full =
-    digits.length === 3 || digits.length === 4 ? digits.replaceAll(/./gu, '$&$&') : digits;
-  if (!/^[\da-f]{6}(?:[\da-f]{2})?$/iu.test(full)) {
-    return undefined;
-  }
-  const channel = (index: number) => Number.parseInt(full.slice(index, index + 2), 16);
-  return {
-    rgb: [channel(0), channel(2), channel(4)],
-    opacity: full.length === 8 ? channel(6) / 255 : 1,
-  };
-}
-
-function rgbFunction(value: string): Color | undefined {
-  const numbers = rgbNumbers.exec(value);
-  if (numbers !== null) {
-    return quantized(
-      float(numbers[1]),
-      float(numbers[2]),
-      float(numbers[3]),
-      alphaOf(numbers[4], numbers[5]),
-    );
-  }
-  const percents = rgbPercents.exec(value);
-  if (percents !== null) {
-    const channel = (index: number) => Math.round(float(percents[index]) * 2.55);
-    return quantized(channel(1), channel(2), channel(3), alphaOf(percents[4], percents[5]));
-  }
-  return undefined;
-}
-
-function hslFunction(value: string): Color | undefined {
-  const match = hsl.exec(value);
-  if (match === null) {
-    return undefined;
-  }
-  const h = Math.round(hue(match[1])) % 360;
-  const s = Math.round(clamp(float(match[2]), 0, 100));
-  const l = Math.round(clamp(float(match[3]), 0, 100));
-  const alpha = float(match[4]);
-  const [red, green, blue] = fromHsl(h, s / 100, l / 100);
-  return quantized(red, green, blue, Number.isNaN(alpha) ? 1 : alpha);
-}
-
-function hwbFunction(value: string): Color | undefined {
-  const match = hwb.exec(value);
-  if (match === null) {
-    return undefined;
-  }
-  const alpha = float(match[4]);
-  return {
-    rgb: fromHwb(hue(match[1]), clamp(float(match[2]), 0, 100), clamp(float(match[3]), 0, 100)),
-    opacity: clamp(Number.isNaN(alpha) ? 1 : alpha, 0, 1),
-  };
-}
-
-function keyword(value: string): Color | undefined {
-  const name = value.toLowerCase();
-  if (name === 'transparent') {
-    return { rgb: [0, 0, 0], opacity: 0 };
-  }
-  const rgb = Object.hasOwn(namedColors, name) ? namedColors[name] : undefined;
-  return rgb === undefined ? undefined : { rgb, opacity: 1 };
-}
-
-export function parseColor(value: string): Color {
-  const text = value.trim();
-  const parsed = /^rgba?\(/iu.test(text)
-    ? rgbFunction(text)
-    : /^hsla?\(/iu.test(text)
-      ? hslFunction(text)
-      : /^hwb/iu.test(text)
-        ? hwbFunction(text)
-        : text.startsWith('#')
-          ? hex(text.slice(1))
-          : keyword(text);
-  return parsed ?? black;
-}
-
-export function colorOf(value: string) {
-  const text = value.trim();
-  return text === '' ? undefined : parseColor(text);
+  return [mix(red), mix(green), mix(blue)];
 }

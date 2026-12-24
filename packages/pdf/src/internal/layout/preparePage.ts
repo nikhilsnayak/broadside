@@ -35,7 +35,6 @@ export function preparePage(
     width: size.width,
     height: size.height ?? Number.NaN,
     dpi,
-    remBase: 18,
   };
   const resolved = resolveStyle(container, { ...page.style, ...size });
   const style: ResolvedStyle = {

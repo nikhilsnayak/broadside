@@ -1,7 +1,3 @@
-// Link substitution and link styles ported from react-pdf's layout
-// (packages/layout/src/steps/resolveLinkSubstitution, steps/resolveStyles), MIT License,
-// Copyright (c) 2017-present Diego Muracciole.
-
 import type {
   HitSlop,
   ImageProps,

@@ -1,6 +1,5 @@
-// Ported from react-pdf's stylesheet (packages/stylesheet/src: resolve, utils/units,
-// utils/offsetKeyword, utils/castFloat) and its `parseFloat` and `matchPercent` helpers
-// (packages/fns), MIT License, Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/stylesheet/src/resolve, packages/stylesheet/src/types.ts
 
 import type { Style, BorderStyle } from '../../Pdf.ts';
 import type { Color } from './color.ts';
@@ -127,7 +126,9 @@ export type ShapeOutside =
       readonly left: Scalar;
     };
 
-export type ResolvedStyle = { readonly [K in LengthKey]?: number | string | undefined } & {
+export type ResolvedStyle = {
+  readonly [K in LengthKey]?: Scalar | undefined;
+} & {
   readonly [K in NumberKey]?: number | undefined;
 } & {
   readonly [K in KeywordKey]?: Style[K];
@@ -137,15 +138,15 @@ export type ResolvedStyle = { readonly [K in LengthKey]?: number | string | unde
   readonly [K in BorderStyleKey]?: BorderStyle | undefined;
 } & {
   readonly transform?: ReadonlyArray<Transform> | undefined;
+  readonly transformOriginX?: Scalar | undefined;
+  readonly transformOriginY?: Scalar | undefined;
+  readonly objectPositionX?: Scalar | undefined;
+  readonly objectPositionY?: Scalar | undefined;
   readonly shapeOutside?: ShapeOutside | undefined;
-  readonly transformOriginX?: number | string | undefined;
-  readonly transformOriginY?: number | string | undefined;
-  readonly objectPositionX?: number | string | undefined;
-  readonly objectPositionY?: number | string | undefined;
   readonly fontWeight?: number | undefined;
   readonly textDecoration?: string | undefined;
-  readonly lineHeight?: number | string | undefined;
-  readonly letterSpacing?: number | string | undefined;
+  readonly lineHeight?: Scalar | undefined;
+  readonly letterSpacing?: Scalar | undefined;
 };
 
 export type MutableStyle = { -readonly [K in keyof ResolvedStyle]: ResolvedStyle[K] };

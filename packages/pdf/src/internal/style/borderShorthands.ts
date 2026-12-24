@@ -1,62 +1,85 @@
-// Ported from react-pdf's stylesheet (packages/stylesheet/src: resolve, utils/units,
-// utils/offsetKeyword, utils/castFloat) and its `parseFloat` and `matchPercent` helpers
-// (packages/fns), MIT License, Copyright (c) 2017-present Diego Muracciole.
+// Ported from, with licenses in THIRD_PARTY_NOTICES.md:
+// - react-pdf: packages/stylesheet/src/resolve/borders.ts
 
 import { colorOf } from './color.ts';
 import type { MutableStyle } from './resolvedStyle.ts';
-import { type Container, toPoints, percent } from './units.ts';
+import { percent, toPoints, type Container } from './units.ts';
 
-const sides = ['Top', 'Right', 'Bottom', 'Left'] as const;
-const corners = ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'] as const;
+const sides = ['borderTop', 'borderRight', 'borderBottom', 'borderLeft'] as const;
 
-const shorthandPattern =
+const cornerRadii = [
+  'borderTopLeftRadius',
+  'borderTopRightRadius',
+  'borderBottomRightRadius',
+  'borderBottomLeftRadius',
+] as const;
+
+type Side = (typeof sides)[number];
+
+type BorderShorthand =
+  | 'border'
+  | Side
+  | 'borderColor'
+  | 'borderStyle'
+  | 'borderWidth'
+  | 'borderRadius';
+
+const widthStyleColor =
   /^(?<width>-?\d+(?:\.\d+)?(?:in|mm|cm|pt|vw|vh|px|rem)?)\s+(?<style>\S+)\s+(?<color>.+)$/u;
 
-export function border(container: Container, key: string, value: string | number): MutableStyle {
-  const match = shorthandPattern.exec(`${value}`);
-  if (match === null) {
-    if (key.endsWith('Color')) {
-      return each(sides, (side) => `border${side}Color`, colorOf(`${value}`));
-    }
-    if (key.endsWith('Style')) {
-      return each(sides, (side) => `border${side}Style`, value);
-    }
-    if (key.endsWith('Width')) {
+export function border(
+  container: Container,
+  key: BorderShorthand,
+  value: string | number,
+): MutableStyle {
+  const parts = widthStyleColor.exec(`${value}`)?.groups;
+  if (parts === undefined) {
+    return borderPart(container, key, value);
+  }
+  const { width, style = '', color = '' } = parts;
+  const targets = isSide(key) ? [key] : sides;
+  return Object.fromEntries<unknown>(
+    targets.flatMap((side) => [
+      [`${side}Color`, colorOf(color)],
+      [`${side}Style`, style],
+      [`${side}Width`, toPoints(container, width)],
+    ]),
+  );
+}
+
+function isSide(key: BorderShorthand): key is Side {
+  return sides.some((side) => side === key);
+}
+
+function borderPart(
+  container: Container,
+  key: BorderShorthand,
+  value: string | number,
+): MutableStyle {
+  switch (key) {
+    case 'borderColor':
+      return onEverySide('Color', colorOf(`${value}`));
+    case 'borderStyle':
+      return onEverySide('Style', value);
+    case 'borderWidth': {
       const width = toPoints(container, value);
       if (typeof width !== 'number') {
         throw new Error(`Invalid border width: ${width}`);
       }
-      return each(sides, (side) => `border${side}Width`, width);
+      return onEverySide('Width', width);
     }
-    if (key.endsWith('Radius')) {
+    case 'borderRadius': {
       const radius = toPoints(container, value);
       if (typeof radius !== 'number' && percent(radius) === undefined) {
         throw new Error(`Invalid border radius: ${radius}`);
       }
-      return each(corners, (corner) => `border${corner}Radius`, radius);
+      return Object.fromEntries(cornerRadii.map((corner) => [corner, radius]));
     }
-    return { [key]: value };
+    default:
+      return { [key]: value };
   }
-  const { width = '', style = '', color: text = '' } = match.groups ?? {};
-  const parsed = colorOf(text);
-  const points = toPoints(container, width);
-  if (/(?:Top|Right|Bottom|Left)$/u.test(key)) {
-    return { [`${key}Color`]: parsed, [`${key}Style`]: style, [`${key}Width`]: points };
-  }
-  return Object.assign(
-    {},
-    ...sides.map((side) => ({
-      [`border${side}Color`]: parsed,
-      [`border${side}Style`]: style,
-      [`border${side}Width`]: points,
-    })),
-  ) as MutableStyle;
 }
 
-function each(
-  names: ReadonlyArray<string>,
-  key: (name: string) => string,
-  value: unknown,
-): MutableStyle {
-  return Object.fromEntries(names.map((name) => [key(name), value]));
+function onEverySide(property: 'Color' | 'Style' | 'Width', value: unknown): MutableStyle {
+  return Object.fromEntries(sides.map((side) => [`${side}${property}`, value]));
 }
