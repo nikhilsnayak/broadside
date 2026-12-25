@@ -108,7 +108,18 @@ export function isMarkGlyph(glyph: Glyph) {
 }
 
 function runIndexAt(character: number, runs: ReadonlyArray<Run>) {
-  return runs.findIndex(({ start, end }) => start <= character && character < end);
+  let low = 0;
+  let high = runs.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((runs[middle]?.end ?? 0) > character) {
+      high = middle;
+    } else {
+      low = middle + 1;
+    }
+  }
+  const run = runs[low];
+  return run !== undefined && run.start <= character ? low : -1;
 }
 
 export function runsBetween(start: number, end: number, runs: ReadonlyArray<Run>) {
