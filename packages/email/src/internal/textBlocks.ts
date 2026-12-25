@@ -86,10 +86,10 @@ function numberedList(
   const itemCount = children.filter(
     (child) => child._tag === 'Element' && child.tag === 'li',
   ).length;
-  let markerWidth = 0;
-  for (let number = start; number < start + itemCount; number++) {
-    markerWidth = Math.max(markerWidth, numberMarker(number, nested).length);
-  }
+  const markerWidth = Math.max(
+    numberMarker(start, nested).length,
+    numberMarker(start + itemCount - 1, nested).length,
+  );
   return { _tag: 'Numbered', nested, markerWidth, nextNumber: start };
 }
 

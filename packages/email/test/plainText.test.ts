@@ -130,6 +130,15 @@ describe('plainText', () => {
     }),
   );
 
+  it.effect('numbers a list from a start too large to count from', () =>
+    Effect.gen(function* () {
+      const plain = yield* text((h) =>
+        h.body(h.ol.attr('start', '9007199254740992').children(h.li('a'), h.li('b'))),
+      );
+      assert.strictEqual(plain, ' 9007199254740992. a\n 9007199254740992. b');
+    }),
+  );
+
   it.effect('quotes block quotes, keeps pre whitespace and breaks lines at br', () =>
     Effect.gen(function* () {
       const plain = yield* text((h) =>
