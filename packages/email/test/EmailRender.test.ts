@@ -261,6 +261,21 @@ describe('render', () => {
     }),
   );
 
+  it.effect('writes one conditional comment around nested mso', () =>
+    Effect.gen(function* () {
+      const Note = Email.template({ name: 'Note' }).make({ view: (h) => h.p(h.mso(h.b('note'))) });
+      const html = yield* rendered((h) =>
+        h.body(h.mso(h.div(h.mso(h.i('x'))), Note(h, {})), h.mso(h.u('z'))),
+      );
+      assert.strictEqual(
+        html,
+        documentOf(
+          '<body><!--[if mso]><div><i>x</i></div><p><b>note</b></p><![endif]--><!--[if mso]><u>z</u><![endif]--></body>',
+        ),
+      );
+    }),
+  );
+
   it.effect("writes a child template's markup in place", () =>
     Effect.gen(function* () {
       const Footer = Email.template({ name: 'Footer' }).make({
