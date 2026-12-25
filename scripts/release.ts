@@ -29,9 +29,16 @@ function succeeds(command: string, args: Array<string>) {
   return spawnSync(command, args, { stdio: 'ignore' }).status === 0;
 }
 
+function leaveInterruptToCommand() {}
+
 function stream(command: string, args: Array<string>, cwd = '.') {
   console.log(`\n$ ${[command, ...args].join(' ')}`);
-  execFileSync(command, args, { cwd, stdio: 'inherit' });
+  process.on('SIGINT', leaveInterruptToCommand);
+  try {
+    execFileSync(command, args, { cwd, stdio: 'inherit' });
+  } finally {
+    process.off('SIGINT', leaveInterruptToCommand);
+  }
 }
 
 function parseArgs(args: Array<string>) {
@@ -238,9 +245,13 @@ function setVersion(packages: Array<Package>, version: string) {
 }
 
 function restoreVersion(packages: Array<Package>) {
-  for (const pkg of packages) {
-    writeFileSync(pkg.manifestPath, pkg.manifestText);
-  }
+  capture('git', [
+    'restore',
+    '--staged',
+    '--worktree',
+    '--',
+    ...packages.map((pkg) => pkg.manifestPath),
+  ]);
 }
 
 function commitAndTag({ packages, version, tag }: Release) {
@@ -249,18 +260,14 @@ function commitAndTag({ packages, version, tag }: Release) {
     stream('pnpm', ['run', 'ready']);
     stream('git', ['add', changelogPath, ...packages.map((pkg) => pkg.manifestPath)]);
     if (!succeeds('git', ['diff', '--cached', '--quiet'])) {
-      stream('git', ['commit', '--message', `chore: release ${tag}`]);
+      stream('git', ['commit', '--no-verify', '--message', `chore: release ${tag}`]);
     }
   } catch (error) {
     restoreVersion(packages);
-    capture('git', [
-      'reset',
-      '--quiet',
-      '--',
-      changelogPath,
-      ...packages.map((pkg) => pkg.manifestPath),
-    ]);
-    console.error('\nThe release stopped before committing; the versions are put back.');
+    capture('git', ['restore', '--staged', '--', changelogPath]);
+    console.error(
+      `\nThe release stopped before tagging; the package versions match the last commit. Run pnpm release ${version} again; if the last commit is the release commit, push main first.`,
+    );
     throw error;
   }
   stream('git', ['tag', '--annotate', tag, '--message', tag]);
