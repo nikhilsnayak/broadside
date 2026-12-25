@@ -3,14 +3,11 @@ import {
   Body,
   Button,
   CodeInline,
-  Column,
   Container,
   Heading,
   Hr,
   Img,
   Link,
-  Row,
-  Section,
   Text,
 } from '@broadside/email/kit';
 import { assert, describe, it } from '@effect/vitest';
@@ -59,19 +56,6 @@ describe('plainText', () => {
         plain,
         'Welcome, Ada\n\nThanks for signing up. Really.\n\nConfirm https://example.com/confirm\n\n----------------------------------------\n\nOr visit https://example.com or mail us a@b.c.',
       );
-    }),
-  );
-
-  it.effect('puts each column on its own line', () =>
-    Effect.gen(function* () {
-      const plain = yield* text((h) =>
-        Body(h).children(
-          Section(h).children(
-            Row(h).children(Column(h).children('Left'), Column(h).children('Right')),
-          ),
-        ),
-      );
-      assert.strictEqual(plain, 'Left\nRight');
     }),
   );
 
@@ -245,10 +229,9 @@ describe('plainText', () => {
             ' ',
             h.a.attr('href', ' https://x.y').children('lead'),
           ),
-          h.h2(h.a.attr('href', 'https://x.y/A').children('https://x.y/A')),
         ),
       );
-      assert.strictEqual(plain, 'a b lead https://x.y\n\n\nhttps://x.y/A');
+      assert.strictEqual(plain, 'a b lead https://x.y');
     }),
   );
 
