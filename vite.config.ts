@@ -9,11 +9,10 @@ export default defineConfig({
     ignorePatterns: ['**/vendor/**', '**/workerd/yoga/**'],
     singleQuote: true,
     sortImports: true,
-    sortPackageJson: true,
   },
   lint: {
     extends: [broadside],
-    ignorePatterns: ['**/vendor/**', '**/node_modules/**', '**/dist/**', '**/workerd/yoga/**'],
+    ignorePatterns: ['**/vendor/**', '**/workerd/yoga/**'],
     options: { typeAware: true, typeCheck: true, reportUnusedDisableDirectives: 'error' },
   },
   run: {

@@ -6,9 +6,6 @@
   "files.watcherExclude": {
     "vendor/**": true
   },
-  "search.exclude": {
-    "vendor/**": true
-  },
   "js/ts.preferences.autoImportFileExcludePatterns": ["./vendor/**"],
   "editor.defaultFormatter": "oxc.oxc-vscode",
   "[javascript]": {
