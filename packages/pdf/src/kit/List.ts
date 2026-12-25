@@ -41,7 +41,8 @@ export interface ListProps<Item> {
  * `marker` is a string for every item, `•` by default, or a function of
  * the item's index from 0, for numbers or letters. An item is a string,
  * written as a `text`, or any view, such as another `List`, which is then
- * indented under its parent's text.
+ * indented under its parent's text. An item that is `false`, `null` or
+ * `undefined` is skipped, and the index doesn't count it.
  *
  * **Gotchas**
  *
@@ -78,18 +79,20 @@ export function List<Msg, const Item extends ListItem<Msg, unknown>>(
 ): Pdf.Element<Msg, View.Requirements<Item>, 'view'> {
   const { items, marker = '•', markerWidth = 14 } = options.props;
   return h.view.children(
-    ...items.map((item, index) =>
-      h.view
-        .props({ wrap: typeof item !== 'string' })
-        .style({ flexDirection: 'row' })
-        .children(
-          h.text
-            .style({ width: markerWidth })
-            .children(typeof marker === 'string' ? marker : marker(index)),
-          typeof item === 'string'
-            ? h.text.style({ flex: 1 }).children(item)
-            : h.view.style({ flex: 1 }).children(item),
-        ),
-    ),
+    ...items
+      .filter((item) => item !== false && item !== null && item !== undefined)
+      .map((item, index) =>
+        h.view
+          .props({ wrap: typeof item !== 'string' })
+          .style({ flexDirection: 'row' })
+          .children(
+            h.text
+              .style({ width: markerWidth })
+              .children(typeof marker === 'string' ? marker : marker(index)),
+            typeof item === 'string'
+              ? h.text.style({ flex: 1 }).children(item)
+              : h.view.style({ flex: 1 }).children(item),
+          ),
+      ),
   ) as Pdf.Element<Msg, View.Requirements<Item>, 'view'>;
 }
