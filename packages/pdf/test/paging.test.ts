@@ -5,7 +5,7 @@ import * as Logger from 'effect/Logger';
 
 import { AssetsLayer, img } from './utils/assets.ts';
 import { loremTimes } from './utils/lorem.ts';
-import { mediaBoxes, pageCount } from './utils/read.ts';
+import { filledBoxes, mediaBoxes, pageCount } from './utils/read.ts';
 import { dies, fixed, matchesFixture, render, smallPage } from './utils/render.ts';
 
 function shown(page: Pdf.PageNumbers) {
@@ -355,6 +355,40 @@ describe('page breaking', () => {
         ["Node of type text can't wrap between pages and it's bigger than available page height"],
         ["Node of type view can't wrap between pages and it's bigger than available page height"],
       ]);
+    }),
+  );
+
+  it.effect('repeats a fixed element that comes after the page break', () =>
+    Effect.gen(function* () {
+      const pdf = yield* render((h) =>
+        h.document.children(
+          smallPage(h).children(
+            h.text.children('first'),
+            h.text.props({ break: true }).children('second'),
+            h.view.props({ fixed: true }).style({ height: 10, backgroundColor: 'red' }),
+          ),
+        ),
+      );
+      assert.strictEqual(filledBoxes(pdf).length, 2);
+    }),
+  );
+
+  it.effect('asks for presence ahead only as far as the flowing content after it', () =>
+    Effect.gen(function* () {
+      const pagesWith = (after: Pdf.ViewProps) =>
+        render((h) =>
+          h.document.children(
+            smallPage(h).children(
+              h.view.style({ height: 200 }),
+              h.view.props({ minPresenceAhead: 100 }).style({ height: 20 }),
+              h.view.props(after).style({ height: 20 }),
+            ),
+          ),
+        ).pipe(Effect.map(pageCount));
+      const flowing = yield* pagesWith({});
+      const repeated = yield* pagesWith({ fixed: true });
+      assert.strictEqual(flowing, 1);
+      assert.strictEqual(repeated, 2);
     }),
   );
 
