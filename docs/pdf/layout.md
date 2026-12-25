@@ -32,6 +32,8 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   font, `letterSpacing`, `lineHeight`, `opacity`, `textAlign`, `textDecoration` and `textTransform`, and,
   within text, `backgroundColor`. Nested decorations combine, as in react-pdf. A border width is set
   on the yoga node, so it takes room; a percentage border width is a defect.
+- A text that sets a decoration line it also inherits keeps it, such as an underlined text inside a
+  link; react-pdf draws neither line.
 - Floats port react-pdf's: a floated box is absolutely positioned, then moved to its parent's
   left or right edge, ignoring the parent's padding, as in react-pdf. Each text after a float
   among its siblings flows around every float among them, before or after it, since react-pdf
