@@ -8,53 +8,61 @@ import { type Resolver, resolveDynamicPage } from './dynamicContent.ts';
 import { finishPage } from './finishPage.ts';
 import type { Flow, FlowView } from './flow.ts';
 import { layOutPage } from './layOutPage.ts';
+import {
+  canLayOutInParts,
+  layOutLeading,
+  layOutWhole,
+  type Remaining,
+  withRest,
+} from './leadingContent.ts';
 import type { PreparedPage, Sheet } from './preparePage.ts';
 import { restyleView } from './restyle.ts';
-import {
-  hasNextPage,
-  placeFirstWhole,
-  remainingWork,
-  type Split,
-  splitNodes,
-} from './splitNodes.ts';
-
-const withNextPage = Effect.fnUntraced(function* (sheet: Sheet, page: FlowView, split: Split) {
-  if (!hasNextPage(split)) {
-    return { split, next: undefined };
-  }
-  const root = restyleView({ ...page, children: split.next });
-  const next = yield* layOutPage(sheet, root, undefined);
-
-  return { split, next };
-});
+import { hasNextPage, placeFirstWhole, remainingWork, splitNodes } from './splitNodes.ts';
 
 interface PageToSplit {
   readonly sheet: Sheet;
-  readonly page: FlowView;
+  readonly remaining: Remaining;
   readonly nodes: ReadonlyArray<Flow>;
   readonly height: number;
+  readonly inParts: boolean;
 }
 
 const splitWithProgress = Effect.fnUntraced(function* ({
   sheet,
-  page,
+  remaining: { page, rest },
   nodes,
   height: pageHeight,
+  inParts,
 }: PageToSplit) {
   const height = pageHeight - sheet.paddingBottom;
   const fullPageHeight = height - sheet.paddingTop;
   for (const mustPlaceFirst of [false, true]) {
     const split = splitNodes(nodes, { height, fullPageHeight, mustPlaceFirst });
-    const attempt = yield* withNextPage(sheet, page, split);
-    if (
-      attempt.next === undefined ||
-      remainingWork(split.next) < remainingWork(nodes) ||
-      attempt.next.box.height < page.box.height
-    ) {
-      return attempt;
+    if (!hasNextPage(split)) {
+      return { split, next: undefined };
+    }
+    const nextPage = { ...page, children: split.next };
+    const hasLessWork = remainingWork(split.next) < remainingWork(nodes);
+    const next = yield* hasLessWork && inParts
+      ? layOutLeading(sheet, nextPage, height)
+      : layOutWhole(sheet, nextPage);
+    if (hasLessWork) {
+      return { split, next };
+    }
+    const whole = yield* rest === undefined
+      ? Effect.succeed({ page, rest })
+      : layOutWhole(sheet, { ...page, children: nodes });
+    if (next.page.box.height < whole.page.box.height) {
+      return { split, next };
     }
   }
-  return yield* withNextPage(sheet, page, placeFirstWhole(nodes));
+  const split = placeFirstWhole(nodes);
+  if (!hasNextPage(split)) {
+    return { split, next: undefined };
+  }
+  const next = yield* layOutWhole(sheet, { ...page, children: split.next });
+
+  return { split, next };
 });
 
 const paginate = Effect.fnUntraced(function* <E>(
@@ -69,9 +77,12 @@ const paginate = Effect.fnUntraced(function* <E>(
     return [only];
   }
   const pages: Array<FlowView> = [];
-  let remaining: FlowView | undefined = yield* layOutPage(sheet, root, undefined);
+  const whole = yield* layOutPage(sheet, root, undefined);
+  const inParts = canLayOutInParts(whole);
+  let remaining: Remaining | undefined = { page: whole, rest: undefined };
   while (remaining !== undefined) {
-    const page: FlowView = remaining;
+    const unsplit: Remaining = remaining;
+    const { page } = unsplit;
     const pageNumber = firstPageNumber + pages.length;
     const resolved = yield* resolveDynamicPage(
       { resolver, sheet, page: { _tag: 'Splitting', pageNumber } },
@@ -79,9 +90,10 @@ const paginate = Effect.fnUntraced(function* <E>(
     );
     const { split, next } = yield* splitWithProgress({
       sheet,
-      page,
-      nodes: resolved.children,
+      remaining: unsplit,
+      nodes: withRest(resolved, unsplit.rest).children,
       height,
+      inParts,
     });
     for (const { _tag } of split.oversized) {
       yield* Effect.logWarning(

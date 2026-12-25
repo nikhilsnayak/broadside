@@ -29,7 +29,7 @@ interface Context<E> {
   readonly page: PageNumbers;
 }
 
-function hasDynamic(node: Flow): boolean {
+export function hasDynamic(node: Flow): boolean {
   switch (node._tag) {
     case 'View':
       return node.dynamic !== undefined || node.children.some(hasDynamic);
