@@ -8,10 +8,8 @@ export interface Glyph {
 
 export interface Position {
   readonly xAdvance: number;
-  readonly yAdvance: number;
   readonly xOffset: number;
   readonly yOffset: number;
-  readonly advanceWidth: number;
 }
 
 export interface FontProgram {

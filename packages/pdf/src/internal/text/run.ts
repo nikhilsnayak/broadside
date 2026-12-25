@@ -88,17 +88,13 @@ export function isWhiteSpace({ glyphs }: Run) {
   return glyphs.length > 0 && glyphs.every(isWhiteSpaceGlyph);
 }
 
-function advanceBeforeText(glyphs: ReadonlyArray<Glyph>, positions: ReadonlyArray<Position>) {
+export function leadingSpace({ glyphs, positions }: Pick<Run, 'glyphs' | 'positions'>) {
   const text = glyphs.findIndex((glyph) => !isWhiteSpaceGlyph(glyph));
   return sumAdvances(text === -1 ? positions : positions.slice(0, text));
 }
 
-export function leadingSpace({ glyphs, positions }: Run) {
-  return advanceBeforeText(glyphs, positions);
-}
-
 export function trailingSpace({ glyphs, positions }: Run) {
-  return advanceBeforeText(glyphs.toReversed(), positions.toReversed());
+  return leadingSpace({ glyphs: glyphs.toReversed(), positions: positions.toReversed() });
 }
 
 const marks = /^[\p{Mn}\p{Me}]+$/u;

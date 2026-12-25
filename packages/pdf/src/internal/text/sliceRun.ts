@@ -60,10 +60,8 @@ function shapeAlone(codePoints: ReadonlyArray<number>, run: Run): ReadonlyArray<
 function positionOf({ advanceWidth }: Glyph, run: Run): Position {
   return {
     xAdvance: advanceWidth * scale(run),
-    yAdvance: 0,
     xOffset: 0,
     yOffset: 0,
-    advanceWidth,
   };
 }
 
@@ -85,8 +83,7 @@ export function sliceRun(start: number, end: number, run: Run): Run {
     startOffset === 0 ? [] : shapeAlone(glyphs[first]?.codePoints.slice(startOffset) ?? [], run);
   const endGlyphs = shapeAlone(glyphs[last]?.codePoints.slice(0, endOffset) ?? [], run);
 
-  const firstStartsBefore = (characterAtGlyph[first] ?? first) < start;
-  const wholeStart = startOffset > 0 || firstStartsBefore ? first + 1 : first;
+  const wholeStart = startOffset > 0 || firstCharacter < start ? first + 1 : first;
   const wholeEnd = endOffset > 0 ? last : last + 1;
 
   return {

@@ -55,10 +55,8 @@ function shapeItem({ string, attributes }: Item) {
     glyphs,
     positions: positions.map((position, index) => ({
       xAdvance: xAdvanceOf(position, index),
-      yAdvance: position.yAdvance * scale,
       xOffset: position.xOffset * thousandths,
       yOffset: position.yOffset * thousandths + shift,
-      advanceWidth: position.advanceWidth,
     })),
     glyphAtCharacter: glyphAtCharacter(glyphs),
     characterAtGlyph: characterAtGlyph(glyphs),
