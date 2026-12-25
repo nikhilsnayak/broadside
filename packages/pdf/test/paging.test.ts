@@ -337,6 +337,40 @@ describe('page breaking', () => {
     }),
   );
 
+  it.effect('grows a page without a height to fit render output', () =>
+    Effect.gen(function* () {
+      const tallPage = (view: (h: Pdf.H<never>) => Pdf.NoTextInput<never>) =>
+        render((h) =>
+          h.document.children(
+            h.page
+              .props({ size: [200] })
+              .children(h.view.style({ height: 20 }), view(h), h.text.children('after')),
+          ),
+        );
+      const block = (h: Pdf.H<never>) =>
+        h.view.style({ height: 300 }).children(h.text.children('Page 1'));
+      const drawn = yield* tallPage((h) => h.view.props({ render: () => block(h) }));
+      const written = yield* tallPage((h) => h.view.children(block(h)));
+      assert.strictEqual(drawn, written);
+      assert.deepStrictEqual(mediaBoxes(drawn), ['0 0 200 339.799988']);
+    }),
+  );
+
+  it.effect('fits a page without a height to the final render output', () =>
+    Effect.gen(function* () {
+      const pdf = yield* render((h) =>
+        h.document.children(
+          h.page.props({ size: [200] }).children(
+            h.view.props({
+              render: ({ _tag }) => h.view.style({ height: _tag === 'Final' ? 300 : 20 }),
+            }),
+          ),
+        ),
+      );
+      assert.deepStrictEqual(mediaBoxes(pdf), ['0 0 200 300']);
+    }),
+  );
+
   it.effect('places elements that never fit whole, with a warning', () =>
     Effect.gen(function* () {
       const { result: pdfs, logged } = yield* Effect.forEach(

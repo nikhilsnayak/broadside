@@ -107,7 +107,8 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   a box whose `height` or `minHeight` is taller than the page, so static content always ends.
 - A page with `wrap: false` keeps its size, its content overflowing it, where react-pdf shrinks
   it to its content. A page without a height never splits and grows to fit, where react-pdf puts
-  each element that can't wrap, and each `break`, on a page of its own with a warning.
+  each element that can't wrap, and each `break`, on a page of its own with a warning. It fits what
+  the `Final` call of `render` returns, where react-pdf fits the `Splitting` one.
 - A `render` inside `render` output is called too and drawn, where react-pdf draws nothing.
 - effect/ui joins adjacent strings of one element, so `children("a", " ", "b")` is one string,
   where react-pdf keeps three runs: the page looks the same, but its bytes differ.

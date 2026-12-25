@@ -100,5 +100,7 @@ export const resolveDynamicPage = Effect.fnUntraced(function* <E>(
   }
   const root = yield* resolveView(context, restyleView(flow));
 
-  return yield* layOutPage(context.sheet, root, flow.box.height);
+  const height = context.sheet.height === undefined ? undefined : flow.box.height;
+
+  return yield* layOutPage(context.sheet, root, height);
 });
