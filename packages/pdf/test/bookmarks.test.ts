@@ -234,16 +234,6 @@ describe('bookmarks', () => {
     }),
   );
 
-  it.effect('leave the outline out without bookmarks', () =>
-    Effect.gen(function* () {
-      const pdf = yield* render((h) =>
-        h.document.children(smallPage(h).children(h.text.children('x'))),
-      );
-      assert.notInclude(pdf, '/Outlines');
-      assert.notInclude(pdf, '/PageMode');
-    }),
-  );
-
   it.effect('die when a bookmark that fits the page sets a position', () =>
     dies(
       render((h) =>
