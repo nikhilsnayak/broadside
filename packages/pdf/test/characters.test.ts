@@ -4,7 +4,7 @@ import * as Effect from 'effect/Effect';
 
 import { readFixture } from './utils/assets.ts';
 import { baseFonts, firstBookmarkTarget, glyphCodes } from './utils/read.ts';
-import { drawsTheSame, render, renderText, type Template } from './utils/render.ts';
+import { drawsTheSame, render, renderInPage, renderText, type Template } from './utils/render.ts';
 
 const notoSans = readFixture('fonts/NotoSans-Regular.ttf');
 const roboto = readFixture('fonts/Roboto-Regular.ttf');
@@ -53,12 +53,8 @@ describe('currency symbols the standard fonts lack', () => {
 
   it.effect('are drawn in a dynamic text and a dynamic view', () =>
     Effect.gen(function* () {
-      const text = yield* render((h) =>
-        h.document.children(h.page.children(h.text.props({ render: () => '₹5' }))),
-      );
-      const view = yield* render((h) =>
-        h.document.children(h.page.children(h.view.props({ render: () => h.text('₹5') }))),
-      );
+      const text = yield* renderInPage((h) => h.text.props({ render: () => '₹5' }));
+      const view = yield* renderInPage((h) => h.view.props({ render: () => h.text('₹5') }));
       assert.include(fontNames(text), 'NotoSans-Regular');
       assert.include(fontNames(view), 'NotoSans-Regular');
     }),

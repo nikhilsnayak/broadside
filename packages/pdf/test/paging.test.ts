@@ -6,7 +6,14 @@ import * as Logger from 'effect/Logger';
 import { AssetsLayer, img } from './utils/assets.ts';
 import { loremTimes } from './utils/lorem.ts';
 import { mediaBoxes, pageCount } from './utils/read.ts';
-import { dies, fixed, matchesFixture, render, smallPage } from './utils/render.ts';
+import {
+  dies,
+  fixed,
+  matchesFixture,
+  render,
+  renderInSmallPage,
+  smallPage,
+} from './utils/render.ts';
 
 function shown(page: Pdf.PageNumbers) {
   return page._tag === 'Final'
@@ -279,11 +286,7 @@ describe('page breaking', () => {
   it.effect('logs a warning for an element that never fits', () =>
     Effect.gen(function* () {
       const { logged } = yield* withLogged(
-        render((h) =>
-          h.document.children(
-            smallPage(h).children(h.view.props({ wrap: false }).style({ height: 400 })),
-          ),
-        ),
+        renderInSmallPage((h) => h.view.props({ wrap: false }).style({ height: 400 })),
       );
       assert.deepStrictEqual(logged, [
         ["Node of type view can't wrap between pages and it's bigger than available page height"],
@@ -293,10 +296,8 @@ describe('page breaking', () => {
 
   it.effect('places content that would move to the next page forever', () =>
     Effect.gen(function* () {
-      const lines = yield* render((h) =>
-        h.document.children(
-          smallPage(h).children(h.text.style({ lineHeight: 20 }).children(loremTimes(2))),
-        ),
+      const lines = yield* renderInSmallPage((h) =>
+        h.text.style({ lineHeight: 20 }).children(loremTimes(2)),
       );
       const margin = yield* render((h) =>
         h.document.children(
@@ -360,22 +361,16 @@ describe('page breaking', () => {
 
   it.effect('draws a render inside render output', () =>
     Effect.gen(function* () {
-      const nested = yield* render((h) =>
-        h.document.children(
-          smallPage(h).children(
+      const nested = yield* renderInSmallPage((h) =>
+        h.view.props({
+          render: () =>
             h.view.props({
-              render: () =>
-                h.view.props({
-                  render: ({ pageNumber }) => h.text.children(`inner ${pageNumber}`),
-                }),
+              render: ({ pageNumber }) => h.text.children(`inner ${pageNumber}`),
             }),
-          ),
-        ),
+        }),
       );
-      const plain = yield* render((h) =>
-        h.document.children(
-          smallPage(h).children(h.view.children(h.view.children(h.text.children('inner 1')))),
-        ),
+      const plain = yield* renderInSmallPage((h) =>
+        h.view.children(h.view.children(h.text.children('inner 1'))),
       );
       assert.strictEqual(nested, plain);
     }),
@@ -388,8 +383,8 @@ describe('page breaking', () => {
           throw new Error('boom');
         },
       });
-      const error = yield* render((h) =>
-        h.document.children(smallPage(h).children(h.view.props({ render: () => Broken(h, {}) }))),
+      const error = yield* renderInSmallPage((h) =>
+        h.view.props({ render: () => Broken(h, {}) }),
       ).pipe(Effect.flip);
       assert(error._tag === 'RenderError');
       assert.match(error.message, /^\/Render\/Broken\[\] failed in view: Error: boom/u);
@@ -405,24 +400,16 @@ describe('page breaking', () => {
       ];
       for (const [key, props] of ignored) {
         yield* dies(
-          render((h) => h.document.children(smallPage(h).children(h.view.props(props)))),
+          renderInSmallPage((h) => h.view.props(props)),
           `A fixed view can't set ${key}`,
         );
       }
       yield* dies(
-        render((h) =>
-          h.document.children(
-            smallPage(h).children(h.text.props({ render: () => 'x' }).children('y')),
-          ),
-        ),
+        renderInSmallPage((h) => h.text.props({ render: () => 'x' }).children('y')),
         'A text with render holds no children',
       );
       yield* dies(
-        render((h) =>
-          h.document.children(
-            smallPage(h).children(h.text.children(h.text.props({ render: () => 'x' }))),
-          ),
-        ),
+        renderInSmallPage((h) => h.text.children(h.text.props({ render: () => 'x' }))),
         "A nested text can't have render",
       );
     }),
@@ -431,23 +418,17 @@ describe('page breaking', () => {
   it.effect("die when render throws or returns what its element can't hold", () =>
     Effect.gen(function* () {
       yield* dies(
-        render((h) =>
-          h.document.children(
-            smallPage(h).children(
-              h.text.props({
-                render: () => {
-                  throw new Error('boom');
-                },
-              }),
-            ),
-          ),
+        renderInSmallPage((h) =>
+          h.text.props({
+            render: () => {
+              throw new Error('boom');
+            },
+          }),
         ),
         'boom',
       );
       yield* dies(
-        render((h) =>
-          h.document.children(smallPage(h).children(h.view.props({ render: () => h.page }))),
-        ),
+        renderInSmallPage((h) => h.view.props({ render: () => h.page })),
         'A view holds view, text, link, image and imageBackground elements, not page',
       );
     }),

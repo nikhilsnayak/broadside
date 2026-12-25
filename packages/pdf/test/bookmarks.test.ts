@@ -4,7 +4,14 @@ import * as Effect from 'effect/Effect';
 
 import { AssetsLayer, imageUrl } from './utils/assets.ts';
 import { pageCount } from './utils/read.ts';
-import { dies, fixed, matchesFixture, render, smallPage } from './utils/render.ts';
+import {
+  dies,
+  fixed,
+  matchesFixture,
+  render,
+  renderInSmallPage,
+  smallPage,
+} from './utils/render.ts';
 
 describe("react-pdf 4.9.2's bookmarks", () => {
   it.effect('nest entries by their elements, going to them or where they say', () =>
@@ -246,14 +253,10 @@ describe('bookmarks', () => {
 
   it.effect('die when a bookmark that fits the page sets a position', () =>
     dies(
-      render((h) =>
-        h.document.children(
-          smallPage(h).children(
-            h.view.props({
-              bookmark: { title: 'x', fit: true, top: 1 } as unknown as Pdf.Bookmark,
-            }),
-          ),
-        ),
+      renderInSmallPage((h) =>
+        h.view.props({
+          bookmark: { title: 'x', fit: true, top: 1 } as unknown as Pdf.Bookmark,
+        }),
       ),
       "A bookmark that fits the page can't set top",
     ),
@@ -263,11 +266,7 @@ describe('bookmarks', () => {
     Effect.gen(function* () {
       for (const bookmark of ['Intro', {}]) {
         yield* dies(
-          render((h) =>
-            h.document.children(
-              smallPage(h).children(h.view.props({ bookmark: bookmark as Pdf.Bookmark })),
-            ),
-          ),
+          renderInSmallPage((h) => h.view.props({ bookmark: bookmark as Pdf.Bookmark })),
           'A bookmark needs a title',
         );
       }
