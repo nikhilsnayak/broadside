@@ -30,6 +30,20 @@ tester.run('name-layers-with-layer-suffix', nameLayersWithLayerSuffix, {
   ].map((code) => ({ code, errors: [{ messageId: 'nameLayer' }] })),
 });
 
+tester.run('name-layers-with-layer-suffix examples', nameLayersWithLayerSuffix, {
+  valid: [],
+  invalid: [
+    { code: 'const layer = Layer.succeed(A, a);', example: 'MainLayer' },
+    { code: 'const assets = Layer.succeed(A, a);', example: 'AssetsLayer' },
+    { code: 'const silentLayer = Layer.succeed(A, a);', example: 'SilentLayer' },
+  ].map(({ code, example }) => ({
+    code,
+    errors: [
+      { message: `Name a Layer in PascalCase ending in \`Layer\`, such as \`${example}\`.` },
+    ],
+  })),
+});
+
 tester.run('name-layers-with-layer-suffix statics', nameLayersWithLayerSuffix, {
   valid: [
     'class A { static layer = Layer.effect(A, make); }',

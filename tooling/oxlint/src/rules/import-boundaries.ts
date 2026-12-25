@@ -25,7 +25,7 @@ const boundaries: ReadonlyArray<Boundary> = [
   },
 ];
 
-const barrels = new Set(['effect', 'effect/ui', '@effect/platform-node']);
+const barrel = /^(?:effect(?:\/[a-z-]+)*|@effect\/platform-[a-z-]+)$/u;
 
 export const importBoundaries = defineRule({
   meta: {
@@ -39,7 +39,7 @@ export const importBoundaries = defineRule({
   create: (context) => {
     const file = relative(workspaceRoot, context.filename);
 
-    const check = (source: Node | null) => {
+    const check = (source: Node | null, isErased: boolean) => {
       if (source?.type !== 'Literal' || typeof source.value !== 'string') {
         return;
       }
@@ -51,30 +51,36 @@ export const importBoundaries = defineRule({
           context.report({ node: source, messageId: 'forbidden', data: { message } });
         }
       }
+      if (!isErased && barrel.test(target)) {
+        context.report({ node: source, messageId: 'barrel', data: { source: target } });
+      }
     };
 
     return {
       ImportDeclaration: ({ importKind, source, specifiers }) => {
-        check(source);
-        const isErased =
+        check(
+          source,
           importKind === 'type' ||
-          (specifiers.length > 0 &&
-            specifiers.every(
-              (specifier) =>
-                specifier.type === 'ImportSpecifier' && specifier.importKind === 'type',
-            ));
-        if (!isErased && barrels.has(source.value)) {
-          context.report({ node: source, messageId: 'barrel', data: { source: source.value } });
-        }
+            (specifiers.length > 0 &&
+              specifiers.every(
+                (specifier) =>
+                  specifier.type === 'ImportSpecifier' && specifier.importKind === 'type',
+              )),
+        );
       },
-      ExportNamedDeclaration: ({ source }) => {
-        check(source);
+      ExportNamedDeclaration: ({ exportKind, source, specifiers }) => {
+        check(
+          source,
+          exportKind === 'type' ||
+            (specifiers.length > 0 &&
+              specifiers.every((specifier) => specifier.exportKind === 'type')),
+        );
       },
-      ExportAllDeclaration: ({ source }) => {
-        check(source);
+      ExportAllDeclaration: ({ exportKind, source }) => {
+        check(source, exportKind === 'type');
       },
       ImportExpression: ({ source }) => {
-        check(source);
+        check(source, false);
       },
     };
   },
