@@ -8,7 +8,7 @@ import * as Effect from 'effect/Effect';
 import { type AssetRequest, Assets, AssetSource, AssetError } from '../../PdfAssets.ts';
 import { dataUrlPrefix } from '../bytes.ts';
 import { pageSize, dpiOf } from '../layout/pageSize.ts';
-import type { Page, ImageSrc, Tree, Node, Phrase, Content } from '../tree/nodes.ts';
+import type { ImageSrc, Tree, Node, Phrase, Content } from '../tree/nodes.ts';
 import type { DecodeError } from './decodeError.ts';
 import { decodeDataUrl, decodeBytes } from './decodeImage.ts';
 import { sourceOf } from './imageSource.ts';
@@ -93,10 +93,6 @@ function loadNode(node: Node<ImageSrc>, loadImage: LoadImage): Effect.Effect<Nod
   }
 }
 
-function pageWidthOf(page: Page<ImageSrc>) {
-  return pageSize(page.props, dpiOf(page.props)).width;
-}
-
 export interface ImageLoader {
   readonly tree: (tree: Tree<ImageSrc>) => Effect.Effect<Tree, AssetError>;
   readonly nodes: (
@@ -132,7 +128,7 @@ export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* 
     },
     tree: (tree) =>
       loadAll(tree.pages, (page) =>
-        nodes(page.children, pageWidthOf(page)).pipe(
+        nodes(page.children, pageSize(page.props, dpiOf(page.props)).width).pipe(
           Effect.map((children) => ({ ...page, children })),
         ),
       ).pipe(Effect.map((pages) => ({ ...tree, pages }))),

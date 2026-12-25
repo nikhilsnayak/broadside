@@ -11,7 +11,7 @@ import type { Document } from './documentModel.ts';
 import { documentObjects } from './documentObjects.ts';
 import { type IndirectObject, type Dictionary, latin1, serializeValue } from './pdfSyntax.ts';
 
-export interface Options {
+interface Options {
   readonly compress: boolean;
 }
 

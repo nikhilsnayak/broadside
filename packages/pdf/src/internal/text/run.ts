@@ -17,7 +17,7 @@ export interface Attachment {
 export interface TextStyle {
   readonly align: string;
   readonly attachment: Attachment | undefined;
-  readonly backgroundColor: Color | null | undefined;
+  readonly backgroundColor: Color | undefined;
   readonly characterSpacing: number;
   readonly color: Color;
   readonly decorationColor: Color;
