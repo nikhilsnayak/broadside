@@ -6,9 +6,8 @@
 import type { Glyph, Position } from '../font/font.ts';
 import { type Run, scale, sumAdvances } from './run.ts';
 
-function lastGlyphAt(character: number, { characterAtGlyph }: Run) {
-  const lastCharacter = characterAtGlyph.at(-1);
-  if (lastCharacter !== undefined && character > lastCharacter) {
+function lastGlyphAt(character: number, { characterAtGlyph, glyphAtCharacter }: Run) {
+  if (character >= glyphAtCharacter.length) {
     return characterAtGlyph.length;
   }
   let low = 0;
