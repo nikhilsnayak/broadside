@@ -140,7 +140,7 @@ export function openingBlock(
 export function layOut(block: Block, content: string): string {
   switch (block._tag) {
     case 'Quote': {
-      return `> ${content.replaceAll(/^\n+|\n+$/gu, '').replaceAll('\n', '\n> ')}`;
+      return `> ${content.replaceAll(/^\n+|(?<!\n)\n+$/gu, '').replaceAll('\n', '\n> ')}`;
     }
     case 'Item': {
       return block.marker + content.replaceAll('\n', `\n${' '.repeat(block.indent)}`);
