@@ -109,6 +109,32 @@ describe('laying out only what the next page needs', () => {
     }),
   );
 
+  it.effect('splits content beside page numbers as a page laid out whole', () =>
+    Effect.gen(function* () {
+      const panels = (h: Pdf.H<never>): Children =>
+        Array.from({ length: 14 }, () =>
+          h.view
+            .style({ backgroundColor: 'red', padding: 4.7, marginBottom: 5.1 })
+            .children(...rows(h, 9, { marginBottom: 1.3 })),
+        );
+      const numbers = [
+        (h: Pdf.H<never>) => PageNumber(h).style({ position: 'absolute', bottom: 8 }),
+        (h: Pdf.H<never>) => PageNumber(h).style({ marginBottom: 3.3 }),
+        (h: Pdf.H<never>) =>
+          h.text.props({
+            fixed: true,
+            render: ({ pageNumber }) => (pageNumber > 2 ? loremTimes(1) : 'short'),
+          }),
+      ];
+      for (const number of numbers) {
+        for (const content of [panels, (h: Pdf.H<never>) => rows(h, 120, { marginBottom: 3.3 })]) {
+          yield* drawsAsLaidOutWhole((h) => [number(h), ...content(h)], { padding: 20.3 });
+          yield* drawsAsLaidOutWhole((h) => [...content(h), number(h)], { padding: 20.3 });
+        }
+      }
+    }),
+  );
+
   it.effect('writes page numbers over content laid out page by page', () =>
     Effect.gen(function* () {
       const pdf = yield* render((h) =>

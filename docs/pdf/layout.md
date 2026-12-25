@@ -16,9 +16,8 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
 - After the first layout, a page whose elements stack plainly in columns lays out only the content the
   next page needs, so a long document takes time in proportion to its pages. Anything that lets later
   content move earlier content, such as a float, a percentage height, `minHeight` or `flexBasis`, lays
-  out all that remains, as react-pdf does. So does a page number in the flow of the page; one
-  positioned absolutely keeps the shorter layout, but can shift a box split across pages by a rounding
-  error, far below a thousandth of a point.
+  out all that remains, as react-pdf does. So does a page number whose height changes, and, beside a
+  page number, a page whose split could change with a rounding error.
 - Each step is a function from one immutable tree to the next. Yoga's nodes live only while a page
   is measured, and are freed after it.
 - Flexbox is computed by `yoga-layout`, the engine react-pdf uses, loaded through its asynchronous

@@ -9,6 +9,8 @@ import type { Sheet } from './preparePage.ts';
 import { restyleView } from './restyle.ts';
 
 const slack = 1;
+const tie = 0.01;
+const rounding = 0.001;
 
 interface Cut {
   readonly last: number;
@@ -28,12 +30,12 @@ function isFixed({ placement }: Flow) {
   return placement._tag === 'Fixed';
 }
 
-function isOutOfFlow({ style }: Flow) {
-  return style.position === 'absolute' || style.display === 'none';
+function wraps({ placement }: Flow) {
+  return placement._tag === 'Flowing' && placement.wrap;
 }
 
-function isAlwaysLaidOut(node: Flow) {
-  return isFixed(node) || isOutOfFlow(node);
+function isAbsolute({ style }: Flow) {
+  return style.position === 'absolute';
 }
 
 function isRow({ flexDirection }: ResolvedStyle) {
@@ -44,7 +46,13 @@ function isPlainLength(length: number | string | undefined) {
   return isUnset(length) || (typeof length === 'number' && length >= 0);
 }
 
+function isPlainColumn(style: ResolvedStyle) {
+  return !isRow(style) && style.justifyContent === undefined && style.alignItems === undefined;
+}
+
 function keepsItsHeight(style: ResolvedStyle, parent: ResolvedStyle) {
+  const { flexDirection, float } = style;
+  const inColumn = isRow(parent) ? [] : [style.flexBasis, style.flexGrow, style.flexShrink];
   return (
     [style.height, style.marginTop, style.marginBottom, style.rowGap].every(isPlainLength) &&
     style.marginTop !== 'auto' &&
@@ -55,38 +63,27 @@ function keepsItsHeight(style: ResolvedStyle, parent: ResolvedStyle) {
       style.minHeight,
       style.maxHeight,
       style.aspectRatio,
-      isRow(parent) ? undefined : style.flexBasis,
-      isRow(parent) ? undefined : style.flexGrow,
-      isRow(parent) ? undefined : style.flexShrink,
+      ...inColumn,
     ].every((value) => value === undefined) &&
-    (style.float === undefined || style.float === 'none') &&
+    style.display !== 'none' &&
+    (float === undefined || float === 'none') &&
     (style.flexWrap === undefined || style.flexWrap === 'nowrap') &&
-    (style.flexDirection === undefined ||
-      style.flexDirection === 'column' ||
-      style.flexDirection === 'row')
+    (flexDirection === undefined || flexDirection === 'column' || flexDirection === 'row')
   );
 }
 
 function stacks(node: Flow, parent: ResolvedStyle): boolean {
   const { style } = node;
-  if (style.position === 'absolute') {
+  if (isAbsolute(node)) {
     return (
+      isFixed(node) &&
       [style.top, style.height, style.minHeight, style.maxHeight].every(isPlainLength) &&
-      (isUnset(style.bottom) || (isFixed(node) && isUnset(style.top)))
+      (isUnset(style.top) || isUnset(style.bottom))
     );
   }
   return (
     keepsItsHeight(style, parent) &&
     (node._tag !== 'View' || node.children.every((child) => stacks(child, style)))
-  );
-}
-
-function isStretched(style: ResolvedStyle, parent: ResolvedStyle) {
-  const align = isUnset(style.alignSelf) ? parent.alignItems : style.alignSelf;
-  return (
-    (align === undefined || align === 'stretch') &&
-    style.marginLeft !== 'auto' &&
-    style.marginRight !== 'auto'
   );
 }
 
@@ -99,15 +96,15 @@ function addsOnlyHeights({ style, children }: FlowView) {
   );
 }
 
-function canCutInside(node: Flow, parent: ResolvedStyle): node is FlowView {
-  const { style, placement } = node;
+function canCutInside(node: Flow): node is FlowView {
+  const { style } = node;
   return (
     node._tag === 'View' &&
-    placement._tag === 'Flowing' &&
-    placement.wrap &&
-    isUnset(style.height) &&
-    !isRow(style) &&
-    (!isUnset(style.width) || isStretched(style, parent)) &&
+    wraps(node) &&
+    [style.height, style.width, style.alignSelf].every((value) => value === undefined) &&
+    style.marginLeft !== 'auto' &&
+    style.marginRight !== 'auto' &&
+    isPlainColumn(style) &&
     addsOnlyHeights(node)
   );
 }
@@ -117,17 +114,17 @@ function heightOf(node: Flow) {
 }
 
 function cutAfter(
-  { children, style }: FlowView,
+  { children }: FlowView,
   height: number,
 ): { readonly cut: Cut | undefined; readonly height: number } {
-  const lastFlowing = children.findLastIndex((child) => !isAlwaysLaidOut(child));
+  const lastFlowing = children.findLastIndex((child) => !isFixed(child));
   let filled = 0;
   for (const [index, child] of children.entries()) {
-    if (isOutOfFlow(child)) {
+    if (isAbsolute(child)) {
       continue;
     }
     const room = height - filled;
-    if (heightOf(child) > room && canCutInside(child, style)) {
+    if (heightOf(child) > room && canCutInside(child)) {
       const inside = cutAfter(child, room);
       filled += inside.height;
       if (inside.cut !== undefined) {
@@ -148,7 +145,7 @@ function leadingPart(view: FlowView, { last, inside }: Cut): FlowView {
     if (index === last && inside !== undefined && child._tag === 'View') {
       return [leadingPart(child, inside)];
     }
-    return index <= last || isAlwaysLaidOut(child) ? [child] : [];
+    return index <= last || isFixed(child) ? [child] : [];
   });
   return { ...view, children };
 }
@@ -173,7 +170,7 @@ function joinRest(leading: FlowView, whole: FlowView, { last, inside }: Cut): Fl
     if (index <= last) {
       return laid ?? child;
     }
-    return isAlwaysLaidOut(child) ? (laterLeading.next().value ?? child) : child;
+    return isFixed(child) ? (laterLeading.next().value ?? child) : child;
   });
   return { ...leading, children };
 }
@@ -184,14 +181,57 @@ export function withRest(page: FlowView, rest: Remaining['rest']): FlowView {
 
 export function canLayOutInParts({ style, children }: FlowView) {
   return (
-    !isRow(style) &&
+    isPlainColumn(style) &&
     keepsItsHeight({ ...style, height: undefined }, style) &&
-    children.every(
-      (child) =>
-        stacks(child, style) &&
-        (!hasDynamic(child) || (isFixed(child) && child.style.position === 'absolute')),
-    )
+    children.every((child) => stacks(child, style) && (isFixed(child) || !hasDynamic(child)))
   );
+}
+
+export function keepsDynamicHeights(page: FlowView, resolved: FlowView) {
+  return page.children.every(
+    (child, index) =>
+      isAbsolute(child) ||
+      !hasDynamic(child) ||
+      Math.abs(child.box.height - (resolved.children[index]?.box.height ?? 0)) < rounding,
+  );
+}
+
+function edgesOf(node: Flow): ReadonlyArray<number> {
+  const { box, placement } = node;
+  const bottom = box.top + box.height;
+  const ahead = placement._tag === 'Flowing' ? placement.minPresenceAhead : 0;
+  const start = node._tag === 'Text' ? (node.text.lines[0]?.box.y ?? 0) : 0;
+  const lines = node._tag === 'Text' ? node.text.lines : [];
+  return [
+    box.top,
+    bottom,
+    bottom + box.marginBottom + ahead,
+    ...lines.map((line) => box.top + line.box.y - start + line.box.height),
+  ];
+}
+
+function splitsTheSameWhenRounded(view: FlowView, height: number, fullPageHeight: number): boolean {
+  return view.children.every((child, index) => {
+    if (isFixed(child)) {
+      return true;
+    }
+    const { top, height: ownHeight } = child.box;
+    if (
+      Math.abs(ownHeight - fullPageHeight) < tie ||
+      edgesOf(child).some((edge) => Math.abs(edge - height) < tie)
+    ) {
+      return false;
+    }
+    if (child._tag !== 'View' || !wraps(child) || top > height || top + ownHeight < height) {
+      return true;
+    }
+    return (
+      view.children.slice(0, index).every(isAbsolute) &&
+      isUnset(child.style.height) &&
+      isPlainColumn(child.style) &&
+      splitsTheSameWhenRounded(child, height - top, fullPageHeight)
+    );
+  });
 }
 
 export const layOutWhole = Effect.fnUntraced(function* (sheet: Sheet, page: FlowView) {
@@ -213,6 +253,12 @@ export const layOutLeading = Effect.fnUntraced(function* (
     }
     const leading = yield* layOutPage(sheet, restyleView(leadingPart(page, cut)), undefined);
     if (bottomOf(leading, cut) > below) {
+      const isExact =
+        !leading.children.some(hasDynamic) ||
+        splitsTheSameWhenRounded(leading, pageHeight, pageHeight - sheet.paddingTop);
+      if (!isExact) {
+        break;
+      }
       return { page: leading, rest: { of: page, cut } } satisfies Remaining;
     }
   }

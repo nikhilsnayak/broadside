@@ -10,6 +10,7 @@ import type { Flow, FlowView } from './flow.ts';
 import { layOutPage } from './layOutPage.ts';
 import {
   canLayOutInParts,
+  keepsDynamicHeights,
   layOutLeading,
   layOutWhole,
   type Remaining,
@@ -78,16 +79,19 @@ const paginate = Effect.fnUntraced(function* <E>(
   }
   const pages: Array<FlowView> = [];
   const whole = yield* layOutPage(sheet, root, undefined);
-  const inParts = canLayOutInParts(whole);
+  let inParts = canLayOutInParts(whole);
   let remaining: Remaining | undefined = { page: whole, rest: undefined };
   while (remaining !== undefined) {
-    const unsplit: Remaining = remaining;
-    const { page } = unsplit;
     const pageNumber = firstPageNumber + pages.length;
-    const resolved = yield* resolveDynamicPage(
-      { resolver, sheet, page: { _tag: 'Splitting', pageNumber } },
-      page,
-    );
+    const context = { resolver, sheet, page: { _tag: 'Splitting', pageNumber } } as const;
+    let unsplit: Remaining = remaining;
+    let resolved = yield* resolveDynamicPage(context, unsplit.page);
+    if (unsplit.rest !== undefined && !keepsDynamicHeights(unsplit.page, resolved)) {
+      inParts = false;
+      unsplit = yield* layOutWhole(sheet, withRest(unsplit.page, unsplit.rest));
+      resolved = yield* resolveDynamicPage(context, unsplit.page);
+    }
+    const { page } = unsplit;
     const { split, next } = yield* splitWithProgress({
       sheet,
       remaining: unsplit,
