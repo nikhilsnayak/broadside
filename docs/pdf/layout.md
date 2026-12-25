@@ -59,9 +59,11 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   inside a word, the line never breaks between the two fonts; react-pdf hyphenates there, splitting `₹500` into `₹-` and `500`. A nested text with families of
   its own uses them from its first character, where react-pdf can draw that character with the
   wrong font.
+- A letter stored apart from its accent is joined before lines are broken, where the font joins the
+  two. react-pdf joins them after, so it draws letters on the wrong line.
 - A grapheme with a character no font has is drawn composed (NFC) when a font has that: text often
   stores a letter apart from its accent, and the standard fonts have only the two together. One the
-  fonts have as stored isn't changed, so the output stays react-pdf's.
+  fonts have as stored isn't changed by this rule.
 - `PdfRender`'s `missingCharacter` option draws a text instead of failing, for documents that hold text
   the template's author doesn't control, such as customers' names. It is off by default and a last
   resort: loading a font that has the characters is the fix. It looks for a font exactly as drawing
