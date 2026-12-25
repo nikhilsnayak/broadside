@@ -182,17 +182,15 @@ function renderInlines<Msg>(context: Context<Msg>, nodes: ReadonlyArray<Md.Inlin
   });
 }
 
-function hasTwoParagraphs(item: Md.ListItem): boolean {
-  return item.blocks.filter((block) => block._tag === 'Paragraph').length > 1;
-}
-
 function renderList<Msg>(
   context: Context<Msg>,
   { isOrdered, items, startNumber }: Md.List,
 ): Output<Msg> {
   const { h, styles } = context;
   const start = startNumber.pipe(Option.getOrElse(() => 1));
-  const isLoose = items.some(hasTwoParagraphs);
+  const isLoose = items.some(
+    (item) => item.blocks.filter((block) => block._tag === 'Paragraph').length > 1,
+  );
   const itemContent = (block: Md.Block): Output<Msg> =>
     block._tag === 'Paragraph' && !isLoose
       ? renderInlines(context, block.content)
@@ -348,10 +346,7 @@ export function Markdown<Msg>(
   options: { readonly props: MarkdownProps },
 ): Email.Element<Msg, never, 'div'> {
   const { markdownCustomStyles, source } = options.props;
-  const { document } = MarkdownParser.parseMarkdownLenient(source, {
-    islands: {},
-    inlineIslands: {},
-  });
+  const { document } = MarkdownParser.parseMarkdownLenient(source, { islands: {} });
   const context: Context<Msg> = { h, styles: { ...defaultStyles, ...markdownCustomStyles } };
   const content = document.blocks.flatMap((block) => renderBlock(context, block));
   return h.div.forward((node) => {
