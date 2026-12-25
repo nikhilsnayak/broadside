@@ -557,7 +557,8 @@ export type Bookmark =
  *
  * While content is split into pages, `render` is called with `Splitting`,
  * which knows only the page's number. Once every page exists, it is called
- * again with `Final`, and that output is drawn. `subPageNumber` and
+ * again with `Final`, and that output is drawn. Output cut by the end of a
+ * page keeps what the `Splitting` call returned. `subPageNumber` and
  * `subPageTotalPages` count the pages one `page` element made.
  *
  * @stability experimental

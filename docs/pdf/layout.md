@@ -109,7 +109,20 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   first element put on this page, a text with at least one line; when that makes none either,
   the first element is put on this page whole, overflowing it with the warning. That covers a
   text whose `orphans` don't fit on an empty page, a box pushed below the page by its margin, and
-  a box whose `height` or `minHeight` is taller than the page, so static content always ends.
+  a box whose `height` or `minHeight` is taller than the page. `render` output cut by the end of a
+  page isn't asked for again while pages are split, nor is a `render` inside it, so it ends too.
+- `render` output cut by the end of a page keeps what the `Splitting` call returned, and the rest
+  goes on the next page, where react-pdf draws all of it again on each page, or hangs. A `render`
+  inside it still gets the `Final` numbers. When the content without it is taller than the page,
+  flowing output takes its full height, where react-pdf shrinks everything to make room for it.
+  When that content fits, output too tall for the page overflows it, as in react-pdf.
+- When a page with `render` output is laid out for the last time, output that no longer fits its
+  space can lose its last words. This can happen when an element too tall for the page was put there
+  whole, such as one with `wrap: false` or one whose first child has `break`; when the output
+  fits, but the bottom margin of it or of an element around it crosses the end of the page; when a
+  `fixed` element in the flow, such as a footer, follows it; when the content without the output
+  fits on the page, but not with it; or when the `Final` call returns more than the `Splitting`
+  call did.
 - A page with `wrap: false` keeps its size, its content overflowing it, where react-pdf shrinks
   it to its content. A page without a height never splits and grows to fit, where react-pdf puts
   each element that can't wrap, and each `break`, on a page of its own with a warning.
