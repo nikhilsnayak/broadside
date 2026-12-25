@@ -36,7 +36,7 @@
  * })
  *
  * head.title // => "Shipped"
- * head.preview // => "Your order has shipped"
+ * head.preview?.text // => "Your order has shipped"
  * head.html.lang // => "en"
  * ```
  *
