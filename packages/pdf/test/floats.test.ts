@@ -156,4 +156,24 @@ describe('floats react-pdf hangs on', () => {
       assert.include(pdf, '%%EOF');
     }),
   );
+
+  it.effect('lays out a text billions of points above the bottom of a float', () =>
+    Effect.gen(function* () {
+      const pdf = yield* render((h) =>
+        h.document.children(
+          largePage(h).children(
+            h.view
+              .style({ flexDirection: 'column-reverse', height: 100 })
+              .children(
+                h.view.style({ float: 'left', width: 40, height: 40, flexShrink: 0 }),
+                h.view.style({ flexBasis: 200, flexShrink: 0 }),
+                ...[29.8, 75.4, 41.1].map((flexBasis) => h.view.style({ flexBasis })),
+                h.text.style({ flexShrink: 0 }).children('After'),
+              ),
+          ),
+        ),
+      );
+      assert.include(pdf, '%%EOF');
+    }),
+  );
 });

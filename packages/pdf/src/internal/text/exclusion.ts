@@ -124,7 +124,7 @@ export type LineRects = readonly [...Array<Rect>, Rect];
 export function lineRects(
   area: Rect,
   exclusions: ReadonlyArray<Exclusion>,
-  height: number,
+  { height, maxLines }: { readonly height: number; readonly maxLines: number },
 ): LineRects {
   if (exclusions.length === 0 || !(height > 0)) {
     return [area];
@@ -132,7 +132,7 @@ export function lineRects(
   const rects: Array<Rect> = [];
   const bottom = Math.max(...exclusions.map(maxY));
   let rest = area;
-  while (rest.y < bottom) {
+  while (rest.y < bottom && rects.length <= maxLines) {
     rects.push(...freeSpans({ ...rest, height }, exclusions));
     rest = { ...rest, y: rest.y + height, height: rest.height - height };
   }

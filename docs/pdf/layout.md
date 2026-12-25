@@ -37,7 +37,12 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   among its siblings flows around every float among them, before or after it, since react-pdf
   shares one list of them. `shapeOutside` resolves against the float's box, and `clear` moves a
   box and the siblings after it down, growing the parent, a page included, by as much. An empty
-  text after a float, which react-pdf hangs on, is laid out empty.
+  text after a float, which react-pdf hangs on, is laid out empty. A text looks for
+  room beside a float for at most as many lines as it has characters, so it also finishes when the
+  float ends billions of points below it, which react-pdf hangs on too.
+- Boxes that far apart come from a rounding error in `yoga-layout`: when a container's children
+  overflow it even at their minimum sizes, it can make them far longer than the container. They are
+  drawn that long, as react-pdf draws them.
 - Fonts are font files, loaded by [`PdfAssets.layerFonts`](assets.md#fonts), and the 12 standard fonts
   react-pdf can use: Helvetica, Times and Courier, each regular, bold, italic and bold italic. Both
   are a `Font`, so layout doesn't tell them apart. The standard fonts' metrics and kerning are pdfkit's pre-converted tables, ported
