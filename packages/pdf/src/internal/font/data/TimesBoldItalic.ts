@@ -2,23 +2,17 @@
  * Generated from Times-BoldItalic.afm. Do not edit directly.
  * The source AFM metrics were converted to JavaScript; this is a modification.
  * Copied from pdfkit (lib/font/generated), MIT License, Copyright (c) 2014 Devon Govett, and
- * typed as TypeScript; this is a further modification.
+ * typed as TypeScript, without the fields this package does not read; this is a further
+ * modification.
  * Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.Times is a trademark of Linotype-Hell AG and/or its subsidiaries.
  *
  * This file and the 14 PostScript(R) AFM files it accompanies may be used, copied, and distributed for any purpose and without charge, with or without modification, provided that all copyright notices are retained; that the AFM files are not distributed without this file; that all modifications to this file or any of the AFM files are prominently noted in the modified file(s); and that this paragraph is not modified. Adobe Systems has no responsibility or obligation to support the use of the AFM files.
  */
 
-import { glyphNames } from './glyphNames.ts';
 import type { Metrics } from './metrics.ts';
 
 export const metrics: Metrics = {
-  name: 'Times-BoldItalic',
-  bbox: [-200, -218, 996, 921],
   ascender: 683,
-  descender: -217,
-  xHeight: 462,
-  capHeight: 669,
-  glyphNames,
   glyphWidths: [
     250, 389, 555, 500, 500, 833, 778, 278, 333, 333, 500, 570, 250, 333, 250, 278, 500, 500, 500,
     500, 500, 500, 500, 500, 500, 500, 333, 333, 570, 570, 570, 500, 832, 667, 667, 667, 722, 667,
