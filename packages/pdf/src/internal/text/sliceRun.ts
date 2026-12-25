@@ -4,7 +4,7 @@
 //   packages/textkit/src/utils/normalize.ts
 
 import type { Glyph, Position } from '../font/font.ts';
-import { type Run, scale, sumAdvances } from './run.ts';
+import { type Run, glyphText, scale, sumAdvances } from './run.ts';
 
 function lastGlyphAt(character: number, { characterAtGlyph }: Run) {
   const lastCharacter = characterAtGlyph.at(-1);
@@ -51,10 +51,8 @@ function offsetInLigature(character: number, { glyphAtCharacter }: Run) {
   return character - first;
 }
 
-function shapeAlone(codePoints: ReadonlyArray<number>, run: Run): ReadonlyArray<Glyph> {
-  return codePoints.length === 0
-    ? []
-    : run.attributes.font.layout(String.fromCodePoint(...codePoints)).glyphs;
+function shapeAlone(text: string, run: Run): ReadonlyArray<Glyph> {
+  return text === '' ? [] : run.attributes.font.layout(text).glyphs;
 }
 
 function positionOf({ advanceWidth }: Glyph, run: Run): Position {
@@ -82,8 +80,8 @@ export function sliceRun(start: number, end: number, run: Run): Run {
   const startOffset = offsetInLigature(start, run);
   const endOffset = offsetInLigature(end, run);
   const startGlyphs =
-    startOffset === 0 ? [] : shapeAlone(glyphs[first]?.codePoints.slice(startOffset) ?? [], run);
-  const endGlyphs = shapeAlone(glyphs[last]?.codePoints.slice(0, endOffset) ?? [], run);
+    startOffset === 0 ? [] : shapeAlone(glyphText(glyphs[first]).slice(startOffset), run);
+  const endGlyphs = shapeAlone(glyphText(glyphs[last]).slice(0, endOffset), run);
 
   const firstStartsBefore = (characterAtGlyph[first] ?? first) < start;
   const wholeStart = startOffset > 0 || firstStartsBefore ? first + 1 : first;

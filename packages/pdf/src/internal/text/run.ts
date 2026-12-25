@@ -101,10 +101,14 @@ export function trailingSpace({ glyphs, positions }: Run) {
   return advanceBeforeText(glyphs.toReversed(), positions.toReversed());
 }
 
+export function glyphText(glyph: Glyph | undefined) {
+  return String.fromCodePoint(...(glyph?.codePoints ?? []));
+}
+
 const marks = /^[\p{Mn}\p{Me}]+$/u;
 
 export function isMarkGlyph(glyph: Glyph) {
-  return marks.test(String.fromCodePoint(...glyph.codePoints));
+  return marks.test(glyphText(glyph));
 }
 
 function runIndexAt(character: number, runs: ReadonlyArray<Run>) {

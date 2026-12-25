@@ -8,7 +8,7 @@
 import type { Glyph, Position } from '../font/font.ts';
 import type { AttributedString } from './attributedString.ts';
 import type { Item } from './itemize.ts';
-import { isMarkGlyph, objectReplacementCode } from './run.ts';
+import { glyphText, isMarkGlyph, objectReplacementCode } from './run.ts';
 
 function baselineShift(verticalAlign: string | undefined) {
   switch (verticalAlign) {
@@ -22,15 +22,18 @@ function baselineShift(verticalAlign: string | undefined) {
 }
 
 function glyphAtCharacter(glyphs: ReadonlyArray<Glyph>): ReadonlyArray<number> {
-  return glyphs.flatMap(({ codePoints }, index) => codePoints.map(() => index));
+  return glyphs.flatMap((glyph, index) =>
+    Array.from({ length: glyphText(glyph).length }, () => index),
+  );
 }
 
 function characterAtGlyph(glyphs: ReadonlyArray<Glyph>): ReadonlyArray<number> {
   const characters: Array<number> = [];
   let next = 0;
-  for (const { codePoints } of glyphs) {
-    characters.push(codePoints.length === 0 ? (characters.at(-1) ?? 0) : next);
-    next += codePoints.length;
+  for (const glyph of glyphs) {
+    const { length } = glyphText(glyph);
+    characters.push(length === 0 ? (characters.at(-1) ?? 0) : next);
+    next += length;
   }
   return characters;
 }

@@ -91,6 +91,8 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
 - A text is measured by yoga with react-pdf's measure function, so its lines are those of the
   first width yoga asks about, and a text in a shrinking container keeps react-pdf's alignment
   offset.
+- Text with characters above U+FFFF, such as `𠮷`, is cut where its line breaks. react-pdf cuts it a
+  character late for each one, so letters are drawn on the wrong line.
 - Page breaking ports react-pdf's default engine: `wrap`, `break`, `fixed`, `minPresenceAhead`,
   `orphans`, `widows`, and the `render` prop that draws page numbers. Its placement props are one
   model: a fixed element repeats on every page, and setting `break`, `wrap` or `minPresenceAhead`
