@@ -8,7 +8,7 @@ import { reasonOf, byteAt } from '../bytes.ts';
 import { inflate, deflate } from '../zlib.ts';
 import type { DecodeError } from './decodeError.ts';
 import { type Png, type WithAlpha, type Indexed, colorsOf } from './png.ts';
-import { decodePixels } from './pngPixels.ts';
+import { decodePixels, packedSample } from './pngPixels.ts';
 
 export interface PngStreams {
   readonly data: Uint8Array<ArrayBuffer>;
@@ -54,10 +54,16 @@ const withAlphaChannel = Effect.fnUntraced(function* (png: WithAlpha) {
   return { data, alpha } satisfies PngStreams;
 });
 
-function lookUpAlphas(png: Indexed, alphas: ReadonlyArray<number>, pixels: Uint8Array) {
-  const alpha = new Uint8Array(png.width * png.height);
-  for (let index = 0; index < pixels.length; index++) {
-    alpha[index] = alphas[byteAt(pixels, index)] ?? 0;
+function lookUpAlphas(
+  { width, height, bits }: Indexed,
+  alphas: ReadonlyArray<number>,
+  pixels: Uint8Array,
+) {
+  const alpha = new Uint8Array(width * height);
+  const rowBytes = Math.ceil((width * bits) / 8);
+  for (let index = 0; index < alpha.length; index++) {
+    const bit = Math.floor(index / width) * rowBytes * 8 + (index % width) * bits;
+    alpha[index] = alphas[packedSample(pixels, bit, bits)] ?? 0;
   }
   return alpha;
 }
@@ -87,9 +93,7 @@ export function pngStreams(png: Png): Effect.Effect<PngStreams, DecodeError> {
   switch (png._tag) {
     case 'Gray':
     case 'Rgb':
-      return png.colorKey === undefined
-        ? withoutInterlacing(png)
-        : Effect.succeed({ data: png.data });
+      return withoutInterlacing(png);
     case 'Indexed':
       return png.alphas === undefined
         ? withoutInterlacing(png)

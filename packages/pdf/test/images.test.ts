@@ -1,4 +1,5 @@
 import { readdirSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
 
 import type { Pdf } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
@@ -6,6 +7,7 @@ import * as Effect from 'effect/Effect';
 import * as View from 'effect/ui/View';
 
 import { AssetsLayer, imageUrl, img, readFixture } from './utils/assets.ts';
+import { pngChunk, pngFile } from './utils/png.ts';
 import {
   dies,
   drawsTheSame,
@@ -31,6 +33,58 @@ const box = { width: 60, height: 40, margin: 4, backgroundColor: '#eee' };
 
 function row(h: Pdf.H<never>) {
   return h.view.style({ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' });
+}
+
+const adam7 = [
+  [0, 0, 8, 8],
+  [4, 0, 8, 8],
+  [0, 4, 4, 8],
+  [2, 0, 4, 4],
+  [0, 2, 2, 4],
+  [1, 0, 2, 2],
+  [0, 1, 1, 2],
+] as const;
+
+function packed(samples: ReadonlyArray<number>, bits: number) {
+  const binary = samples.map((sample) => sample.toString(2).padStart(bits, '0')).join('');
+  return Array.from(binary.matchAll(/.{1,8}/gu), ([byte]) =>
+    Number.parseInt(byte.padEnd(8, '0'), 2),
+  );
+}
+
+interface InterlacedPng {
+  readonly width: number;
+  readonly height: number;
+  readonly bits: number;
+  readonly colorType: 0 | 2 | 3;
+}
+
+function interlacedPng(
+  { width, height, bits, colorType }: InterlacedPng,
+  chunks: ReadonlyArray<Buffer>,
+) {
+  const channels = colorType === 2 ? 3 : 1;
+  const rows = Array.from({ length: height }, (_, y) =>
+    Array.from({ length: width }, (__, x) =>
+      Array.from({ length: channels }, (___, channel) => (x * 5 + y * 3 + channel + 1) % 2 ** bits),
+    ),
+  );
+  const scanlines = adam7.flatMap(([left, top, columnStep, rowStep]) =>
+    rows
+      .filter((_, y) => y >= top && (y - top) % rowStep === 0)
+      .map((row) => row.filter((_, x) => x >= left && (x - left) % columnStep === 0).flat())
+      .flatMap((samples) => (samples.length === 0 ? [] : [0, ...packed(samples, bits)])),
+  );
+  const header = [0, 0, 0, width, 0, 0, 0, height, bits, colorType, 0, 0, 1];
+  return {
+    png: pngFile(header, chunks, scanlines),
+    pixels: rows.flatMap((row) => packed(row.flat(), bits)),
+    samples: rows.flat(2),
+  };
+}
+
+function deflated(bytes: ReadonlyArray<number>) {
+  return latin1(deflateSync(Uint8Array.from(bytes)));
 }
 
 describe("react-pdf 4.9.2's images", () => {
@@ -258,6 +312,66 @@ describe('image elements', () => {
       const pdf = yield* renderImage(readFixture('edge/rgb-palette.png'));
       assert.include(pdf, '/ColorSpace /DeviceRGB');
       assert.notInclude(pdf, '/Indexed');
+    }),
+  );
+
+  it.effect.each([
+    { colorType: 0, bits: 1 },
+    { colorType: 0, bits: 2 },
+    { colorType: 0, bits: 4 },
+    { colorType: 0, bits: 8 },
+    { colorType: 2, bits: 8 },
+    { colorType: 3, bits: 1 },
+    { colorType: 3, bits: 2 },
+    { colorType: 3, bits: 4 },
+    { colorType: 3, bits: 8 },
+  ] as const)(
+    'puts the pixels of an interlaced PNG in place, color type $colorType at $bits bits',
+    ({ colorType, bits }) =>
+      Effect.gen(function* () {
+        const colors = Array.from({ length: 2 ** bits }, (_, index) => index);
+        const palette =
+          colorType === 3
+            ? [
+                pngChunk(
+                  'PLTE',
+                  colors.flatMap((color) => [color, 0, 0]),
+                ),
+              ]
+            : [];
+        const alphas = colors.map((color) => 200 - (color % 100));
+        const transparency = pngChunk(
+          'tRNS',
+          colorType === 3 ? alphas : new Uint8Array(colorType === 2 ? 6 : 2),
+        );
+        for (const chunks of [palette, [...palette, transparency]]) {
+          for (const width of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+            for (const height of [1, 3, 9]) {
+              const image = interlacedPng({ width, height, bits, colorType }, chunks);
+              const pdf = yield* renderImage(image.png);
+              assert.include(pdf, deflated(image.pixels), `${width}x${height}`);
+              if (colorType === 3 && chunks.includes(transparency)) {
+                assert.include(pdf, deflated(image.samples.map((sample) => alphas[sample] ?? 0)));
+              }
+            }
+          }
+        }
+      }),
+  );
+
+  it.effect('gives each pixel of a palette PNG its transparency at every bit depth', () =>
+    Effect.gen(function* () {
+      const chunks = [pngChunk('PLTE', [255, 0, 0, 0, 0, 255]), pngChunk('tRNS', [0, 255])];
+      for (const [bits, scanlines] of [
+        [1, [0, 0b01010000, 0, 0b11000000]],
+        [2, [0, 0b00010001, 0, 0, 0b01010000, 0]],
+        [4, [0, 0x01, 0x01, 0x00, 0, 0x11, 0x00, 0x00]],
+        [8, [0, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 0]],
+      ] as const) {
+        const png = pngFile([0, 0, 0, 5, 0, 0, 0, 2, bits, 3, 0, 0, 0], chunks, scanlines);
+        const pdf = yield* renderImage(png);
+        assert.include(pdf, deflated([0, 255, 0, 255, 0, 255, 255, 0, 0, 0]), `${bits} bits`);
+      }
     }),
   );
 
