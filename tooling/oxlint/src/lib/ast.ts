@@ -67,3 +67,7 @@ export function enclosingFunction(node: Node): Node | undefined {
 export function hasBlankLineBetween(text: string, from: number, to: number): boolean {
   return /\n[ \t]*\r?\n/u.test(text.slice(from, to));
 }
+
+export function capitalize(name: string) {
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
