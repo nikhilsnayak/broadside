@@ -4,7 +4,7 @@
 import * as Result from 'effect/Result';
 
 import { UnsupportedError } from '../../PdfAssets.ts';
-import { uint32, concat, byteAt } from '../bytes.ts';
+import { uint16, uint32, concat, byteAt } from '../bytes.ts';
 import { type DecodeError, corrupt } from './decodeError.ts';
 
 interface Raster {
@@ -40,7 +40,7 @@ const tagsByColorType: Readonly<Record<number, Png['_tag']>> = {
   6: 'RgbAlpha',
 };
 
-export function colorsOf({ _tag }: Png) {
+export function colorsOf({ _tag }: Pick<Png, '_tag'>) {
   return _tag === 'Rgb' || _tag === 'RgbAlpha' ? 3 : 1;
 }
 
@@ -92,8 +92,18 @@ function parseHeader(body: Uint8Array): Result.Result<Header, DecodeError> {
 }
 
 function paletteAlphas(transparency: Uint8Array) {
-  const opaque = Array.from({ length: Math.max(0, 255 - transparency.length) }, () => 255);
+  const opaque = Array.from({ length: Math.max(0, 256 - transparency.length) }, () => 255);
   return [...transparency, ...opaque];
+}
+
+function transparentColor(transparency: Uint8Array, header: Header) {
+  const colors = colorsOf(header);
+  return transparency.length < colors * 2
+    ? undefined
+    : Array.from(
+        { length: colors },
+        (_, color) => uint16(transparency, color * 2) & (2 ** header.bits - 1),
+      );
 }
 
 interface Parts {
@@ -107,15 +117,12 @@ function pngOf({ header, palette, transparency, data }: Parts): Result.Result<Pn
   const { _tag, ...size } = header;
   const raster: Raster = { ...size, data };
   switch (_tag) {
-    case 'Gray': {
-      const gray = transparency?.[0];
-      return Result.succeed({ ...raster, _tag, colorKey: gray === undefined ? undefined : [gray] });
-    }
+    case 'Gray':
     case 'Rgb':
       return Result.succeed({
         ...raster,
         _tag,
-        colorKey: transparency && Array.from(transparency),
+        colorKey: transparency && transparentColor(transparency, header),
       });
     case 'Indexed':
       return palette.length === 0

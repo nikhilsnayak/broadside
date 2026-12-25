@@ -4,7 +4,7 @@
 import * as Effect from 'effect/Effect';
 
 import { CorruptError } from '../../PdfAssets.ts';
-import { reasonOf, byteAt } from '../bytes.ts';
+import { reasonOf, byteAt, uint16 } from '../bytes.ts';
 import { inflate, deflate } from '../zlib.ts';
 import type { DecodeError } from './decodeError.ts';
 import { type Png, type WithAlpha, type Indexed, colorsOf } from './png.ts';
@@ -62,12 +62,29 @@ function lookUpAlphas(png: Indexed, alphas: ReadonlyArray<number>, pixels: Uint8
   return alpha;
 }
 
-const withPaletteAlphas = Effect.fnUntraced(function* (
-  png: Indexed,
-  alphas: ReadonlyArray<number>,
+function colorKeyAlphas(png: Png, colorKey: ReadonlyArray<number>, pixels: Uint8Array) {
+  const alpha = new Uint8Array(png.width * png.height);
+  for (let index = 0; index < alpha.length; index++) {
+    const start = index * colorKey.length * 2;
+    const isTransparent = colorKey.every(
+      (sample, color) => uint16(pixels, start + color * 2) === sample,
+    );
+    alpha[index] = isTransparent ? 0 : 255;
+  }
+  return alpha;
+}
+
+const withPixelAlphas = Effect.fnUntraced(function* <A extends Png>(
+  png: A,
+  transparency: ReadonlyArray<number>,
+  alphasOf: (
+    png: A,
+    transparency: ReadonlyArray<number>,
+    pixels: Uint8Array,
+  ) => Uint8Array<ArrayBuffer>,
 ) {
   const pixels = yield* pixelsOf(png);
-  const pixelAlphas = yield* attempt(() => lookUpAlphas(png, alphas, pixels));
+  const pixelAlphas = yield* attempt(() => alphasOf(png, transparency, pixels));
   const data = yield* png.interlaced ? deflate(pixels) : Effect.succeed(png.data);
   const alpha = yield* deflate(pixelAlphas);
 
@@ -84,6 +101,9 @@ function withoutInterlacing(png: Png): Effect.Effect<PngStreams, DecodeError> {
 }
 
 export function pngStreams(png: Png): Effect.Effect<PngStreams, DecodeError> {
+  if ('colorKey' in png && png.colorKey !== undefined && png.bits === 16) {
+    return withPixelAlphas(png, png.colorKey, colorKeyAlphas);
+  }
   switch (png._tag) {
     case 'Gray':
     case 'Rgb':
@@ -93,7 +113,7 @@ export function pngStreams(png: Png): Effect.Effect<PngStreams, DecodeError> {
     case 'Indexed':
       return png.alphas === undefined
         ? withoutInterlacing(png)
-        : withPaletteAlphas(png, png.alphas);
+        : withPixelAlphas(png, png.alphas, lookUpAlphas);
     case 'GrayAlpha':
     case 'RgbAlpha':
       return withAlphaChannel(png);
