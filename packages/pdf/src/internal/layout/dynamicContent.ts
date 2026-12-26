@@ -33,7 +33,7 @@ interface Place<E> extends Context<E> {
   readonly nested: boolean;
 }
 
-function hasDynamic(node: Flow): boolean {
+export function hasDynamic(node: Flow): boolean {
   switch (node._tag) {
     case 'View':
       return node.dynamic !== undefined || node.children.some(hasDynamic);
