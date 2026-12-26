@@ -1,4 +1,5 @@
 import { readdirSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
 
 import type { Pdf } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
@@ -6,6 +7,7 @@ import * as Effect from 'effect/Effect';
 import * as View from 'effect/ui/View';
 
 import { AssetsLayer, imageUrl, img, readFixture } from './utils/assets.ts';
+import { pngChunk, pngFile } from './utils/png.ts';
 import {
   dies,
   drawsTheSame,
@@ -277,6 +279,44 @@ describe('image elements', () => {
         render((h) => h.document.children(h.page.children(h.text.children(h.image as never)))),
         'An image needs a src',
       );
+    }),
+  );
+});
+
+describe('transparent PNG colors', () => {
+  it.effect('use only the low bits below 16 bits', () =>
+    Effect.gen(function* () {
+      const header = [0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 0, 0, 0];
+      const pdf = yield* renderImage(pngFile(header, [pngChunk('tRNS', [1, 7])], [0, 0]));
+      assert.include(pdf, '/Mask [7 7]');
+    }),
+  );
+
+  it.effect.each([
+    { name: 'gray', colorType: 0, key: [18, 52], others: [18, 53, 17, 52] },
+    {
+      name: 'RGB',
+      colorType: 2,
+      key: [1, 0, 2, 0, 3, 1],
+      others: [1, 0, 2, 0, 3, 2, 1, 0, 2, 1, 3, 1],
+    },
+  ])('hide only exact matches in a 16-bit $name image', ({ colorType, key, others }) =>
+    Effect.gen(function* () {
+      const header = [0, 0, 0, 3, 0, 0, 0, 1, 16, colorType, 0, 0, 0];
+      const png = pngFile(header, [pngChunk('tRNS', key)], [0, ...key, ...others]);
+      const pdf = yield* renderImage(png);
+      assert.include(pdf, latin1(deflateSync(Uint8Array.from([0, 255, 255]))));
+      assert.include(pdf, '/SMask');
+      assert.notInclude(pdf, '/Mask [');
+    }),
+  );
+
+  it.effect('leave the palette colors past the transparency chunk opaque', () =>
+    Effect.gen(function* () {
+      const header = [0, 0, 0, 2, 0, 0, 0, 1, 8, 3, 0, 0, 0];
+      const chunks = [pngChunk('PLTE', new Uint8Array(768)), pngChunk('tRNS', [0])];
+      const pdf = yield* renderImage(pngFile(header, chunks, [0, 0, 255]));
+      assert.include(pdf, latin1(deflateSync(Uint8Array.from([0, 255]))));
     }),
   );
 });

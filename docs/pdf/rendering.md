@@ -64,10 +64,11 @@ drawing or text, as the PDF file react-pdf wrote, in `packages/pdf/test/fixtures
 pdfkit compresses a PNG's transparency even with compression off, so those streams are compared
 after decompression.
 
-Where the port fixes a react-pdf bug that changes bytes, the scratch project patches react-pdf or
-pdfkit the same way behind an environment variable, and the goldens come from the patched run:
-`RP_FIX_LEFT` writes a bookmark's `left` as given, and `RP_SHARE_INLINE` embeds an image inside a
-text once, shared with block images.
+Where the port fixes a react-pdf bug that changes bytes, the scratch project patches react-pdf,
+pdfkit or png-js the same way behind an environment variable, and the goldens come from the patched
+run: `RP_FIX_LEFT` writes a bookmark's `left` as given, `RP_SHARE_INLINE` embeds an image inside a
+text once, shared with block images, and `RP_FIX_TRANSPARENT_COLOR` reads a gray or RGB PNG's
+transparent color as 16-bit samples and keeps palette color 255 opaque.
 
 With compression on, the PDF examples match the published react-pdf's output byte for byte in
 Node, whose `CompressionStream` is zlib, as pdfkit's compressor is:

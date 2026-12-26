@@ -41,7 +41,13 @@ replaces (`vendor/effect/packages/effect/src/ui/html`).
 - PNG data with bytes after its compressed stream fails to decode where react-pdf draws it,
   because the platform's `DecompressionStream` rejects them and zlib ignores them. Only PNGs that
   need their pixels split or decoded are affected: those with alpha, a palette with transparency,
-  or interlacing.
+  a 16-bit transparent color, or interlacing.
+- A gray or RGB PNG's transparent color is read as 16-bit samples, and palette colors its
+  transparency doesn't list are opaque, as the PNG format says. react-pdf reads the color as bytes,
+  so it writes 0 for gray 36 and six values for an RGB color, and draws palette color 255
+  transparent.
+- A 16-bit PNG's transparent color is written as a soft mask, where react-pdf writes a color mask:
+  Poppler and Ghostscript ignore a color mask at 16 bits and draw the image opaque.
 
 ## Fonts
 
