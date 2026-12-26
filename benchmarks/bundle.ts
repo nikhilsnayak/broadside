@@ -53,6 +53,7 @@ export function browserBundle(file: string) {
       ...shared,
       build: {
         write: false,
+        rolldownOptions: { output: { minify: true, comments: false } },
         minify: true,
         lib: {
           entry: `entries/${file}`,
