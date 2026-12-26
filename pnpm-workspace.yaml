@@ -8,7 +8,7 @@ catalogMode: prefer
 
 catalog:
   '@effect/platform-node': 4.2.2
-  '@effect/tsgo': 0.79.0
+  '@effect/tsgo': 0.80.0
   '@effect/vitest': 4.2.2
   '@react-pdf/renderer': 4.9.2
   '@types/node': 26.6.12
@@ -17,10 +17,10 @@ catalog:
   fontkit: ^3.1.1
   react: 19.3.1
   react-dom: 19.3.1
-  react-email: 6.11.22
+  react-email: 6.11.23
   typescript: ^7.1.2
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
-  vite-plus: 1.11.1
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  vite-plus: 1.12.0
   yoga-layout: 3.2.1
 overrides:
   vite@*: 'catalog:'
