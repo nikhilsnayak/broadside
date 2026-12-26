@@ -22,8 +22,8 @@ as private workspace packages, so the root checks type-check and lint them.
   - Email: the same HTML and plain text, after removing from react-email's output only the
     differences [Email rendering](../email/rendering.md#differences-from-react-email) lists.
   - PDF: the same bytes, compressed as react-pdf publishes them: [PDF rendering](../pdf/rendering.md#evidence).
-- The projects ported and React are dev dependencies of the example packages only, pinned in the
-  workspace catalog, and never dependencies of a published package. The catalog also sets the
-  react-email and react-pdf versions vendored.
+- The projects ported and React are dev dependencies of the example and benchmarks packages only,
+  pinned in the workspace catalog, and never dependencies of a published package. The catalog also
+  sets the react-email and react-pdf versions vendored.
 - A `render` script writes each example to `out/`, which isn't committed, for opening in a browser
   or a PDF viewer.

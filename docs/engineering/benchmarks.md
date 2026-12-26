@@ -23,5 +23,5 @@ details and the results are in the benchmarks package's README.
   below 2, and a run whose load rose above 3 changes nothing. CI only type-checks and lints the
   package. The runner writes `results.json` and generates the README's results from it, naming
   the machine, Node version, date and load; nobody edits them by hand.
-- The projects compared are dev dependencies of the benchmarks package only, pinned in the
-  workspace catalog.
+- The projects compared are dev dependencies of the benchmarks and example packages only, pinned in
+  the workspace catalog.
