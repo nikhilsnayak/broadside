@@ -90,6 +90,8 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   not at a soft hyphen, and between ideographs. A text's own callback wins over it. Hyphenated words
   are cached for one render, where react-pdf caches them for the process, so the cache can't grow
   with every document a server renders.
+- Chinese and Japanese text breaks between characters in nested texts, and after an inline image or an
+  emoji such as `✨`, where react-pdf keeps the characters together and overflows the box.
 - A text is measured by yoga with react-pdf's measure function, so its lines are those of the
   first width yoga asks about, and a text in a shrinking container keeps react-pdf's alignment
   offset.
