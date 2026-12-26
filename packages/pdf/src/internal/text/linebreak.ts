@@ -14,10 +14,14 @@ export interface SyllabifiedText extends AttributedString.AttributedString {
 const hyphen = 0x2d;
 
 function breakPositions(nodes: ReadonlyArray<BreakNode>, lineLengths: ReadonlyArray<number>) {
+  const positionsWithin = (tolerance: number) => knuthPlass({ nodes, lineLengths, tolerance });
   for (let tolerance = 4; tolerance <= 54; tolerance += 5) {
-    const positions = knuthPlass({ nodes, lineLengths, tolerance });
+    const positions = positionsWithin(tolerance);
     if (positions.length > 0) {
       return positions;
+    }
+    if (tolerance === 4 && positionsWithin(54).length === 0) {
+      break;
     }
   }
   return bestFit(nodes, lineLengths);

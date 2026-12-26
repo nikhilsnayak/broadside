@@ -46,7 +46,7 @@ describe('the examples render as their react-email twins do', () => {
   for (const example of examples) {
     it.effect(example.name, () =>
       Effect.gen(function* () {
-        const html = yield* example.html;
+        const { html } = yield* example.parts;
         const expected = yield* Effect.promise(() => render(twins[example.name]));
         assert.strictEqual(html, comparable(expected));
       }),
@@ -54,7 +54,7 @@ describe('the examples render as their react-email twins do', () => {
 
     it.effect(`${example.name} as plain text`, () =>
       Effect.gen(function* () {
-        const text = yield* example.text;
+        const { text } = yield* example.parts;
         const expected = yield* Effect.promise(() =>
           render(twins[example.name], {
             plainText: true,

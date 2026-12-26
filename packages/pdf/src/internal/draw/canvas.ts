@@ -175,9 +175,6 @@ export function makeCanvas(shared: SharedResources, pageHeight: number) {
       write(`${formatNumbers(width)} w`);
     },
     dash: (length: number, space: number) => {
-      if (!(Number.isFinite(length) && length > 0 && Number.isFinite(space) && space > 0)) {
-        throw new Error(`dash(${length}) invalid, lengths must be numeric and greater than zero`);
-      }
       write(`[${formatNumbers(length, space)}] 0 d`);
     },
     undash: () => {

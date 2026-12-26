@@ -11,6 +11,7 @@ import {
   largePage,
   matchesFixture,
   render,
+  renderInPage,
   renderText,
   type Template,
 } from './utils/render.ts';
@@ -429,6 +430,38 @@ describe('hyphens', () => {
       assert.deepStrictEqual([word, minus, soft], [oneLine, oneLine, oneLine]);
       assert.deepStrictEqual([before, after], [twoLines, twoLines]);
     }),
+  );
+});
+
+function nested(outer: Pdf.Style, inner: Pdf.Style) {
+  return renderInPage((h) =>
+    h.text.style(outer).children('outer ', h.text.style(inner).children('inner')),
+  );
+}
+
+function linked(style: Pdf.Style) {
+  return renderInPage((h) =>
+    h.link.props({ src: 'https://example.com' }).children(h.text.style(style).children('go')),
+  );
+}
+
+describe('a decoration line set again', () => {
+  it.effect('is drawn inside an underlined text', () =>
+    drawsTheSame(
+      nested({ textDecoration: 'underline' }, { textDecoration: 'underline' }),
+      nested({ textDecoration: 'underline' }, {}),
+    ),
+  );
+
+  it.effect('is drawn inside a text with both lines', () =>
+    drawsTheSame(
+      nested({ textDecoration: 'underline line-through' }, { textDecoration: 'underline' }),
+      nested({ textDecoration: 'underline line-through' }, {}),
+    ),
+  );
+
+  it.effect('is drawn inside a link', () =>
+    drawsTheSame(linked({ textDecoration: 'underline' }), linked({})),
   );
 });
 

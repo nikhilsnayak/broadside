@@ -5,6 +5,7 @@ import { assert, describe, it } from '@effect/vitest';
 import * as Cause from 'effect/Cause';
 import * as Effect from 'effect/Effect';
 import * as FileSystem from 'effect/FileSystem';
+import * as FetchHttpClient from 'effect/http/FetchHttpClient';
 import * as HttpClient from 'effect/http/HttpClient';
 import type * as HttpClientRequest from 'effect/http/HttpClientRequest';
 import * as HttpClientResponse from 'effect/http/HttpClientResponse';
@@ -28,6 +29,16 @@ function withoutTable(tag: string) {
 
 function buildFont(src: PdfAssets.AssetInput) {
   return PdfAssets.layerFonts({ Sans: { normal: { 400: src } } }).pipe(Layer.build, Effect.scoped);
+}
+
+function images(sources: ReadonlyArray<Uint8Array>) {
+  return render((h) =>
+    h.document.children(h.page.children(sources.map((src) => h.image.props({ src })))),
+  );
+}
+
+function embeddedImages(pdf: string) {
+  return pdf.match(/\/Subtype \/Image\n/gu)?.length ?? 0;
 }
 
 function withFetch<A, E, R>(
@@ -79,6 +90,85 @@ describe('PdfAssets', () => {
         ],
       );
     }),
+  );
+
+  it.effect('embeds the same bytes once per render, as a data URL is', () =>
+    Effect.gen(function* () {
+      const everywhere = (src: PdfAssets.AssetInput) =>
+        render((h) => {
+          const image = h.image.props({ src });
+          return h.document.children(
+            h.page.children(
+              image,
+              h.text.children('Inline ', image),
+              h.imageBackground.props({ src }).children(image),
+              h.view.props({ fixed: true, render: () => image }),
+            ),
+            h.page.children(image),
+          );
+        });
+      const pdf = yield* everywhere(rgbPng);
+      assert.strictEqual(embeddedImages(pdf), 1);
+      yield* drawsTheSame(Effect.succeed(pdf), everywhere(`data:image/png;base64,${rgbPngBase64}`));
+    }),
+  );
+
+  it.effect('embeds different arrays apart, over one buffer too', () =>
+    Effect.gen(function* () {
+      const other = readFixture('images/gray8.png');
+      const buffer = new Uint8Array([...rgbPng, ...other]);
+      const pdf = yield* images([
+        buffer.subarray(0, rgbPng.length),
+        buffer.subarray(rgbPng.length),
+        rgbPng,
+        rgbPng.slice(),
+      ]);
+      assert.strictEqual(embeddedImages(pdf), 4);
+      yield* drawsTheSame(
+        Effect.succeed(pdf),
+        images([rgbPng.slice(), other, rgbPng.slice(), rgbPng.slice()]),
+      );
+    }),
+  );
+
+  it.effect.each([
+    ['PNG', 'images/rgb8.png', 'images/gray8.png'],
+    ['JPEG', 'images/rgb.jpg', 'images/gray.jpg'],
+  ] as const)(
+    'draws the bytes a %s array held at each use, in and between renders',
+    ([, first, second]) =>
+      Effect.gen(function* () {
+        const contents = [readFixture(first), readFixture(second)] as const;
+        const longest = Math.max(...contents.map(({ length }) => length));
+        const padded = contents.map((bytes) => {
+          const copy = new Uint8Array(longest);
+          copy.set(bytes);
+          return copy;
+        });
+        const paged = (srcOf: (index: number) => Uint8Array) =>
+          render((h) =>
+            h.document.children(
+              h.page.children(
+                h.view.props({
+                  fixed: true,
+                  render: ({ pageNumber }) => h.image.props({ src: srcOf((pageNumber - 1) % 2) }),
+                }),
+                h.view,
+                h.view.props({ break: true }),
+                h.view.props({ break: true }),
+              ),
+            ),
+          );
+        const reused = new Uint8Array(longest);
+        const reusing = paged((index) => {
+          reused.set(padded[index]!);
+          return reused;
+        });
+        const separate = paged((index) => padded[index]!.slice());
+        const pdf = yield* reusing;
+        yield* drawsTheSame(Effect.succeed(pdf), separate);
+        yield* drawsTheSame(reusing, Effect.succeed(pdf));
+      }),
   );
 
   it.effect('fails the render on an image that cannot load or decode', () =>
@@ -241,6 +331,38 @@ describe('PdfAssets.layerPlatform', () => {
       assert(error._tag === 'AssetError');
       assert.strictEqual(error.reason._tag, 'LoadError');
       assert.match(error.message, /^Can't load https:\/\/img\.test\/missing\.png: /u);
+    }),
+  );
+});
+
+describe('PdfAssets.layerPlatform and the default PdfAssets', () => {
+  const load = (request: PdfAssets.AssetRequest) =>
+    PdfAssets.Assets.pipe(Effect.flatMap((assets) => assets.load(request)));
+
+  it.effect('send the content type the request gives, whatever its case', () =>
+    Effect.gen(function* () {
+      const sent: Array<string | null> = [];
+      const respond = (_: string, init?: RequestInit) => {
+        sent.push(new Headers(init?.headers).get('content-type'));
+        return Promise.resolve(new Response(rgbPng));
+      };
+      const PlatformLayer = PdfAssets.layerPlatform.pipe(
+        Layer.provide(Layer.mergeAll(FileSystem.layerNoop({}), Path.layer, FetchHttpClient.layer)),
+      );
+      for (const headers of [
+        { 'content-type': 'application/json' },
+        { 'Content-Type': 'application/json' },
+      ]) {
+        for (const body of ['{}', new Uint8Array([123, 125])]) {
+          const loaded = load({ uri: 'https://img.test/a.png', method: 'POST', headers, body });
+          yield* withFetch(respond, loaded);
+          yield* withFetch(respond, loaded.pipe(Effect.provide(PlatformLayer)));
+        }
+      }
+      assert.deepStrictEqual(
+        sent,
+        Array.from({ length: 8 }, () => 'application/json'),
+      );
     }),
   );
 });

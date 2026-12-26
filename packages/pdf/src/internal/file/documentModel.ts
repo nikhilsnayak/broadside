@@ -39,13 +39,13 @@ declare const imageName: unique symbol;
 
 export type ImageName = string & { readonly [imageName]: true };
 
-export interface EmbedImage {
+interface EmbedImage {
   readonly category: 'EmbedImage';
   readonly name: ImageName;
   readonly write: WriteImage;
 }
 
-export interface UseImage {
+interface UseImage {
   readonly category: 'UseImage';
   readonly name: ImageName;
 }

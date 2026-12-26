@@ -32,6 +32,8 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   font, `letterSpacing`, `lineHeight`, `opacity`, `textAlign`, `textDecoration` and `textTransform`, and,
   within text, `backgroundColor`. Nested decorations combine, as in react-pdf. A border width is set
   on the yoga node, so it takes room; a percentage border width is a defect.
+- A text that sets a decoration line it also inherits keeps it, such as an underlined text inside a
+  link; react-pdf draws neither line.
 - Floats port react-pdf's: a floated box is absolutely positioned, then moved to its parent's
   left or right edge, ignoring the parent's padding, as in react-pdf. Each text after a float
   among its siblings flows around every float among them, before or after it, since react-pdf
@@ -46,7 +48,8 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
 - Fonts are font files, loaded by [`PdfAssets.layerFonts`](assets.md#fonts), and the 12 standard fonts
   react-pdf can use: Helvetica, Times and Courier, each regular, bold, italic and bold italic. Both
   are a `Font`, so layout doesn't tell them apart. The standard fonts' metrics and kerning are pdfkit's pre-converted tables, ported
-  as data. They cover only the
+  as data without the fields layout doesn't read. Fonts whose tables are the same share one: the four
+  Couriers, and each Helvetica with its oblique. They cover only the
   WinAnsi encoding. Spaces outside it are drawn as a space and a minus sign as an en dash, since
   `Intl` writes both; react-pdf draws a wrong character or nothing.
 - A text that holds a currency symbol outside WinAnsi, such as `₹`, also gets symbols trimmed from
@@ -94,9 +97,13 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   not at a soft hyphen, and between ideographs. A text's own callback wins over it. Hyphenated words
   are cached for one render, where react-pdf caches them for the process, so the cache can't grow
   with every document a server renders.
+- Chinese and Japanese text breaks between characters in nested texts, and after an inline image or an
+  emoji such as `✨`, where react-pdf keeps the characters together and overflows the box.
 - A text is measured by yoga with react-pdf's measure function, so its lines are those of the
   first width yoga asks about, and a text in a shrinking container keeps react-pdf's alignment
   offset.
+- Text with characters above U+FFFF, such as `𠮷`, is cut where its line breaks. react-pdf cuts it a
+  character late for each one, so letters are drawn on the wrong line.
 - Page breaking ports react-pdf's default engine: `wrap`, `break`, `fixed`, `minPresenceAhead`,
   `orphans`, `widows`, and the `render` prop that draws page numbers. Its placement props are one
   model: a fixed element repeats on every page, and setting `break`, `wrap` or `minPresenceAhead`
@@ -115,10 +122,24 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   first element put on this page, a text with at least one line; when that makes none either,
   the first element is put on this page whole, overflowing it with the warning. That covers a
   text whose `orphans` don't fit on an empty page, a box pushed below the page by its margin, and
-  a box whose `height` or `minHeight` is taller than the page, so static content always ends.
+  a box whose `height` or `minHeight` is taller than the page. `render` output cut by the end of a
+  page isn't asked for again while pages are split, nor is a `render` inside it, so it ends too.
+- `render` output cut by the end of a page keeps what the `Splitting` call returned, and the rest
+  goes on the next page, where react-pdf draws all of it again on each page, or hangs. A `render`
+  inside it still gets the `Final` numbers. When the content without it is taller than the page,
+  flowing output takes its full height, where react-pdf shrinks everything to make room for it.
+  When that content fits, output too tall for the page overflows it, as in react-pdf.
+- When a page with `render` output is laid out for the last time, output that no longer fits its
+  space can lose its last words. This can happen when an element too tall for the page was put there
+  whole, such as one with `wrap: false` or one whose first child has `break`; when the output
+  fits, but the bottom margin of it or of an element around it crosses the end of the page; when a
+  `fixed` element in the flow, such as a footer, follows it; when the content without the output
+  fits on the page, but not with it; or when the `Final` call returns more than the `Splitting`
+  call did.
 - A page with `wrap: false` keeps its size, its content overflowing it, where react-pdf shrinks
   it to its content. A page without a height never splits and grows to fit, where react-pdf puts
-  each element that can't wrap, and each `break`, on a page of its own with a warning.
+  each element that can't wrap, and each `break`, on a page of its own with a warning. It fits what
+  the `Final` call of `render` returns, where react-pdf fits the `Splitting` one.
 - A `render` inside `render` output is called too and drawn, where react-pdf draws nothing.
 - effect/ui joins adjacent strings of one element, so `children("a", " ", "b")` is one string,
   where react-pdf keeps three runs: the page looks the same, but its bytes differ.

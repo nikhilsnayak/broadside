@@ -5,7 +5,7 @@ import * as Logger from 'effect/Logger';
 
 import { AssetsLayer, img } from './utils/assets.ts';
 import { loremTimes } from './utils/lorem.ts';
-import { mediaBoxes, pageCount } from './utils/read.ts';
+import { filledBoxes, mediaBoxes, pageCount } from './utils/read.ts';
 import { dies, fixed, matchesFixture, render, smallPage } from './utils/render.ts';
 
 function shown(page: Pdf.PageNumbers) {
@@ -337,6 +337,40 @@ describe('page breaking', () => {
     }),
   );
 
+  it.effect('grows a page without a height to fit render output', () =>
+    Effect.gen(function* () {
+      const tallPage = (view: (h: Pdf.H<never>) => Pdf.NoTextInput<never>) =>
+        render((h) =>
+          h.document.children(
+            h.page
+              .props({ size: [200] })
+              .children(h.view.style({ height: 20 }), view(h), h.text.children('after')),
+          ),
+        );
+      const block = (h: Pdf.H<never>) =>
+        h.view.style({ height: 300 }).children(h.text.children('Page 1'));
+      const drawn = yield* tallPage((h) => h.view.props({ render: () => block(h) }));
+      const written = yield* tallPage((h) => h.view.children(block(h)));
+      assert.strictEqual(drawn, written);
+      assert.deepStrictEqual(mediaBoxes(drawn), ['0 0 200 339.799988']);
+    }),
+  );
+
+  it.effect('fits a page without a height to the final render output', () =>
+    Effect.gen(function* () {
+      const pdf = yield* render((h) =>
+        h.document.children(
+          h.page.props({ size: [200] }).children(
+            h.view.props({
+              render: ({ _tag }) => h.view.style({ height: _tag === 'Final' ? 300 : 20 }),
+            }),
+          ),
+        ),
+      );
+      assert.deepStrictEqual(mediaBoxes(pdf), ['0 0 200 300']);
+    }),
+  );
+
   it.effect('places elements that never fit whole, with a warning', () =>
     Effect.gen(function* () {
       const { result: pdfs, logged } = yield* Effect.forEach(
@@ -355,6 +389,40 @@ describe('page breaking', () => {
         ["Node of type text can't wrap between pages and it's bigger than available page height"],
         ["Node of type view can't wrap between pages and it's bigger than available page height"],
       ]);
+    }),
+  );
+
+  it.effect('repeats a fixed element that comes after the page break', () =>
+    Effect.gen(function* () {
+      const pdf = yield* render((h) =>
+        h.document.children(
+          smallPage(h).children(
+            h.text.children('first'),
+            h.text.props({ break: true }).children('second'),
+            h.view.props({ fixed: true }).style({ height: 10, backgroundColor: 'red' }),
+          ),
+        ),
+      );
+      assert.strictEqual(filledBoxes(pdf).length, 2);
+    }),
+  );
+
+  it.effect('asks for presence ahead only as far as the flowing content after it', () =>
+    Effect.gen(function* () {
+      const pagesWith = (after: Pdf.ViewProps) =>
+        render((h) =>
+          h.document.children(
+            smallPage(h).children(
+              h.view.style({ height: 200 }),
+              h.view.props({ minPresenceAhead: 100 }).style({ height: 20 }),
+              h.view.props(after).style({ height: 20 }),
+            ),
+          ),
+        ).pipe(Effect.map(pageCount));
+      const flowing = yield* pagesWith({});
+      const repeated = yield* pagesWith({ fixed: true });
+      assert.strictEqual(flowing, 1);
+      assert.strictEqual(repeated, 2);
     }),
   );
 

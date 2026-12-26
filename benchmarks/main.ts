@@ -24,8 +24,7 @@ function machine() {
 
 const program = Effect.gen(function* () {
   yield* Console.log('Building…');
-  const built = yield* nodeBundles(Suite.files);
-  const path = (file: string) => built.get(file) ?? file;
+  const path = yield* nodeBundles(Suite.files);
 
   yield* Console.log('Bundle size…');
   const bundleSize = yield* measureBundleSize;

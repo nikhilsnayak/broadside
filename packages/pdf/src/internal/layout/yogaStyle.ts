@@ -72,8 +72,6 @@ function setSpacing(node: YogaNode, style: ResolvedStyle) {
     setLengthOrAuto(style[`margin${side}`], (length) => {
       node.setMargin(edge, length);
     });
-  }
-  for (const [side, , edge] of edges) {
     setLength(style[`padding${side}`], (length) => {
       node.setPadding(edge, length);
     });
@@ -87,9 +85,7 @@ const positions: Readonly<Record<string, PositionType>> = {
 };
 
 function setPosition(node: YogaNode, style: ResolvedStyle) {
-  if (style.position !== undefined) {
-    node.setPositionType(positions[style.position] ?? PositionType.Relative);
-  }
+  node.setPositionType(positions[style.position ?? ''] ?? PositionType.Relative);
   for (const [, offset, edge] of edges) {
     if (style[offset] === 'auto') {
       node.setPositionAuto(edge);
@@ -148,9 +144,7 @@ function setFlexbox(node: YogaNode, style: ResolvedStyle) {
   node.setAlignSelf(aligns[style.alignSelf ?? ''] ?? Align.Auto);
   node.setAlignContent(aligns[style.alignContent ?? ''] ?? Align.Auto);
   node.setAlignItems(aligns[style.alignItems ?? ''] ?? Align.Stretch);
-  if (style.justifyContent !== undefined) {
-    node.setJustifyContent(justifies[style.justifyContent] ?? Justify.FlexStart);
-  }
+  node.setJustifyContent(justifies[style.justifyContent ?? ''] ?? Justify.FlexStart);
   node.setFlexWrap(wraps[style.flexWrap ?? ''] ?? Wrap.NoWrap);
   setLengthOrAuto(style.flexBasis, (length) => {
     node.setFlexBasis(length);
@@ -171,9 +165,7 @@ export function applyStyle(node: YogaNode, style: ResolvedStyle) {
   setPosition(node, style);
   setBorders(node, style);
   node.setDisplay(style.display === 'none' ? Display.None : Display.Flex);
-  if (style.overflow !== undefined) {
-    node.setOverflow(style.overflow === 'hidden' ? Overflow.Hidden : Overflow.Visible);
-  }
+  node.setOverflow(style.overflow === 'hidden' ? Overflow.Hidden : Overflow.Visible);
   if (style.aspectRatio !== undefined) {
     node.setAspectRatio(style.aspectRatio);
   }

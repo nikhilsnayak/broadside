@@ -72,7 +72,7 @@ function writePng(png: Png, { data, alpha }: PngStreams): WriteImage {
               palette === undefined
                 ? deviceColorSpace
                 : ['Indexed', 'DeviceRGB', palette.stream.length / 3 - 1, palette.ref],
-            Mask: colorKeyMask(png),
+            Mask: alpha === undefined ? colorKeyMask(png) : undefined,
             SMask: mask?.ref,
           },
           stream: data,
