@@ -88,6 +88,23 @@ describe('Markdown', () => {
     }),
   );
 
+  it.effect('leaves out an empty title', () =>
+    Effect.gen(function* () {
+      const html = yield* bodyOf((h) =>
+        Markdown(h, {
+          props: {
+            source: '[a](/b "") ![i](/c.png "")',
+            markdownCustomStyles: { link: {}, image: {} },
+          },
+        }),
+      );
+      assert.strictEqual(
+        html,
+        '<body><div><p><a href="/b" target="_blank">a</a> <img src="/c.png" alt="i"/></p>\n</div></body>',
+      );
+    }),
+  );
+
   it.effect('writes images with their alt and title', () =>
     Effect.gen(function* () {
       const html = yield* bodyOf((h) =>

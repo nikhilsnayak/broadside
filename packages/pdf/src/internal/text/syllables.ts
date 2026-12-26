@@ -24,12 +24,14 @@ const ideographSegment = new RegExp(
   'gu',
 );
 
+const hasIdeograph = new RegExp(`[${ideograph}]`, 'u');
+
 function splitIdeographs(word: string): ReadonlyArray<string> {
   return word.match(ideographSegment) ?? [];
 }
 
-function isIdeographic({ attributes }: Item) {
-  return ideographicScripts.includes(attributes.script ?? '');
+function isIdeographic({ string, attributes }: Item) {
+  return ideographicScripts.includes(attributes.script ?? '') || hasIdeograph.test(string);
 }
 
 function usesFallbackFont({ attributes }: Item) {

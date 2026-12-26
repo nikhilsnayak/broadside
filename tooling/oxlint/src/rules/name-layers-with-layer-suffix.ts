@@ -1,6 +1,6 @@
 import { defineRule } from 'vite-plus/lint/plugins';
 
-import { memberName, objectName, type Node } from '#lib/ast.ts';
+import { capitalize, memberName, objectName, type Node } from '#lib/ast.ts';
 
 const layerName = /^[A-Z]\w*Layer$/u;
 
@@ -75,10 +75,6 @@ function returnedExpression(node: Node) {
 
 const staticLayerName = /^layer(?:[A-Z]\w*)?$/u;
 
-function capitalize(name: string) {
-  return name.charAt(0).toUpperCase() + name.slice(1);
-}
-
 export const nameLayersWithLayerSuffix = defineRule({
   meta: {
     type: 'suggestion',
@@ -101,7 +97,7 @@ export const nameLayersWithLayerSuffix = defineRule({
       context.report({
         node: id,
         messageId: 'nameLayer',
-        data: { name: capitalize(id.name.replace(/Layer$/u, '')) },
+        data: { name: capitalize(id.name.replace(/^layer$|Layer$/u, '') || 'main') },
       });
     };
 

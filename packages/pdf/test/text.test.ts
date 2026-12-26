@@ -11,6 +11,7 @@ import {
   largePage,
   matchesFixture,
   render,
+  renderInPage,
   renderText,
   type Template,
 } from './utils/render.ts';
@@ -432,6 +433,38 @@ describe('hyphens', () => {
   );
 });
 
+function nested(outer: Pdf.Style, inner: Pdf.Style) {
+  return renderInPage((h) =>
+    h.text.style(outer).children('outer ', h.text.style(inner).children('inner')),
+  );
+}
+
+function linked(style: Pdf.Style) {
+  return renderInPage((h) =>
+    h.link.props({ src: 'https://example.com' }).children(h.text.style(style).children('go')),
+  );
+}
+
+describe('a decoration line set again', () => {
+  it.effect('is drawn inside an underlined text', () =>
+    drawsTheSame(
+      nested({ textDecoration: 'underline' }, { textDecoration: 'underline' }),
+      nested({ textDecoration: 'underline' }, {}),
+    ),
+  );
+
+  it.effect('is drawn inside a text with both lines', () =>
+    drawsTheSame(
+      nested({ textDecoration: 'underline line-through' }, { textDecoration: 'underline' }),
+      nested({ textDecoration: 'underline line-through' }, {}),
+    ),
+  );
+
+  it.effect('is drawn inside a link', () =>
+    drawsTheSame(linked({ textDecoration: 'underline' }), linked({})),
+  );
+});
+
 describe('text', () => {
   it.effect('is lowercased before it is drawn', () =>
     drawsTheSame(renderText({ textTransform: 'lowercase' }, 'ÉA Bc'), renderText({}, 'éa bc')),
@@ -439,27 +472,21 @@ describe('text', () => {
 
   it.effect('dies on a font family that is not a standard font', () =>
     dies(
-      render((h) =>
-        h.document.children(h.page.children(h.text.style({ fontFamily: 'Comic' }).children('x'))),
-      ),
+      renderText({ fontFamily: 'Comic' }, 'x'),
       'Unknown font family: Comic. Load it with PdfAssets.layerFonts, or use one of Helvetica, Courier, Times-Roman, Helvetica-Bold, Helvetica-Oblique, Helvetica-BoldOblique, Courier-Bold, Courier-Oblique, Courier-BoldOblique, Times-Bold, Times-Italic, Times-BoldItalic',
     ),
   );
 
   it.effect('dies with the error a hyphenation callback throws', () =>
     dies(
-      render((h) =>
-        h.document.children(
-          h.page.children(
-            h.text
-              .props({
-                hyphenationCallback: () => {
-                  throw new Error('no hyphens here');
-                },
-              })
-              .children('x'),
-          ),
-        ),
+      renderInPage((h) =>
+        h.text
+          .props({
+            hyphenationCallback: () => {
+              throw new Error('no hyphens here');
+            },
+          })
+          .children('x'),
       ),
       'no hyphens here',
     ),
@@ -468,9 +495,7 @@ describe('text', () => {
   it.effect('renders on after a callback has thrown many times', () =>
     Effect.gen(function* () {
       const draw = (hyphenationCallback: (word: string) => ReadonlyArray<string>) =>
-        render((h) =>
-          h.document.children(h.page.children(h.text.props({ hyphenationCallback }).children('x'))),
-        );
+        renderInPage((h) => h.text.props({ hyphenationCallback }).children('x'));
       const throwing = draw(() => {
         throw new Error('no hyphens here');
       });

@@ -12,7 +12,9 @@ node and may go in any element.
 
 `h.mso(...)` holds markup only Outlook on Windows shows. Its children are written inside
 `<!--[if mso]>` and `<![endif]-->`, like any other markup: there's no raw HTML, so an attribute
-without a value is written as `=""`, and a non-ASCII character as itself, not as an entity.
+without a value is written as `=""`, and a non-ASCII character as itself, not as an entity. HTML
+comments don't nest, so an `h.mso` inside another, such as a `Button`'s spacing, writes only its
+children.
 
 ## Styles
 

@@ -10,23 +10,17 @@ import { type Attachment, type MeasuredRun, objectReplacementCode } from '../tex
 import type { Canvas } from './canvas.ts';
 import { drawGlyphs } from './drawGlyphs.ts';
 import { placeImage } from './drawImage.ts';
+import { objectFit } from './objectFit.ts';
 
 function drawAttachment(ctx: Canvas, { width, height, image }: Attachment) {
   ctx.translate(-width, -height);
-  const ratio = image.width / image.height;
-  const [fitWidth, fitHeight] =
-    ratio > width / height ? [width, width / ratio] : [height * ratio, height];
   const name = ctx.embedImage(image.write);
-  placeImage(
-    ctx,
-    { name, orientation: image.orientation },
-    {
-      x: width / 2 - fitWidth / 2,
-      y: height - fitHeight,
-      width: fitWidth,
-      height: fitHeight,
-    },
-  );
+  const rect = objectFit('contain', {
+    container: { width, height },
+    image,
+    position: { x: '50%', y: '100%' },
+  });
+  placeImage(ctx, { name, orientation: image.orientation }, rect);
 }
 
 function drawAttachments(ctx: Canvas, run: MeasuredRun) {

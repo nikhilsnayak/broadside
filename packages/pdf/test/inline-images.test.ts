@@ -7,6 +7,7 @@ import {
   fixed,
   matchesFixture,
   render,
+  renderInSmallPage,
   smallPage,
   type Template,
 } from './utils/render.ts';
@@ -132,8 +133,8 @@ describe("react-pdf 4.9.2's images inside text across pages", () => {
 describe('images inside text', () => {
   it.effect('fail the render when they fail to load, as a block image does', () =>
     Effect.gen(function* () {
-      const error = yield* render((h) =>
-        h.document.children(smallPage(h).children(h.text.children('x ', img(h, 'missing.png')))),
+      const error = yield* renderInSmallPage((h) =>
+        h.text.children('x ', img(h, 'missing.png')),
       ).pipe(Effect.provide(MissingAssetsLayer), Effect.flip);
       assert.strictEqual(error._tag, 'AssetError');
     }),
@@ -141,21 +142,13 @@ describe('images inside text', () => {
 
   it.effect('draw from render output as from children', () =>
     Effect.gen(function* () {
-      const rendered = yield* render((h) =>
-        h.document.children(
-          smallPage(h).children(
-            h.text.props({
-              render: () => ['icon ', img(h, 'rgb8.png', { width: 10, height: 10 })],
-            }),
-          ),
-        ),
+      const rendered = yield* renderInSmallPage((h) =>
+        h.text.props({
+          render: () => ['icon ', img(h, 'rgb8.png', { width: 10, height: 10 })],
+        }),
       );
-      const plain = yield* render((h) =>
-        h.document.children(
-          smallPage(h).children(
-            h.text.children('icon ', img(h, 'rgb8.png', { width: 10, height: 10 })),
-          ),
-        ),
+      const plain = yield* renderInSmallPage((h) =>
+        h.text.children('icon ', img(h, 'rgb8.png', { width: 10, height: 10 })),
       );
       assert.strictEqual(rendered, plain);
     }).pipe(Effect.provide(AssetsLayer)),
@@ -165,12 +158,7 @@ describe('images inside text', () => {
     Effect.gen(function* () {
       const pdfs = yield* Effect.forEach(
         [{}, { width: 0, height: 0 }, { width: '50%', height: '50%' }] as const,
-        (style) =>
-          render((h) =>
-            h.document.children(
-              smallPage(h).children(h.text.children('a ', img(h, 'rgb8.png', style))),
-            ),
-          ),
+        (style) => renderInSmallPage((h) => h.text.children('a ', img(h, 'rgb8.png', style))),
         { concurrency: 1 },
       );
       assert.strictEqual(pdfs[1], pdfs[0]);

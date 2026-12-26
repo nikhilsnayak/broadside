@@ -81,11 +81,7 @@ function points(value: number | string | undefined) {
 }
 
 function hasDecoration(decoration: string | undefined, line: 'underline' | 'line-through') {
-  return (
-    decoration === line ||
-    decoration === 'underline line-through' ||
-    decoration === 'line-through underline'
-  );
+  return decoration?.split(' ').includes(line) ?? false;
 }
 
 function fragmentsOf(

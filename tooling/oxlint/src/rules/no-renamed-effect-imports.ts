@@ -28,5 +28,17 @@ export const noRenamedEffectImports = defineRule({
 
       context.report({ node, messageId: 'keepName', data: { name: imported } });
     },
+    ImportNamespaceSpecifier: (node) => {
+      const declaration = node.parent;
+      if (declaration.type !== 'ImportDeclaration' || !isEffectSource(declaration.source.value)) {
+        return;
+      }
+      const name = /\/(?<name>[A-Z]\w*)$/u.exec(declaration.source.value)?.groups?.name;
+      if (name === undefined || node.local.name === name) {
+        return;
+      }
+
+      context.report({ node, messageId: 'keepName', data: { name } });
+    },
   }),
 });

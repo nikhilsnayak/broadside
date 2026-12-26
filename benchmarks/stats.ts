@@ -4,8 +4,6 @@ export interface Spread {
   readonly high: number;
 }
 
-export type Verdict = 'faster' | 'tie' | 'slower';
-
 function quantile(sorted: ReadonlyArray<number>, q: number) {
   const at = (sorted.length - 1) * q;
   const below = sorted[Math.floor(at)] ?? Number.NaN;
@@ -26,7 +24,7 @@ export function exactly(value: number): Spread {
   return { median: value, low: value, high: value };
 }
 
-export function verdict(broadside: Spread, original: Spread): Verdict {
+export function verdict(broadside: Spread, original: Spread) {
   if (broadside.median > original.median) {
     return 'slower';
   }

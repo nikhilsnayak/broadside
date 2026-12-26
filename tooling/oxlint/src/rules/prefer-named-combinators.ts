@@ -34,14 +34,6 @@ function isEmptyArray(node: Node | undefined) {
   return node?.type === 'ArrayExpression' && node.elements.length === 0;
 }
 
-function isSingletonArray(node: Node | undefined) {
-  return (
-    node?.type === 'ArrayExpression' &&
-    node.elements.length === 1 &&
-    node.elements[0]?.type !== 'SpreadElement'
-  );
-}
-
 function isEffectSucceed(node: Node | undefined) {
   return (
     (node?.type === 'MemberExpression' &&
@@ -64,7 +56,12 @@ function optionReplacement(cases: ESTree.ObjectExpression): string | undefined {
   const onNone = returned(caseValue(cases, 'onNone'));
   const onSome = caseValue(cases, 'onSome');
   const some = returned(onSome);
-  if (isEmptyArray(onNone) && some?.type === 'ArrayExpression' && isSingletonArray(some)) {
+  if (
+    isEmptyArray(onNone) &&
+    some?.type === 'ArrayExpression' &&
+    some.elements.length === 1 &&
+    some.elements[0]?.type !== 'SpreadElement'
+  ) {
     return isParameterOf(some.elements[0], onSome)
       ? undefined
       : '`Option.toArray` (after `Option.map`)';

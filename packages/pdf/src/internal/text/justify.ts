@@ -61,9 +61,7 @@ function lineFactors(
 
 function scalesFor(gap: number, factors: ReadonlyArray<Factor>): Readonly<PerKind> {
   const sums: PerKind = { whitespace: 0, letter: 0 };
-  let total = 0;
   for (const { kind, before, after } of factors) {
-    total += before + after;
     sums[kind] += before + after;
   }
   const scales: PerKind = { whitespace: 0, letter: 0 };
@@ -79,7 +77,7 @@ function scalesFor(gap: number, factors: ReadonlyArray<Factor>): Readonly<PerKin
   }
   const [first] = adjustable;
   if (remaining > 0 && first !== undefined) {
-    scales[first] = (sums[first] + (gap - total)) / sums[first];
+    scales[first] = (sums[first] + remaining) / sums[first];
   }
   return scales;
 }

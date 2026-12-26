@@ -1,7 +1,7 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
 // - react-pdf: packages/stylesheet/src/resolve, packages/stylesheet/src/types.ts
 
-import type { Style, BorderStyle } from '../../Pdf.ts';
+import type { Style } from '../../Pdf.ts';
 import type { Color } from './color.ts';
 
 export const lengthKeys = [
@@ -57,13 +57,6 @@ export const colorKeys = [
   'textDecorationColor',
 ] as const;
 
-const borderStyleKeys = [
-  'borderTopStyle',
-  'borderRightStyle',
-  'borderBottomStyle',
-  'borderLeftStyle',
-] as const;
-
 const keywordKeys = [
   'display',
   'position',
@@ -85,13 +78,16 @@ const keywordKeys = [
   'textTransform',
   'verticalAlign',
   'objectFit',
+  'borderTopStyle',
+  'borderRightStyle',
+  'borderBottomStyle',
+  'borderLeftStyle',
 ] as const;
 
 type LengthKey = (typeof lengthKeys)[number];
 type NumberKey = (typeof numberKeys)[number];
 type KeywordKey = (typeof keywordKeys)[number];
 type ColorKey = (typeof colorKeys)[number];
-type BorderStyleKey = (typeof borderStyleKeys)[number];
 
 export type Transform =
   | { readonly operation: 'scale'; readonly value: readonly [x: number, y: number] }
@@ -134,8 +130,6 @@ export type ResolvedStyle = {
   readonly [K in KeywordKey]?: Style[K];
 } & {
   readonly [K in ColorKey]?: Color | undefined;
-} & {
-  readonly [K in BorderStyleKey]?: BorderStyle | undefined;
 } & {
   readonly transform?: ReadonlyArray<Transform> | undefined;
   readonly transformOriginX?: Scalar | undefined;

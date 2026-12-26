@@ -6,30 +6,11 @@ const keyedServices = new Set(['Command', 'Query']);
 
 const domainKey = /^[A-Z][\dA-Za-z]*\/(?<name>[A-Z][\dA-Za-z]*)$/u;
 
-function serviceKey(
-  superClass: Node | null,
-): { kind: string; key: ESTree.StringLiteral } | undefined {
-  if (superClass?.type !== 'CallExpression' || superClass.callee.type !== 'CallExpression') {
-    return undefined;
-  }
-  const kind = objectName(superClass.callee.callee) ?? '';
-  const [key] = superClass.arguments;
+function literalKey(call: ESTree.CallExpression, callee: Node, method: string) {
+  const kind = objectName(callee) ?? '';
+  const [key] = call.arguments;
   return keyedServices.has(kind) &&
-    memberName(superClass.callee.callee) === 'Service' &&
-    key?.type === 'Literal' &&
-    typeof key.value === 'string'
-    ? { kind, key: key }
-    : undefined;
-}
-
-function madeKey(init: Node | null): { kind: string; key: ESTree.StringLiteral } | undefined {
-  if (init?.type !== 'CallExpression') {
-    return undefined;
-  }
-  const kind = objectName(init.callee) ?? '';
-  const [key] = init.arguments;
-  return keyedServices.has(kind) &&
-    memberName(init.callee) === 'make' &&
+    memberName(callee) === method &&
     key?.type === 'Literal' &&
     typeof key.value === 'string'
     ? { kind, key }
@@ -42,34 +23,34 @@ export const nameKeysAfterTheClass = defineRule({
     schema: [],
     messages: { keyByName: 'Key this {{kind}} `<Domain>/{{name}}`, after its name.' },
   },
-  create: (context) => ({
-    VariableDeclarator: (node) => {
-      const made = madeKey(node.init);
-      if (node.id.type !== 'Identifier' || made === undefined) {
-        return;
-      }
-      const { name } = node.id;
-      if (domainKey.exec(made.key.value)?.groups?.name === name) {
-        return;
-      }
-
-      context.report({ node: made.key, messageId: 'keyByName', data: { kind: made.kind, name } });
-    },
-    ClassDeclaration: (node) => {
-      const service = serviceKey(node.superClass);
-      if (node.id === null || service === undefined) {
-        return;
-      }
-      const { name } = node.id;
-      if (domainKey.exec(service.key.value)?.groups?.name === name) {
+  create: (context) => {
+    const check = (id: Node | null, keyed: ReturnType<typeof literalKey>) => {
+      if (
+        id?.type !== 'Identifier' ||
+        keyed === undefined ||
+        domainKey.exec(keyed.key.value)?.groups?.name === id.name
+      ) {
         return;
       }
 
       context.report({
-        node: service.key,
+        node: keyed.key,
         messageId: 'keyByName',
-        data: { kind: service.kind, name },
+        data: { kind: keyed.kind, name: id.name },
       });
-    },
-  }),
+    };
+
+    return {
+      VariableDeclarator: ({ id, init }) => {
+        if (init?.type === 'CallExpression') {
+          check(id, literalKey(init, init.callee, 'make'));
+        }
+      },
+      ClassDeclaration: ({ id, superClass }) => {
+        if (superClass?.type === 'CallExpression' && superClass.callee.type === 'CallExpression') {
+          check(id, literalKey(superClass, superClass.callee.callee, 'Service'));
+        }
+      },
+    };
+  },
 });

@@ -222,7 +222,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 ## Adobe Core 14 font metrics
 
 The metrics of 12 of the 14 standard fonts, converted to JavaScript by pdfkit
-(`lib/font/generated`) and typed as TypeScript. Each file in `src/internal/font/data` keeps its own
+(`lib/font/generated`) and typed as TypeScript, without the fields this package does not read. Fonts
+with the same metrics share one file. Each metrics file in `src/internal/font/data` keeps its own
 copyright line and this notice, which is also the whole text of the `MustRead.html` the AFM files
 are distributed with. Helvetica's:
 
