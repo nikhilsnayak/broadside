@@ -7,6 +7,7 @@
 
 import type { Glyph, Position } from '../font/font.ts';
 import type { AttributedString } from './attributedString.ts';
+import { splitAsFont } from './drawnVowels.ts';
 import type { Item } from './itemize.ts';
 import { glyphText, isMarkGlyph, objectReplacementCode } from './run.ts';
 
@@ -67,11 +68,11 @@ function shapeItem({ string, attributes }: Item) {
 }
 
 export function shape(items: ReadonlyArray<Item>): AttributedString {
-  let end = 0;
+  let string = '';
   const runs = items.map((item) => {
-    const start = end;
-    end += item.string.length;
-    return { start, end, attributes: item.attributes, ...shapeItem(item) };
+    const start = string.length;
+    string += splitAsFont(item.string, item.attributes.font);
+    return { start, end: string.length, attributes: item.attributes, ...shapeItem(item) };
   });
-  return { string: items.map(({ string }) => string).join(''), runs };
+  return { string, runs };
 }

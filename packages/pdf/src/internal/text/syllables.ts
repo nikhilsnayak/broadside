@@ -2,8 +2,8 @@
 // - react-pdf: packages/textkit/src/layout/wrapWords.ts
 
 import type { Style, TextProps } from '../../Pdf.ts';
-import type { Font } from '../font/font.ts';
 import { type Hyphenate, splitAtDashes } from '../hyphenation/hyphenate.ts';
+import { splitAsFont } from './drawnVowels.ts';
 import type { Item } from './itemize.ts';
 
 export interface Syllable {
@@ -88,25 +88,16 @@ function joinSyllables(
     : [{ string, hyphen: after.hyphen }];
 }
 
-const marksWithSaraAm = /\p{M}*[\u{E33}\u{EB3}]/gu;
-
-function orderSaraAmAsDrawn(text: string, font: Font) {
-  return text.replaceAll(marksWithSaraAm, (stored) =>
-    String.fromCodePoint(...font.layout(stored).glyphs.flatMap(({ codePoints }) => codePoints)),
-  );
-}
-
 export function splitSyllables(items: ReadonlyArray<Item>, options: HyphenationOptions) {
   const syllables: Array<Syllable> = [];
   const itemsWithoutSoftHyphens = items.map((item, index): Item => {
     const continuesPrevious = continuesWord([items[index - 1] ?? item, item], options);
-    const { font } = item.attributes;
     let string = '';
     for (const word of item.string.split(/( +)/u).filter(Boolean)) {
       const words = splitWord(word, item, options);
       const parts = words.map((part) => ({
         ...part,
-        string: orderSaraAmAsDrawn(part.string, font),
+        string: splitAsFont(part.string, item.attributes.font),
       }));
       const [first, ...rest] = parts;
       const last = syllables.at(-1);
@@ -118,7 +109,7 @@ export function splitSyllables(items: ReadonlyArray<Item>, options: HyphenationO
       }
       string += words.map((part) => part.string).join('');
     }
-    return { ...item, string: orderSaraAmAsDrawn(string, font) };
+    return { ...item, string };
   });
   return { items: itemsWithoutSoftHyphens, syllables };
 }
