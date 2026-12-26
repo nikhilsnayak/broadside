@@ -23,15 +23,12 @@ export function embeddedFont(font: EmbeddableFont, family: string): Font {
     glyph: (codePoint) => glyphOf(font.glyphForCodePoint(codePoint)),
     layout: (text) => {
       const run = font.layout(text, undefined, undefined, undefined, 'ltr');
-      const glyphs = run.glyphs.map(glyphOf);
       return {
-        glyphs,
-        positions: run.positions.map(({ xAdvance, yAdvance, xOffset, yOffset }, index) => ({
+        glyphs: run.glyphs.map(glyphOf),
+        positions: run.positions.map(({ xAdvance, xOffset, yOffset }) => ({
           xAdvance,
-          yAdvance,
           xOffset,
           yOffset,
-          advanceWidth: glyphs[index]?.advanceWidth ?? 0,
         })),
       };
     },

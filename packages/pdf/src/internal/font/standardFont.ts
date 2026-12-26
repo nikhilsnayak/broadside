@@ -71,10 +71,8 @@ function fontOf(metrics: Metrics): Font {
         glyphs: codes.map((code, index) => glyphOf(code, advanceWidths[index] ?? 0)),
         positions: glyphNames.map((name, index) => ({
           xAdvance: widthOf(name) + (kerning.get(`${name}\0${glyphNames[index + 1]}`) ?? 0),
-          yAdvance: 0,
           xOffset: 0,
           yOffset: 0,
-          advanceWidth: advanceWidths[index] ?? 0,
         })),
       };
     },
