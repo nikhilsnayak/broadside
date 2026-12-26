@@ -1,7 +1,7 @@
 import { describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 
-import { dies, fixed, largePage, matchesFixture, render } from './utils/render.ts';
+import { dies, fixed, largePage, matchesFixture, renderInPage } from './utils/render.ts';
 
 describe("react-pdf 4.9.2's links", () => {
   it.effect('link boxes, hit slop, strings wrapped in text, transforms and default styles', () =>
@@ -164,7 +164,7 @@ describe("react-pdf 4.9.2's links", () => {
 
   it.effect('dies on a link without a src', () =>
     dies(
-      render((h) => h.document.children(h.page.children(h.link as never))),
+      renderInPage((h) => h.link as never),
       'A link needs a src',
     ),
   );
@@ -172,17 +172,11 @@ describe("react-pdf 4.9.2's links", () => {
   it.effect('dies on a link mixing strings with views, or holding a view inside a text', () =>
     Effect.gen(function* () {
       yield* dies(
-        render((h) =>
-          h.document.children(h.page.children(h.link.props({ src: '#a' }).children('a', h.view))),
-        ),
+        renderInPage((h) => h.link.props({ src: '#a' }).children('a', h.view)),
         'A link holds strings only alongside text elements',
       );
       yield* dies(
-        render((h) =>
-          h.document.children(
-            h.page.children(h.text.children(h.link.props({ src: '#a' }).children(h.view))),
-          ),
-        ),
+        renderInPage((h) => h.text.children(h.link.props({ src: '#a' }).children(h.view))),
         'A link inside a text holds strings, text, link and image elements, not view',
       );
     }),

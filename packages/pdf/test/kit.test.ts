@@ -1,13 +1,13 @@
 import { Pdf, PdfRender } from '@broadside/pdf';
 import { List, PageNumber, Table, Watermark } from '@broadside/pdf/kit';
-import { assert, describe, it } from '@effect/vitest';
+import { assert, describe, expectTypeOf, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 import * as Schema from 'effect/Schema';
 import * as Component from 'effect/ui/Component';
 import * as Feature from 'effect/ui/Feature';
 import type * as View from 'effect/ui/View';
 
-import { fixed, latin1, render } from './utils/render.ts';
+import { drawsTheSame, fixed, latin1, render } from './utils/render.ts';
 
 function textOfPages(pdf: string) {
   return Array.from(pdf.matchAll(/\nstream\n([\s\S]*?)\nendstream/gu), ([, content = '']) =>
@@ -16,9 +16,6 @@ function textOfPages(pdf: string) {
     ).join(''),
   );
 }
-
-type Same<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 
 class Amount extends Feature.Service<Amount>()('Amount', {
   props: Schema.Struct({}),
@@ -40,13 +37,10 @@ const Lines = Pdf.template({ name: 'Lines' }).make({
     const mixed = Table(h, { props: { columns, rows: [[status, amount]] } });
     const list = List(h, { props: { items: ['Paid', amount, status] } });
     const plain = Table(h, { props: { columns, rows: [1, 2].map((n) => [`${n}`, null]) } });
-    const services: [
-      Same<View.Requirements<typeof table>, Amount>,
-      Same<View.Requirements<typeof mixed>, Amount | Status>,
-      Same<View.Requirements<typeof list>, Amount | Status>,
-      Same<View.Requirements<typeof plain>, never>,
-    ] = [true, true, true, true];
-    assert.lengthOf(services, 4);
+    expectTypeOf<View.Requirements<typeof table>>().toEqualTypeOf<Amount>();
+    expectTypeOf<View.Requirements<typeof mixed>>().toEqualTypeOf<Amount | Status>();
+    expectTypeOf<View.Requirements<typeof list>>().toEqualTypeOf<Amount | Status>();
+    expectTypeOf<View.Requirements<typeof plain>>().toEqualTypeOf<never>();
 
     // @ts-expect-error a cell is missing
     Table(h, { props: { columns, rows: [['a']] } });
@@ -152,8 +146,8 @@ describe('kit', () => {
   );
 
   it.effect('Table without headers has no header row', () =>
-    Effect.gen(function* () {
-      const kit = yield* render((h) =>
+    drawsTheSame(
+      render((h) =>
         h.document.props(fixed).children(
           h.page.children(
             Table(h, {
@@ -167,8 +161,8 @@ describe('kit', () => {
             }),
           ),
         ),
-      );
-      const plain = yield* render((h) => {
+      ),
+      render((h) => {
         const row = (first: string, second: string) =>
           h.view
             .props({ wrap: false })
@@ -180,14 +174,13 @@ describe('kit', () => {
         return h.document
           .props(fixed)
           .children(h.page.children(h.view.children(row('a', ''), row('b', 'c'))));
-      });
-      assert.strictEqual(kit, plain);
-    }),
+      }),
+    ),
   );
 
   it.effect('Watermark covers each page with a gray text, unless styled', () =>
-    Effect.gen(function* () {
-      const kit = yield* render((h) =>
+    drawsTheSame(
+      render((h) =>
         h.document
           .props(fixed)
           .children(
@@ -198,8 +191,8 @@ describe('kit', () => {
               ),
             ),
           ),
-      );
-      const plain = yield* render((h) => {
+      ),
+      render((h) => {
         const mark = (text: string, fontSize: number, color: string) =>
           h.view
             .props({ fixed: true })
@@ -223,9 +216,8 @@ describe('kit', () => {
               h.page.children(mark('DRAFT', 72, '#888888'), mark('COPY', 20, 'red')),
             ),
           );
-      });
-      assert.strictEqual(kit, plain);
-    }),
+      }),
+    ),
   );
 
   it.effect('List skips an item that is a hole, and its number', () =>
@@ -246,8 +238,8 @@ describe('kit', () => {
   );
 
   it.effect('List repeats a string marker', () =>
-    Effect.gen(function* () {
-      const kit = yield* render((h) =>
+    drawsTheSame(
+      render((h) =>
         h.document
           .props(fixed)
           .children(
@@ -255,8 +247,8 @@ describe('kit', () => {
               List(h, { props: { marker: '-', markerWidth: 20, items: ['a', 'b'] } }),
             ),
           ),
-      );
-      const plain = yield* render((h) => {
+      ),
+      render((h) => {
         const item = (text: string) =>
           h.view
             .props({ wrap: false })
@@ -268,8 +260,7 @@ describe('kit', () => {
         return h.document
           .props(fixed)
           .children(h.page.children(h.view.children(item('a'), item('b'))));
-      });
-      assert.strictEqual(kit, plain);
-    }),
+      }),
+    ),
   );
 });

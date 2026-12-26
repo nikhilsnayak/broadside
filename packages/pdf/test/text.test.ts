@@ -472,27 +472,21 @@ describe('text', () => {
 
   it.effect('dies on a font family that is not a standard font', () =>
     dies(
-      render((h) =>
-        h.document.children(h.page.children(h.text.style({ fontFamily: 'Comic' }).children('x'))),
-      ),
+      renderText({ fontFamily: 'Comic' }, 'x'),
       'Unknown font family: Comic. Load it with PdfAssets.layerFonts, or use one of Helvetica, Courier, Times-Roman, Helvetica-Bold, Helvetica-Oblique, Helvetica-BoldOblique, Courier-Bold, Courier-Oblique, Courier-BoldOblique, Times-Bold, Times-Italic, Times-BoldItalic',
     ),
   );
 
   it.effect('dies with the error a hyphenation callback throws', () =>
     dies(
-      render((h) =>
-        h.document.children(
-          h.page.children(
-            h.text
-              .props({
-                hyphenationCallback: () => {
-                  throw new Error('no hyphens here');
-                },
-              })
-              .children('x'),
-          ),
-        ),
+      renderInPage((h) =>
+        h.text
+          .props({
+            hyphenationCallback: () => {
+              throw new Error('no hyphens here');
+            },
+          })
+          .children('x'),
       ),
       'no hyphens here',
     ),
@@ -501,9 +495,7 @@ describe('text', () => {
   it.effect('renders on after a callback has thrown many times', () =>
     Effect.gen(function* () {
       const draw = (hyphenationCallback: (word: string) => ReadonlyArray<string>) =>
-        render((h) =>
-          h.document.children(h.page.children(h.text.props({ hyphenationCallback }).children('x'))),
-        );
+        renderInPage((h) => h.text.props({ hyphenationCallback }).children('x'));
       const throwing = draw(() => {
         throw new Error('no hyphens here');
       });

@@ -1,15 +1,13 @@
-import { readFile } from 'node:fs/promises';
-
 import type { Document, Info, Page } from '@broadside/pdf/internal/file/documentModel';
 import { serializeValue } from '@broadside/pdf/internal/file/pdfSyntax';
 import { write } from '@broadside/pdf/internal/file/writeFile';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 
-import { latin1 } from '../utils/render.ts';
+import { readFixture } from '../utils/assets.ts';
+import { fixed, latin1 } from '../utils/render.ts';
 
-const creationDate = new Date(Date.UTC(2026, 0, 2, 3, 4, 5));
-const info: Info = { Producer: 'test', Creator: 'test', CreationDate: creationDate };
+const info: Info = { Producer: 'test', Creator: 'test', CreationDate: fixed.creationDate };
 
 function emptyPage(size: Page['size']): Page {
   return { size, userUnit: 1, content: ['q', 'q', 'Q', 'Q'], objects: [], destinations: [] };
@@ -19,10 +17,7 @@ const a4 = emptyPage([Math.fround(595.28), Math.fround(841.89)]);
 
 const drawsLikeReactPdf = Effect.fnUntraced(function* (name: string, document: Partial<Document>) {
   const pdf = yield* write({ info, pages: [a4], outline: [], ...document }, { compress: false });
-  const expected = yield* Effect.promise(() =>
-    readFile(new URL(`../fixtures/writer-${name}.pdf`, import.meta.url)),
-  );
-  assert.strictEqual(latin1(pdf), latin1(expected));
+  assert.strictEqual(latin1(pdf), latin1(readFixture(`writer-${name}.pdf`)));
 });
 
 function inflate(bytes: Uint8Array<ArrayBuffer>) {

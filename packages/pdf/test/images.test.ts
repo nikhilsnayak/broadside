@@ -17,6 +17,7 @@ import {
   matchesFixture,
   render,
   renderImage,
+  renderInPage,
 } from './utils/render.ts';
 
 const pngs = readdirSync(new URL('./fixtures/images/', import.meta.url))
@@ -378,17 +379,15 @@ describe('image elements', () => {
   it.effect('die without a source or with children, in a text too', () =>
     Effect.gen(function* () {
       yield* dies(
-        render((h) => h.document.children(h.page.children(h.image as never))),
+        renderInPage((h) => h.image as never),
         'An image needs a src',
       );
       yield* dies(
-        render((h) =>
-          h.document.children(h.page.children(View.withContent(img(h, 'rgb8.png'), [h.view]))),
-        ),
+        renderInPage((h) => View.withContent(img(h, 'rgb8.png'), [h.view])),
         'An image holds no children',
       );
       yield* dies(
-        render((h) => h.document.children(h.page.children(h.text.children(h.image as never)))),
+        renderInPage((h) => h.text.children(h.image as never)),
         'An image needs a src',
       );
     }),

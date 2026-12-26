@@ -3,7 +3,14 @@ import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 
 import { AssetsLayer, imageUrl, img, MissingAssetsLayer } from './utils/assets.ts';
-import { dies, fixed, matchesFixture, render, smallPage } from './utils/render.ts';
+import {
+  dies,
+  fixed,
+  matchesFixture,
+  render,
+  renderInSmallPage,
+  smallPage,
+} from './utils/render.ts';
 
 function bg(h: Pdf.H<never>, name: string, style: Pdf.Style = {}) {
   return h.imageBackground.props({ src: imageUrl(name) }).style(style);
@@ -83,13 +90,11 @@ describe('image backgrounds', () => {
   it.effect("die without a src, or holding what a view can't", () =>
     Effect.gen(function* () {
       yield* dies(
-        render((h) => h.document.children(smallPage(h).children(h.imageBackground as never))),
+        renderInSmallPage((h) => h.imageBackground as never),
         'An imageBackground needs a src',
       );
       yield* dies(
-        render((h) =>
-          h.document.children(smallPage(h).children(bg(h, 'rgb8.png').children(h.page))),
-        ),
+        renderInSmallPage((h) => bg(h, 'rgb8.png').children(h.page)),
         'An imageBackground holds view, text, link, image and imageBackground elements, not page',
       );
     }).pipe(Effect.provide(AssetsLayer)),
@@ -97,21 +102,13 @@ describe('image backgrounds', () => {
 
   it.effect('draw from render output as from children', () =>
     Effect.gen(function* () {
-      const rendered = yield* render((h) =>
-        h.document.children(
-          smallPage(h).children(
-            bg(h, 'rgb8.png', { height: 40 }).props({
-              render: ({ pageNumber }) => [h.text.children(`page ${pageNumber}`)],
-            }),
-          ),
-        ),
+      const rendered = yield* renderInSmallPage((h) =>
+        bg(h, 'rgb8.png', { height: 40 }).props({
+          render: ({ pageNumber }) => [h.text.children(`page ${pageNumber}`)],
+        }),
       );
-      const plain = yield* render((h) =>
-        h.document.children(
-          smallPage(h).children(
-            bg(h, 'rgb8.png', { height: 40 }).children(h.text.children('page 1')),
-          ),
-        ),
+      const plain = yield* renderInSmallPage((h) =>
+        bg(h, 'rgb8.png', { height: 40 }).children(h.text.children('page 1')),
       );
       assert.strictEqual(rendered, plain);
     }).pipe(Effect.provide(AssetsLayer)),
