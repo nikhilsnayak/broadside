@@ -85,7 +85,8 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
 - Everything measured in a font's units is scaled by its em: react-pdf raises a `super` text too
   far, and lowers a `sub` one, in a font whose em isn't 1000 units.
 - A line can break inside a ligature that ends its run, such as the `ffi` of `Raffi`: the letters
-  after the break are drawn on the next line, where react-pdf drops them.
+  after the break are drawn on the next line, where react-pdf drops them. Each part is measured as it
+  is drawn; react-pdf counts the whole ligature on one side of the break.
 - Text ports react-pdf's text engine for left-to-right text: Knuth–Plass line breaking,
   justification, decoration and truncation. Built-ins replace its Unicode libraries:
   - text direction is always left to right, so right-to-left text renders left to right;

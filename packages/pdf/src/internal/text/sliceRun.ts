@@ -4,7 +4,7 @@
 //   packages/textkit/src/utils/normalize.ts
 
 import type { Glyph, Position } from '../font/font.ts';
-import { type Run, glyphText, scale, sumAdvances } from './run.ts';
+import { type Run, glyphText, scale } from './run.ts';
 
 function lastGlyphAt(character: number, { characterAtGlyph, glyphAtCharacter }: Run) {
   if (character >= glyphAtCharacter.length) {
@@ -76,9 +76,15 @@ export function sliceRun(start: number, end: number, run: Run): Run {
 
   const startOffset = offsetInLigature(start, run);
   const endOffset = offsetInLigature(end, run);
+  const isInsideOne = first === last && startOffset > 0 && endOffset > 0;
   const startGlyphs =
-    startOffset === 0 ? [] : shapeAlone(glyphText(glyphs[first]).slice(startOffset), run);
-  const endGlyphs = shapeAlone(glyphText(glyphs[last]).slice(0, endOffset), run);
+    startOffset === 0
+      ? []
+      : shapeAlone(
+          glyphText(glyphs[first]).slice(startOffset, isInsideOne ? endOffset : undefined),
+          run,
+        );
+  const endGlyphs = isInsideOne ? [] : shapeAlone(glyphText(glyphs[last]).slice(0, endOffset), run);
 
   const wholeStart = startOffset > 0 || firstCharacter < start ? first + 1 : first;
   const wholeEnd = endOffset > 0 ? last : last + 1;
@@ -112,10 +118,4 @@ export function appendGlyph(glyph: Glyph, run: Run): Run {
     glyphAtCharacter: [...run.glyphAtCharacter, ...glyph.codePoints.map(() => index)],
     characterAtGlyph: [...run.characterAtGlyph, run.glyphAtCharacter.length],
   };
-}
-
-export function advanceWidthBetween(start: number, end: number, run: Run) {
-  const first = Math.max(0, firstGlyphAt(start - run.start, run));
-  const last = Math.max(0, firstGlyphAt(end - run.start, run));
-  return sumAdvances(run.positions.slice(first, last));
 }
