@@ -115,9 +115,9 @@ function drawSizeLabel(ctx: Canvas, box: Box) {
     font,
     size,
     glyphs,
-    placements: positions.map(({ xAdvance, advanceWidth, xOffset, yOffset }) => ({
+    placements: positions.map(({ xAdvance, xOffset, yOffset }, index) => ({
       xAdvance: xAdvance * scale,
-      advanceWidth: advanceWidth * scale,
+      advanceWidth: (glyphs[index]?.advanceWidth ?? 0) * scale,
       xOffset: xOffset * scale,
       yOffset: yOffset * scale,
     })),

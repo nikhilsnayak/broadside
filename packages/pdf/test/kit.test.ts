@@ -220,6 +220,23 @@ describe('kit', () => {
     ),
   );
 
+  it.effect('List skips an item that is a hole, and its number', () =>
+    Effect.gen(function* () {
+      const list = (items: ReadonlyArray<string | false | null | undefined>) =>
+        render((h) =>
+          h.document
+            .props(fixed)
+            .children(
+              h.page.children(List(h, { props: { marker: (index) => `${index + 1}.`, items } })),
+            ),
+        );
+      const holed = yield* list([false, 'Sign', null, undefined, 'Pay']);
+      const filled = yield* list(['Sign', 'Pay']);
+      assert.strictEqual(holed, filled);
+      assert.deepStrictEqual(textOfPages(filled), ['1.Sign2.Pay']);
+    }),
+  );
+
   it.effect('List repeats a string marker', () =>
     drawsTheSame(
       render((h) =>

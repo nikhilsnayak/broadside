@@ -150,4 +150,23 @@ describe('vocabulary', () => {
       assert.include(html, '<p>Hi Ada</p>');
     }),
   );
+
+  it.effect('lets Component.define take the module itself', () =>
+    Effect.gen(function* () {
+      const Welcome = Component.define({
+        name: 'Welcome',
+        model: Schema.Null,
+        message: Schema.Never,
+        elements: Email,
+      }).make({
+        init: () => null,
+        update: {},
+        head: () => [EmailHead.preview('Hello')],
+        view: (h) => h.body(h.p('Hi')),
+      });
+      const html = yield* EmailRender.render(Welcome, {});
+      assert.include(html, '<title>Hello</title>');
+      assert.include(html, '<p>Hi</p>');
+    }),
+  );
 });

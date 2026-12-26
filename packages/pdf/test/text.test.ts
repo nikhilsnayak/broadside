@@ -433,6 +433,38 @@ describe('hyphens', () => {
   );
 });
 
+function nested(outer: Pdf.Style, inner: Pdf.Style) {
+  return renderInPage((h) =>
+    h.text.style(outer).children('outer ', h.text.style(inner).children('inner')),
+  );
+}
+
+function linked(style: Pdf.Style) {
+  return renderInPage((h) =>
+    h.link.props({ src: 'https://example.com' }).children(h.text.style(style).children('go')),
+  );
+}
+
+describe('a decoration line set again', () => {
+  it.effect('is drawn inside an underlined text', () =>
+    drawsTheSame(
+      nested({ textDecoration: 'underline' }, { textDecoration: 'underline' }),
+      nested({ textDecoration: 'underline' }, {}),
+    ),
+  );
+
+  it.effect('is drawn inside a text with both lines', () =>
+    drawsTheSame(
+      nested({ textDecoration: 'underline line-through' }, { textDecoration: 'underline' }),
+      nested({ textDecoration: 'underline line-through' }, {}),
+    ),
+  );
+
+  it.effect('is drawn inside a link', () =>
+    drawsTheSame(linked({ textDecoration: 'underline' }), linked({})),
+  );
+});
+
 describe('text', () => {
   it.effect('is lowercased before it is drawn', () =>
     drawsTheSame(renderText({ textTransform: 'lowercase' }, 'ÉA Bc'), renderText({}, 'éa bc')),

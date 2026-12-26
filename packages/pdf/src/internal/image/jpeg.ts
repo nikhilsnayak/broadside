@@ -21,7 +21,7 @@ interface Jpeg {
 }
 
 export function isJpeg(bytes: Uint8Array) {
-  return bytes.length >= 2 && uint16(bytes, 0) === 0xffd8;
+  return uint16(bytes, 0) === 0xffd8;
 }
 
 const frames = new Set([
