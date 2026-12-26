@@ -35,7 +35,6 @@ const shared = {
   root,
   configFile: false,
   logLevel: 'silent',
-  mode: 'production',
   define: { 'process.env.NODE_ENV': '"production"' },
   oxc: { jsx: { development: false } },
 } satisfies InlineConfig;
@@ -58,7 +57,6 @@ export function browserBundle(file: string) {
         lib: {
           entry: `entries/${file}`,
           formats: ['es'],
-          fileName: nameOf(file).replace('/', '-'),
         },
       },
     }),
@@ -80,7 +78,5 @@ export function nodeBundles(files: ReadonlyArray<string>) {
         },
       },
     }),
-  ).pipe(
-    Effect.as(new Map(files.map((file) => [file, `${root}dist/node/${nameOf(file)}.js`] as const))),
-  );
+  ).pipe(Effect.as((file: string) => `${root}dist/node/${nameOf(file)}.js`));
 }

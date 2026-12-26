@@ -14,11 +14,10 @@ const program = Effect.gen(function* () {
   yield* fs.makeDirectory(out, { recursive: true });
   yield* Effect.forEach(
     examples,
-    Effect.fnUntraced(function* ({ name, html, text }) {
-      const rendered = yield* html;
-      const plain = yield* text;
-      yield* fs.writeFileString(path.join(out, `${name}.html`), rendered);
-      yield* fs.writeFileString(path.join(out, `${name}.txt`), plain);
+    Effect.fnUntraced(function* ({ name, parts }) {
+      const { html, text } = yield* parts;
+      yield* fs.writeFileString(path.join(out, `${name}.html`), html);
+      yield* fs.writeFileString(path.join(out, `${name}.txt`), text);
       yield* Console.log(`out/${name}.html, out/${name}.txt`);
     }),
     { concurrency: 1 },
