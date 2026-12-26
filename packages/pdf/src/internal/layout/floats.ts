@@ -17,7 +17,7 @@ interface FloatEdge {
   readonly bottom: number;
 }
 
-function floatSide({ float }: ResolvedStyle): Side | undefined {
+export function floatSide({ float }: ResolvedStyle): Side | undefined {
   return float === 'left' || float === 'right' ? float : undefined;
 }
 

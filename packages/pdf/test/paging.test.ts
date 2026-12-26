@@ -8,6 +8,7 @@ import { loremTimes } from './utils/lorem.ts';
 import { filledBoxes, mediaBoxes, pageCount } from './utils/read.ts';
 import {
   dies,
+  drawsTheSame,
   fixed,
   matchesFixture,
   render,
@@ -223,7 +224,7 @@ describe("react-pdf 4.9.2's page breaking", () => {
     ),
   );
 
-  it.effect('renders flowing, growing and tall render output', () =>
+  it.effect('renders flowing and growing render output', () =>
     matchesFixture('paging-render', (h) =>
       h.document.props(fixed).children(
         smallPage(h).children(
@@ -242,12 +243,6 @@ describe("react-pdf 4.9.2's page breaking", () => {
               h.view.style({ height: p._tag === 'Final' ? 100 : 10, backgroundColor: 'red' }),
           }),
           h.text.children('after'),
-        ),
-        smallPage(h).children(
-          h.view.props({
-            render: () =>
-              Array.from({ length: 14 }, () => h.view.style({ height: 20, borderWidth: 1 })),
-          }),
         ),
       ),
     ),
@@ -393,6 +388,97 @@ describe('page breaking', () => {
       assert.deepStrictEqual(filledBoxes(whole), filledBoxes(split));
       assert.deepStrictEqual(filledBoxes(grown), filledBoxes(split));
       assert.deepStrictEqual(mediaBoxes(grown), ['0 0 200 282']);
+    }),
+  );
+
+  it.effect('splits render output that only fits without its neighbors, or not at all', () =>
+    Effect.gen(function* () {
+      const long = loremTimes(8);
+      const boxes = (h: Pdf.H<never>) =>
+        Array.from({ length: 14 }, () => h.view.style({ height: 20, borderWidth: 1 }));
+      const pageOf = (
+        text: (h: Pdf.H<never>) => Pdf.NoTextInput<never>,
+        view: (h: Pdf.H<never>) => Pdf.NoTextInput<never>,
+      ) =>
+        render((h) =>
+          h.document
+            .props(fixed)
+            .children(
+              smallPage(h).children(h.text.children('Title'), text(h), h.text.children('after')),
+              smallPage(h).children(view(h)),
+            ),
+        );
+      const pdf = yield* pageOf(
+        (h) => h.text.props({ render: () => long }),
+        (h) => h.view.props({ render: () => boxes(h) }),
+      );
+      const written = yield* pageOf(
+        (h) => h.text.children(long),
+        (h) => h.view.children(...boxes(h)),
+      );
+      assert.strictEqual(pdf, written);
+      assert.strictEqual(pageCount(pdf), 4);
+    }),
+  );
+
+  it.effect('makes room for a fixed header from render', () =>
+    Effect.gen(function* () {
+      const long = loremTimes(2);
+      const pageOf = (header: (h: Pdf.H<never>) => Pdf.NoTextInput<never>) =>
+        render((h) =>
+          h.document
+            .props(fixed)
+            .children(
+              smallPage(h).children(
+                header(h),
+                ...Array.from({ length: 4 }, () => h.text.children(loremTimes(1))),
+              ),
+            ),
+        );
+      const pdf = yield* pageOf((h) => h.text.props({ fixed: true, render: () => long }));
+      const written = yield* pageOf((h) => h.text.props({ fixed: true }).children(long));
+      assert.strictEqual(pdf, written);
+      assert.strictEqual(pageCount(pdf), 2);
+    }),
+  );
+
+  it.effect('makes room for render output around a float', () =>
+    Effect.gen(function* () {
+      const long = loremTimes(4);
+      const beside = (h: Pdf.H<never>) => [
+        h.view.style({ float: 'left', width: 60, height: 150 }),
+        h.text.children(long),
+      ];
+      const outputs: ReadonlyArray<(h: Pdf.H<never>) => Pdf.NoTextInput<never>> = [
+        (h) => h.view.props({ render: () => beside(h) }),
+        (h) =>
+          h.view.children(
+            h.view.style({ float: 'left', width: 60, height: 150 }),
+            h.text.props({ render: () => long }),
+          ),
+      ];
+      const pages: ReadonlyArray<Pdf.PageProps> = [
+        { size: [200] },
+        { size: [200, 500] },
+        { size: [200, 500], wrap: false },
+      ];
+      for (const props of pages) {
+        const pageOf = (view: (h: Pdf.H<never>) => Pdf.NoTextInput<never>) =>
+          render((h) =>
+            h.document.props(fixed).children(
+              h.page
+                .props(props)
+                .style({ fontSize: 10 })
+                .children(view(h), h.view.style({ height: 40, backgroundColor: 'red' })),
+            ),
+          );
+        for (const output of outputs) {
+          yield* drawsTheSame(
+            pageOf(output),
+            pageOf((h) => h.view.children(...beside(h))),
+          );
+        }
+      }
     }),
   );
 

@@ -17,9 +17,10 @@ import { buildView } from './buildPage.ts';
 import type { Built, BuiltText, BuiltView } from './built.ts';
 import { boxOf } from './computedBox.ts';
 import { openNodes } from './engine.ts';
-import { resolveFloats } from './floats.ts';
+import { floatSide, resolveFloats } from './floats.ts';
 import type { Flow, FlowText, FlowView } from './flow.ts';
 import type { Sheet } from './preparePage.ts';
+import { restyleView } from './restyle.ts';
 import type { StyledView } from './styled.ts';
 import { typeset } from './textParagraph.ts';
 
@@ -108,3 +109,22 @@ export function layOutPage(
     ({ free }) => Effect.sync(free),
   );
 }
+
+function hasFloat({ children }: FlowView): boolean {
+  return children.some(
+    (child) => floatSide(child.style) !== undefined || (child._tag === 'View' && hasFloat(child)),
+  );
+}
+
+export const layOutAroundFloats = Effect.fnUntraced(function* (
+  sheet: Sheet,
+  root: StyledView,
+  height: number | undefined,
+) {
+  const page = yield* layOutPage(sheet, root, height);
+
+  if (!hasFloat(page)) {
+    return page;
+  }
+  return yield* layOutPage(sheet, restyleView(page), height);
+});

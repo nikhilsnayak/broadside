@@ -6,7 +6,7 @@ import * as Effect from 'effect/Effect';
 import type { PageNumbers } from '../../Pdf.ts';
 import type { Dynamic, Node, Phrase } from '../tree/nodes.ts';
 import type { Flow, FlowView } from './flow.ts';
-import { layOutPage } from './layOutPage.ts';
+import { layOutAroundFloats, layOutPage } from './layOutPage.ts';
 import type { Sheet } from './preparePage.ts';
 import { restyleView } from './restyle.ts';
 import type { Styled, StyledText, StyledView } from './styled.ts';
@@ -42,23 +42,6 @@ export function hasDynamic(node: Flow): boolean {
     case 'Image':
       return false;
   }
-}
-
-function hasFlowingDynamic(node: Flow): boolean {
-  if (node.placement._tag === 'Fixed' || node._tag === 'Image') {
-    return false;
-  }
-  return (
-    node.dynamic !== undefined || (node._tag === 'View' && node.children.some(hasFlowingDynamic))
-  );
-}
-
-function growsPastPage<E>({ sheet, page }: Context<E>, flow: FlowView) {
-  return (
-    page._tag === 'Splitting' &&
-    flow.box.height > (sheet.height ?? Infinity) &&
-    hasFlowingDynamic(flow)
-  );
 }
 
 function isSettled<E>({ page, nested }: Place<E>, dynamic: Dynamic) {
@@ -128,12 +111,12 @@ export const resolveDynamicPage = Effect.fnUntraced(function* <E>(
   if (!hasDynamic(flow)) {
     return flow;
   }
+  const { sheet, page } = context;
   const root = yield* resolveView({ ...context, nested: false }, restyleView(flow));
-  if (growsPastPage(context, flow)) {
-    return yield* layOutPage(context.sheet, root, undefined);
+  if (page._tag === 'Final') {
+    const height = sheet.height === undefined ? undefined : flow.box.height;
+
+    return yield* layOutAroundFloats(sheet, root, height);
   }
-
-  const height = context.sheet.height === undefined ? undefined : flow.box.height;
-
-  return yield* layOutPage(context.sheet, root, height);
+  return yield* layOutPage(sheet, root, undefined);
 });

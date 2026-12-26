@@ -7,8 +7,9 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
 
 - Layout ports react-pdf's layout steps in their order, leaving out SVG, page templates and the
   experimental pagination engine. A page is laid out first as tall as its content, then split,
-  and each page it makes is laid out again at its size's height. A page that never splits is laid
-  out again too, to make room for text that flowed around a float. A relayout keeps each text's
+  and each page it makes is laid out again at its size's height. A page with a float is
+  also laid out again when it never splits, and after the `Final` call of `render`, to make room for
+  text that flowed around the float. A relayout keeps each text's
   lines, so yoga measures a text that flowed around a float at its wrapped height, each box's
   percentage radii, and its padding and margins where yoga gives none, as react-pdf does. So a
   split piece keeps the padding of its cut edge for placing its text or background image, though
@@ -137,16 +138,15 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   page isn't asked for again while pages are split, nor is a `render` inside it, so it ends too.
 - `render` output cut by the end of a page keeps what the `Splitting` call returned, and the rest
   goes on the next page, where react-pdf draws all of it again on each page, or hangs. A `render`
-  inside it still gets the `Final` numbers. When the content without it is taller than the page,
-  flowing output takes its full height, where react-pdf shrinks everything to make room for it.
-  When that content fits, output too tall for the page overflows it, as in react-pdf.
+  inside it still gets the `Final` numbers. Output counts towards the page's height while pages are
+  split, so output that doesn't fit is split like other content. react-pdf counts only
+  the content without it, then shrinks everything to make room or lets the output overflow.
 - When a page with `render` output is laid out for the last time, output that no longer fits its
   space can lose its last words. This can happen when an element too tall for the page was put there
   whole, such as one with `wrap: false` or one whose first child has `break`; when the output
   fits, but the bottom margin of it or of an element around it crosses the end of the page; when a
-  `fixed` element in the flow, such as a footer, follows it; when the content without the output
-  fits on the page, but not with it; or when the `Final` call returns more than the `Splitting`
-  call did.
+  `fixed` element in the flow, such as a footer, follows it; or when the `Final` call returns more
+  than the `Splitting` call did.
 - A page with `wrap: false` keeps its size, its content overflowing it, where react-pdf shrinks
   it to its content. A page without a height never splits and grows to fit, where react-pdf puts
   each element that can't wrap, and each `break`, on a page of its own with a warning. It fits what

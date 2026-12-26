@@ -7,7 +7,7 @@ import * as Effect from 'effect/Effect';
 import { type Resolver, resolveDynamicPage } from './dynamicContent.ts';
 import { finishPage } from './finishPage.ts';
 import type { Flow, FlowView } from './flow.ts';
-import { layOutPage } from './layOutPage.ts';
+import { layOutAroundFloats, layOutPage } from './layOutPage.ts';
 import {
   canLayOutInParts,
   keepsDynamicHeights,
@@ -73,8 +73,7 @@ const paginate = Effect.fnUntraced(function* <E>(
 ) {
   const { height } = sheet;
   if (!sheet.wrap || height === undefined) {
-    const first = yield* layOutPage(sheet, root, height);
-    const only = yield* layOutPage(sheet, restyleView(first), height);
+    const only = yield* layOutAroundFloats(sheet, root, height);
 
     return [only];
   }
