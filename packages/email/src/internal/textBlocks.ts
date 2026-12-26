@@ -8,25 +8,16 @@ interface Breaks {
   readonly breaksAfter: number;
 }
 
-interface PlainBlock extends Breaks {
-  readonly _tag: 'Plain';
-}
-
-interface QuoteBlock extends Breaks {
-  readonly _tag: 'Quote';
-}
-
-interface ListBlock extends Breaks {
-  readonly _tag: 'List';
+interface SimpleBlock extends Breaks {
+  readonly _tag: 'Plain' | 'Quote' | 'List';
 }
 
 interface ItemBlock extends Breaks {
   readonly _tag: 'Item';
   readonly marker: string;
-  readonly indent: number;
 }
 
-export type Block = PlainBlock | QuoteBlock | ListBlock | ItemBlock;
+export type Block = SimpleBlock | ItemBlock;
 
 interface BulletedList {
   readonly _tag: 'Bulleted';
@@ -115,11 +106,11 @@ export function listOf(
 function nextItem(list: List): ItemBlock {
   if (list._tag === 'Bulleted') {
     const marker = list.nested ? '* ' : ' * ';
-    return { _tag: 'Item', breaksBefore: 1, breaksAfter: 1, marker, indent: marker.length };
+    return { _tag: 'Item', breaksBefore: 1, breaksAfter: 1, marker };
   }
   const marker = numberMarker(list.nextNumber, list.nested).padEnd(list.markerWidth);
   list.nextNumber++;
-  return { _tag: 'Item', breaksBefore: 1, breaksAfter: 1, marker, indent: list.markerWidth };
+  return { _tag: 'Item', breaksBefore: 1, breaksAfter: 1, marker };
 }
 
 export function openingBlock(
@@ -143,7 +134,7 @@ export function layOut(block: Block, content: string): string {
       return `> ${content.replaceAll(/^\n+|(?<!\n)\n+$/gu, '').replaceAll('\n', '\n> ')}`;
     }
     case 'Item': {
-      return block.marker + content.replaceAll('\n', `\n${' '.repeat(block.indent)}`);
+      return block.marker + content.replaceAll('\n', `\n${' '.repeat(block.marker.length)}`);
     }
     case 'Plain':
     case 'List': {
