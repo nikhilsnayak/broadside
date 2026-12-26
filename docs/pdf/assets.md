@@ -38,6 +38,9 @@ replaces (`vendor/effect/packages/effect/src/ui/html`).
   a JPEG that isn't gray, RGB or CMYK fail too, where react-pdf writes a broken image or throws.
 - A truecolor PNG's palette is a suggestion, as the PNG format says, so it is drawn in RGB; react-pdf
   writes it as a palette image, which draws wrong.
+- The pixels of an interlaced PNG up to 4 pixels wide, below 8 bits or with a transparent color, and
+  the transparency of a palette PNG below 8 bits, are decoded as the PNG format says; react-pdf
+  draws them wrong or fails.
 - PNG data with bytes after its compressed stream fails to decode where react-pdf draws it,
   because the platform's `DecompressionStream` rejects them and zlib ignores them. Only PNGs that
   need their pixels split or decoded are affected: those with alpha, a palette with transparency,
