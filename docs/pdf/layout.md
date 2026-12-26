@@ -48,7 +48,8 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
 - Fonts are font files, loaded by [`PdfAssets.layerFonts`](assets.md#fonts), and the 12 standard fonts
   react-pdf can use: Helvetica, Times and Courier, each regular, bold, italic and bold italic. Both
   are a `Font`, so layout doesn't tell them apart. The standard fonts' metrics and kerning are pdfkit's pre-converted tables, ported
-  as data. They cover only the
+  as data without the fields layout doesn't read. Fonts whose tables are the same share one: the four
+  Couriers, and each Helvetica with its oblique. They cover only the
   WinAnsi encoding. Spaces outside it are drawn as a space and a minus sign as an en dash, since
   `Intl` writes both; react-pdf draws a wrong character or nothing.
 - A text that holds a currency symbol outside WinAnsi, such as `₹`, also gets symbols trimmed from

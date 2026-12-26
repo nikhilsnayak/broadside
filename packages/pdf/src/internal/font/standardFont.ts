@@ -3,13 +3,9 @@
 // - react-pdf: packages/font/src/standard-font.ts, packages/render/src/operations/encodeGlyphs.ts
 
 import { metrics as courier } from './data/Courier.ts';
-import { metrics as courierBold } from './data/CourierBold.ts';
-import { metrics as courierBoldOblique } from './data/CourierBoldOblique.ts';
-import { metrics as courierOblique } from './data/CourierOblique.ts';
+import { glyphNames as standardGlyphNames } from './data/glyphNames.ts';
 import { metrics as helveticaRegular } from './data/Helvetica.ts';
 import { metrics as helveticaBold } from './data/HelveticaBold.ts';
-import { metrics as helveticaBoldOblique } from './data/HelveticaBoldOblique.ts';
-import { metrics as helveticaOblique } from './data/HelveticaOblique.ts';
 import type { Metrics } from './data/metrics.ts';
 import { metrics as timesBold } from './data/TimesBold.ts';
 import { metrics as timesBoldItalic } from './data/TimesBoldItalic.ts';
@@ -19,6 +15,7 @@ import type { Font, Glyph } from './font.ts';
 import { glyphNameOf, outputCode } from './winAnsi.ts';
 
 const softHyphen = 0xad;
+const names = standardGlyphNames.split(' ');
 
 function descentOf(name: string) {
   if (name.startsWith('Times')) {
@@ -27,7 +24,7 @@ function descentOf(name: string) {
   return name.startsWith('Courier') ? -230 : -200;
 }
 
-function kerningOf({ kernPairs }: Metrics, names: ReadonlyArray<string>) {
+function kerningOf({ kernPairs }: Metrics) {
   const kerning = new Map<string, number>();
   for (let index = 0; index < kernPairs.length; index += 2) {
     const amount = kernPairs[index] as number;
@@ -46,16 +43,15 @@ function glyphOf(code: number, advanceWidth: number): Glyph {
   return { id: code, codePoints: [code], advanceWidth };
 }
 
-function fontOf(metrics: Metrics): Font {
-  const names = metrics.glyphNames.split(' ');
+function fontOf(baseFont: string, metrics: Metrics): Font {
   const widths = new Map(names.map((name, index) => [name, metrics.glyphWidths[index] ?? 0]));
-  const kerning = kerningOf(metrics, names);
+  const kerning = kerningOf(metrics);
   const widthOf = (name: string) => widths.get(name) ?? 0;
 
   return {
     ascent: 900,
     ascender: metrics.ascender,
-    descent: descentOf(metrics.name),
+    descent: descentOf(baseFont),
     lineGap: 0,
     unitsPerEm: 1000,
     hasGlyph: (codePoint) => glyphNameOf(outputCode(codePoint)) !== '.notdef',
@@ -83,7 +79,7 @@ function fontOf(metrics: Metrics): Font {
           ref: font,
           value: {
             Type: 'Font',
-            BaseFont: metrics.name,
+            BaseFont: baseFont,
             Subtype: 'Type1',
             Encoding: 'WinAnsiEncoding',
           },
@@ -95,13 +91,13 @@ function fontOf(metrics: Metrics): Font {
 
 const metricsByName = {
   Courier: courier,
-  'Courier-Bold': courierBold,
-  'Courier-Oblique': courierOblique,
-  'Courier-BoldOblique': courierBoldOblique,
+  'Courier-Bold': courier,
+  'Courier-Oblique': courier,
+  'Courier-BoldOblique': courier,
   Helvetica: helveticaRegular,
   'Helvetica-Bold': helveticaBold,
-  'Helvetica-Oblique': helveticaOblique,
-  'Helvetica-BoldOblique': helveticaBoldOblique,
+  'Helvetica-Oblique': helveticaRegular,
+  'Helvetica-BoldOblique': helveticaBold,
   'Times-Roman': timesRoman,
   'Times-Bold': timesBold,
   'Times-Italic': timesItalic,
@@ -117,7 +113,7 @@ export function standardFont(name: StandardFontName): Font {
   if (known !== undefined) {
     return known;
   }
-  const font = fontOf(metricsByName[name]);
+  const font = fontOf(name, metricsByName[name]);
   fonts.set(name, font);
   return font;
 }
