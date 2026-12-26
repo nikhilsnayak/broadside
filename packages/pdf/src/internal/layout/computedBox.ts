@@ -38,8 +38,6 @@ export function boxOf(built: Built): Box {
     borderBottomWidth: yogaNode.getComputedBorder(Edge.Bottom),
     borderLeftWidth: yogaNode.getComputedBorder(Edge.Left),
     top: yogaNode.getComputedTop() || 0,
-    right: yogaNode.getComputedRight() || 0,
-    bottom: yogaNode.getComputedBottom() || 0,
     left: yogaNode.getComputedLeft() || 0,
     width: yogaNode.getComputedWidth(),
     height: yogaNode.getComputedHeight(),

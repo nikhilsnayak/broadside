@@ -72,8 +72,6 @@ function setSpacing(node: YogaNode, style: ResolvedStyle) {
     setLengthOrAuto(style[`margin${side}`], (length) => {
       node.setMargin(edge, length);
     });
-  }
-  for (const [side, , edge] of edges) {
     setLength(style[`padding${side}`], (length) => {
       node.setPadding(edge, length);
     });
