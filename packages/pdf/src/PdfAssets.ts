@@ -276,8 +276,9 @@ export const layerPlatform: Layer.Layer<
 > = Layer.effect(
   Assets,
   Effect.gen(function* () {
-    const [HttpBody, HttpClient, HttpClientRequest] = yield* Effect.promise(() =>
+    const [Headers, HttpBody, HttpClient, HttpClientRequest] = yield* Effect.promise(() =>
       Promise.all([
+        import('effect/http/Headers'),
         import('effect/http/HttpBody'),
         import('effect/http/HttpClient'),
         import('effect/http/HttpClientRequest'),
@@ -287,15 +288,19 @@ export const layerPlatform: Layer.Layer<
     const client = http.pipe(HttpClient.filterStatusOk);
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const remote = ({ uri, method, headers, body }: AssetRequest) =>
-      client
+    const remote = ({ uri, method, headers = {}, body }: AssetRequest) => {
+      const contentType = Headers.fromInput(headers)['content-type'];
+      return client
         .execute(
           HttpClientRequest.make(method ?? 'GET')(uri, {
-            ...(headers === undefined ? {} : { headers }),
+            headers,
             ...(body === undefined
               ? {}
               : {
-                  body: typeof body === 'string' ? HttpBody.text(body) : HttpBody.uint8Array(body),
+                  body:
+                    typeof body === 'string'
+                      ? HttpBody.text(body, contentType)
+                      : HttpBody.uint8Array(body, contentType),
                 }),
           }),
         )
@@ -303,6 +308,7 @@ export const layerPlatform: Layer.Layer<
           Effect.flatMap((response) => response.arrayBuffer),
           Effect.map((buffer) => new Uint8Array(buffer)),
         );
+    };
     const assets: Assets = {
       load: (request) =>
         filePath(path, request.uri).pipe(

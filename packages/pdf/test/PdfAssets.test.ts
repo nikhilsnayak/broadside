@@ -5,6 +5,7 @@ import { assert, describe, it } from '@effect/vitest';
 import * as Cause from 'effect/Cause';
 import * as Effect from 'effect/Effect';
 import * as FileSystem from 'effect/FileSystem';
+import * as FetchHttpClient from 'effect/http/FetchHttpClient';
 import * as HttpClient from 'effect/http/HttpClient';
 import type * as HttpClientRequest from 'effect/http/HttpClientRequest';
 import * as HttpClientResponse from 'effect/http/HttpClientResponse';
@@ -241,6 +242,38 @@ describe('PdfAssets.layerPlatform', () => {
       assert(error._tag === 'AssetError');
       assert.strictEqual(error.reason._tag, 'LoadError');
       assert.match(error.message, /^Can't load https:\/\/img\.test\/missing\.png: /u);
+    }),
+  );
+});
+
+describe('PdfAssets.layerPlatform and the default PdfAssets', () => {
+  const load = (request: PdfAssets.AssetRequest) =>
+    PdfAssets.Assets.pipe(Effect.flatMap((assets) => assets.load(request)));
+
+  it.effect('send the content type the request gives, whatever its case', () =>
+    Effect.gen(function* () {
+      const sent: Array<string | null> = [];
+      const respond = (_: string, init?: RequestInit) => {
+        sent.push(new Headers(init?.headers).get('content-type'));
+        return Promise.resolve(new Response(rgbPng));
+      };
+      const PlatformLayer = PdfAssets.layerPlatform.pipe(
+        Layer.provide(Layer.mergeAll(FileSystem.layerNoop({}), Path.layer, FetchHttpClient.layer)),
+      );
+      for (const headers of [
+        { 'content-type': 'application/json' },
+        { 'Content-Type': 'application/json' },
+      ]) {
+        for (const body of ['{}', new Uint8Array([123, 125])]) {
+          const loaded = load({ uri: 'https://img.test/a.png', method: 'POST', headers, body });
+          yield* withFetch(respond, loaded);
+          yield* withFetch(respond, loaded.pipe(Effect.provide(PlatformLayer)));
+        }
+      }
+      assert.deepStrictEqual(
+        sent,
+        Array.from({ length: 8 }, () => 'application/json'),
+      );
     }),
   );
 });
