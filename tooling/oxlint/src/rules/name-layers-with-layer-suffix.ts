@@ -101,7 +101,7 @@ export const nameLayersWithLayerSuffix = defineRule({
       context.report({
         node: id,
         messageId: 'nameLayer',
-        data: { name: capitalize(id.name.replace(/Layer$/u, '')) },
+        data: { name: capitalize(id.name.replace(/^layer$|Layer$/u, '') || 'main') },
       });
     };
 
