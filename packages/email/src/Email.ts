@@ -348,6 +348,15 @@ function makeTags(): Readonly<Record<string, View.ElementBuilder<unknown>>> {
 export const tags: Readonly<Record<string, View.ElementBuilder<unknown>>> = makeTags();
 
 /**
+ * How the vocabulary folds its head: `EmailHead.head`.
+ *
+ * @stability experimental
+ * @category vocabulary
+ * @since 0.2.1
+ */
+export const head = EmailHead.head;
+
+/**
  * The vocabulary alone: its name, its tags and how it folds its head. Pass it
  * to effect/ui's `Component.define` for an email that `Email.template` can't
  * write, such as one that runs a query.
@@ -386,7 +395,7 @@ export const tags: Readonly<Record<string, View.ElementBuilder<unknown>>> = make
  * @category vocabulary
  * @since 0.1.0
  */
-export const vocabulary: View.Vocabulary<Elements> = { name, tags, head: EmailHead.head };
+export const vocabulary: View.Vocabulary<Elements> = { name, tags, head };
 
 /**
  * What `template` returns: a template's name and props, finished by `make`.

@@ -28,14 +28,9 @@ const reasonsForOff = {
   'eslint/no-redeclare':
     'A schema and its type share a name, such as `const Todo` and `type Todo`.',
   'eslint/no-underscore-dangle': "`_tag` is Effect's discriminator.",
-  'eslint/no-magic-numbers': 'PDF operators, font metrics and image formats are numbers.',
   'eslint/max-lines': lengthIsNotDepth,
   'eslint/max-lines-per-function': lengthIsNotDepth,
-  'eslint/no-use-before-define':
-    'Functions are hoisted, so a module can put what it does before the details it uses.',
   'import/max-dependencies': 'The count says nothing about design.',
-  'import/no-relative-parent-imports':
-    "Published packages import by relative path, as effect's own packages do.",
   'eslint/max-classes-per-file':
     'Services, tagged errors, element builders and PDF values are small classes that share a module.',
   'typescript/prefer-readonly-parameter-types':
@@ -46,8 +41,6 @@ const reasonsForOff = {
     'The ported projects treat `0` and an empty string as missing, and the output matches theirs.',
   'typescript/strict-boolean-expressions':
     'The ported projects treat `0` and an empty string as missing, and the output matches theirs.',
-  'unicorn/filename-case':
-    "Public modules are PascalCase and internal ones camelCase, as in effect's packages; font data is named after its font.",
   'unicorn/no-useless-undefined': 'Absence is written out, in returns and in required arguments.',
   'effecttsgo/prefer-effect-array': nativeCollections,
   'effecttsgo/prefer-effect-string': nativeCollections,
@@ -55,8 +48,6 @@ const reasonsForOff = {
   'effecttsgo/prefer-effect-record': nativeCollections,
   'effecttsgo/prefer-schema-tagged-error':
     "Rendering errors stay in the process, so they don't need a schema.",
-  'typescript/no-explicit-any':
-    "Templates are generic over effect/ui's component types, which are invariant without `any`.",
   'typescript/ban-types': "`{}` is effect/ui's type for a component without props.",
   'typescript/no-generated-empty-object-type':
     '`Record<never, never>` says a host has no members and an element has no event handlers.',
@@ -144,7 +135,6 @@ export const recommended: OxlintConfig = {
     'eslint/max-params': ['error', 3],
     'eslint/no-nested-ternary': 'error',
     'eslint/no-duplicate-imports': 'error',
-    'import/no-unassigned-import': 'error',
     'oxc/no-async-await': 'error',
     'unicorn/no-abusive-eslint-disable': 'error',
     'typescript/dot-notation': 'error',

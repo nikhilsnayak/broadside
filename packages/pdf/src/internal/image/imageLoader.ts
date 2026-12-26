@@ -4,11 +4,12 @@
 
 import * as Cache from 'effect/Cache';
 import * as Effect from 'effect/Effect';
+import * as Equal from 'effect/Equal';
 
 import { type AssetRequest, Assets, AssetSource, AssetError } from '../../PdfAssets.ts';
-import { dataUrlPrefix } from '../bytes.ts';
+import { dataUrlPrefix, sameBytes } from '../bytes.ts';
 import { pageSize, dpiOf } from '../layout/pageSize.ts';
-import type { Page, ImageSrc, Tree, Node, Phrase, Content } from '../tree/nodes.ts';
+import type { ImageSrc, Tree, Node, Phrase, Content } from '../tree/nodes.ts';
 import type { DecodeError } from './decodeError.ts';
 import { decodeDataUrl, decodeBytes } from './decodeImage.ts';
 import { sourceOf } from './imageSource.ts';
@@ -93,10 +94,6 @@ function loadNode(node: Node<ImageSrc>, loadImage: LoadImage): Effect.Effect<Nod
   }
 }
 
-function pageWidthOf(page: Page<ImageSrc>) {
-  return pageSize(page.props, dpiOf(page.props)).width;
-}
-
 export interface ImageLoader {
   readonly tree: (tree: Tree<ImageSrc>) => Effect.Effect<Tree, AssetError>;
   readonly nodes: (
@@ -109,14 +106,32 @@ export interface ImageLoader {
   ) => Effect.Effect<ReadonlyArray<Phrase>, AssetError>;
 }
 
+function makeSnapshots() {
+  const snapshots = new Map<Uint8Array, Uint8Array>();
+  return (input: Uint8Array) => {
+    const known = snapshots.get(input);
+    if (known !== undefined && sameBytes(known, input)) {
+      return known;
+    }
+    const snapshot = Equal.byReferenceUnsafe(new Uint8Array(input));
+    snapshots.set(input, snapshot);
+    return snapshot;
+  };
+}
+
 export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* () {
   const requests = yield* Cache.make({ lookup: loadRequest, capacity: Number.MAX_SAFE_INTEGER });
+  const decoded = yield* Cache.make({
+    lookup: (bytes: Uint8Array) => decodeBytes(bytes).pipe(failFrom(AssetSource.Bytes())),
+    capacity: Number.MAX_SAFE_INTEGER,
+  });
+  const snapshotOf = makeSnapshots();
   const imagesFor =
     (pageWidth: number): LoadImage =>
     (src) => {
       const source = sourceOf(src, pageWidth);
       return source instanceof Uint8Array
-        ? decodeBytes(source).pipe(failFrom(AssetSource.Bytes()))
+        ? Cache.get(decoded, snapshotOf(source))
         : Cache.get(requests, requestOf(source));
     };
   const nodes: ImageLoader['nodes'] = (children, pageWidth) => {
@@ -132,7 +147,7 @@ export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* 
     },
     tree: (tree) =>
       loadAll(tree.pages, (page) =>
-        nodes(page.children, pageWidthOf(page)).pipe(
+        nodes(page.children, pageSize(page.props, dpiOf(page.props)).width).pipe(
           Effect.map((children) => ({ ...page, children })),
         ),
       ).pipe(Effect.map((pages) => ({ ...tree, pages }))),

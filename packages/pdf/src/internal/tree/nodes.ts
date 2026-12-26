@@ -49,6 +49,7 @@ export type Placement =
 export interface Dynamic {
   readonly render: (page: PageNumbers) => unknown;
   readonly parent: OutlineEntry | undefined;
+  readonly nested: boolean;
 }
 
 export type Content<A> =

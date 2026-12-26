@@ -2,23 +2,17 @@
  * Generated from Helvetica-Bold.afm. Do not edit directly.
  * The source AFM metrics were converted to JavaScript; this is a modification.
  * Copied from pdfkit (lib/font/generated), MIT License, Copyright (c) 2014 Devon Govett, and
- * typed as TypeScript; this is a further modification.
+ * typed as TypeScript, without the fields this package does not read; this is a further
+ * modification. Helvetica-BoldOblique has the same metrics and uses this table.
  * Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated.  All Rights Reserved.Helvetica is a trademark of Linotype-Hell AG and/or its subsidiaries.
  *
  * This file and the 14 PostScript(R) AFM files it accompanies may be used, copied, and distributed for any purpose and without charge, with or without modification, provided that all copyright notices are retained; that the AFM files are not distributed without this file; that all modifications to this file or any of the AFM files are prominently noted in the modified file(s); and that this paragraph is not modified. Adobe Systems has no responsibility or obligation to support the use of the AFM files.
  */
 
-import { glyphNames } from './glyphNames.ts';
 import type { Metrics } from './metrics.ts';
 
 export const metrics: Metrics = {
-  name: 'Helvetica-Bold',
-  bbox: [-170, -228, 1003, 962],
   ascender: 718,
-  descender: -207,
-  xHeight: 532,
-  capHeight: 718,
-  glyphNames,
   glyphWidths: [
     278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556,
     556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667,

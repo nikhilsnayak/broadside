@@ -31,13 +31,11 @@ export function inherit(
       inherited[key] = from[key];
     }
   }
-  const decoration =
-    'textDecoration' in style
-      ? [from.textDecoration, style.textDecoration]
-          .filter((value) => value && value !== 'none')
-          .join(' ')
-      : from.textDecoration;
-  return 'textDecoration' in style || 'textDecoration' in from
-    ? { ...inherited, ...style, textDecoration: decoration }
-    : { ...inherited, ...style };
+  if (!('textDecoration' in style)) {
+    return { ...inherited, ...style };
+  }
+  const textDecoration = [from.textDecoration, style.textDecoration]
+    .filter((value) => value && value !== 'none')
+    .join(' ');
+  return { ...inherited, ...style, textDecoration };
 }

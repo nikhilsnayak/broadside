@@ -1,6 +1,6 @@
 import { defineRule } from 'vite-plus/lint/plugins';
 
-import { memberName, objectName } from '#lib/ast.ts';
+import { capitalize, memberName, objectName } from '#lib/ast.ts';
 
 const harnessKinds = new Map([
   ['Story', 'story'],
@@ -9,10 +9,6 @@ const harnessKinds = new Map([
   ['Play', 'play'],
   ['HtmlPlay', 'play'],
 ]);
-
-function capitalize(word: string) {
-  return word.charAt(0).toUpperCase() + word.slice(1);
-}
 
 export const nameTestHarnessesByKind = defineRule({
   meta: {

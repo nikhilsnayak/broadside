@@ -77,11 +77,11 @@ export type Length = number | string;
  *
  * **Details**
  *
- * Shorthands expand to their longhands where they appear: `margin`,
- * `padding`, `gap` and `flex` take one to four values, as in
- * CSS, and `borderWidth`, `borderColor`, `borderStyle` and `borderRadius`
- * set every side. `rem` is 18 points, and `vh` and `vw` are relative to the page's
- * size. `px` converts at the page's `dpi`.
+ * Shorthands expand to their longhands where they appear: `margin` and
+ * `padding` take one to four values, `gap` one or two and `flex` one to
+ * three, as in CSS, and `borderWidth`, `borderColor`, `borderStyle` and
+ * `borderRadius` set every side. `rem` is 18 points, and `vh` and `vw` are
+ * relative to the page's size. `px` converts at the page's `dpi`.
  *
  * Children are laid out in a column unless `flexDirection` says otherwise,
  * and `flex: 1` means `flexGrow: 1, flexShrink: 1, flexBasis: 0`.
@@ -125,8 +125,10 @@ export type Length = number | string;
  * Children inherit `color`, the font, `hyphens`, `letterSpacing`,
  * `lineHeight`, `opacity`, `textAlign`, `textDecoration` and
  * `textTransform` unless they set their own, and a nested `text` inherits
- * `backgroundColor` too. A `link` passes on all but `backgroundColor`, so
- * text in a link has no background unless a `text` inside the link sets one.
+ * `backgroundColor` too. A child's own `textDecoration` adds to the one it
+ * inherits, and `"none"` doesn't remove it. A `link` passes on all but
+ * `backgroundColor`, so text in a link has no background unless a `text`
+ * inside the link sets one.
  *
  * @stability experimental
  * @category styles
@@ -557,7 +559,8 @@ export type Bookmark =
  *
  * While content is split into pages, `render` is called with `Splitting`,
  * which knows only the page's number. Once every page exists, it is called
- * again with `Final`, and that output is drawn. `subPageNumber` and
+ * again with `Final`, and that output is drawn. Output cut by the end of a
+ * page keeps what the `Splitting` call returned. `subPageNumber` and
  * `subPageTotalPages` count the pages one `page` element made.
  *
  * @stability experimental
@@ -582,10 +585,12 @@ export type PageNumbers =
  * `fixed` repeats the element on every page its page element makes, and
  * can't be set with the other three. `break` starts the element on a new
  * page. `wrap: false` keeps it whole, moving it to the next page when it
- * doesn't fit. `minPresenceAhead` moves it to the next page unless that many
- * points below it fit on this one, or its later siblings all end within
- * them. An element first on its page stays, and one taller than a page
- * that can't split overflows it with a logged warning.
+ * doesn't fit. With `minPresenceAhead`, an element can move to the next page
+ * when fewer than that many points are left below it, so a heading isn't left
+ * alone at the end of a page. The prop doesn't move it when it has later
+ * siblings, not counting `fixed` ones, and they all fit, or when it is the
+ * first of its siblings on the page. An element taller than a page that can't
+ * split overflows it with a logged warning.
  *
  * @stability experimental
  * @category props

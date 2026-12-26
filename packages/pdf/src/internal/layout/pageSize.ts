@@ -2,6 +2,7 @@
 // - react-pdf: packages/layout/src/page/getSize.ts
 
 import type { Length, PageProps, PageSize, StandardPageSize } from '../../Pdf.ts';
+import { pointsOf, toNumber } from '../style/units.ts';
 
 const sizes: Readonly<Record<StandardPageSize, readonly [number, number]>> = {
   '4A0': [4767.87, 6740.79],
@@ -64,23 +65,10 @@ function toPoints(value: Length | undefined, dpi: number): number | undefined {
   if (typeof value === 'number') {
     return value;
   }
-  const match = /^(-?\d*\.?\d+)(in|mm|cm|pt|px)?$/u.exec(value);
-  if (match === null) {
+  if (!/^-?\d*\.?\d+(?:in|mm|cm|pt|px)?$/u.test(value)) {
     throw new Error(`Invalid page size: ${value}`);
   }
-  const scalar = Number.parseFloat(match[1] ?? '');
-  switch (match[2]) {
-    case 'in':
-      return scalar * 72;
-    case 'mm':
-      return scalar * (72 / 25.4);
-    case 'cm':
-      return scalar * (72 / 2.54);
-    case 'px':
-      return Math.round(scalar * (72 / dpi));
-    default:
-      return scalar;
-  }
+  return toNumber(pointsOf({ width: 0, height: 0, dpi }, value));
 }
 
 export interface Size {

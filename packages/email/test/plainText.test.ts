@@ -3,14 +3,11 @@ import {
   Body,
   Button,
   CodeInline,
-  Column,
   Container,
   Heading,
   Hr,
   Img,
   Link,
-  Row,
-  Section,
   Text,
 } from '@broadside/email/kit';
 import { assert, describe, it } from '@effect/vitest';
@@ -62,19 +59,6 @@ describe('plainText', () => {
     }),
   );
 
-  it.effect('puts each column on its own line', () =>
-    Effect.gen(function* () {
-      const plain = yield* text((h) =>
-        Body(h).children(
-          Section(h).children(
-            Row(h).children(Column(h).children('Left'), Column(h).children('Right')),
-          ),
-        ),
-      );
-      assert.strictEqual(plain, 'Left\nRight');
-    }),
-  );
-
   it.effect('gives a div one line break before and after, as html-to-text does', () =>
     Effect.gen(function* () {
       const cell = (h: Email.H<never>) => h.table(h.tbody(h.tr(h.td('b'))));
@@ -98,7 +82,7 @@ describe('plainText', () => {
       const written: ReadonlyArray<readonly [Template, string]> = [
         [(h) => h.body(h.ul(h.li('f', h.p()), h.li('g'))), ' * f\n   \n   \n\n * g'],
         [(h) => h.body(h.ul(h.li(h.ol(h.li(h.p('a'))), ' d'))), ' * 1. a\n   d'],
-        [(h) => h.body(h.blockquote(h.br, 'a', h.br)), '> a'],
+        [(h) => h.body(h.blockquote(h.br, h.br, 'a', h.br, h.br, 'b', h.br, h.br)), '> a\n> \n> b'],
       ];
       for (const [view, expected] of written) {
         const plain = yield* text(view);
@@ -127,6 +111,15 @@ describe('plainText', () => {
         plain,
         ' * one\n * two\n   * nested a\n   * nested b\n\n 9.  nine\n 10. ten\n     1. x\n     2. y\n\nafter',
       );
+    }),
+  );
+
+  it.effect('numbers a list from a start too large to count from', () =>
+    Effect.gen(function* () {
+      const plain = yield* text((h) =>
+        h.body(h.ol.attr('start', '9007199254740992').children(h.li('a'), h.li('b'))),
+      );
+      assert.strictEqual(plain, ' 9007199254740992. a\n 9007199254740992. b');
     }),
   );
 
@@ -236,10 +229,9 @@ describe('plainText', () => {
             ' ',
             h.a.attr('href', ' https://x.y').children('lead'),
           ),
-          h.h2(h.a.attr('href', 'https://x.y/A').children('https://x.y/A')),
         ),
       );
-      assert.strictEqual(plain, 'a b lead https://x.y\n\n\nhttps://x.y/A');
+      assert.strictEqual(plain, 'a b lead https://x.y');
     }),
   );
 

@@ -39,8 +39,7 @@ function fillRects(
   let { y } = rect;
   return lines.map((line, index) => {
     const lineIndent = index === 0 ? indent : 0;
-    const lineHeight = line.runs[0]?.attributes.lineHeight ?? 0;
-    const height = Math.max(AttributedString.height(line), lineHeight);
+    const height = AttributedString.height(line);
     const [next] = free;
     if (next !== undefined && y + height > rect.y + rect.height) {
       rect = next;
@@ -89,7 +88,10 @@ export function placeLines(
     if (linesLeft <= 0) {
       break;
     }
-    const rects = lineRects(area, container.exclusions, AttributedString.height(paragraph));
+    const rects = lineRects(area, container.exclusions, {
+      height: AttributedString.height(paragraph),
+      maxLines: paragraph.string.length,
+    });
     const indent = paragraph.runs[0]?.attributes.indent ?? 0;
     const broken = breakLines(paragraph, lineLengths(rects, indent), hyphenationPenalty);
     const lines = fillRects(broken, rects, indent);

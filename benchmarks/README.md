@@ -22,8 +22,8 @@ times the renders and prints the report. When the load stayed at or below 3 whil
   `effect/Effect`, `effect/Schema` and `effect/ui/Component`, which an effect/ui app loads anyway.
   The email entries render `receipt`, the PDF entries `quick-start`.
 - **Bundle size**: each cold-start entry bundled for the browser, minified, with every dependency,
-  counting only the chunks a render loads: react-email's prettier chunks and `@broadside/pdf`'s
-  `effect/http` chunks load only when asked for.
+  counting only the chunks a render loads: react-email's prettier, and `@broadside/pdf`'s
+  `effect/http`, fontkit and currency symbol chunks, load only when asked for.
 
 Times are medians, with the interquartile range in the details. Broadside is slower when its median
 is above the original's, faster when its range lies wholly below the original's, and otherwise

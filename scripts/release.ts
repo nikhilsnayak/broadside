@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import console from 'node:console';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import process from 'node:process';
+import { parseArgs } from 'node:util';
 
 const changelogPath = 'CHANGELOG.md';
 const usage = 'Usage: pnpm release <version|patch|minor|major> [--dry-run] [--otp <code>]';
@@ -21,45 +22,37 @@ type Release = {
   readonly tag: string;
 };
 
-function capture(command: string, args: Array<string>, cwd = '.') {
-  return execFileSync(command, args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
+function capture(command: string, args: Array<string>) {
+  return execFileSync(command, args, { encoding: 'utf8', stdio: 'pipe' }).trim();
 }
 
 function succeeds(command: string, args: Array<string>) {
   return spawnSync(command, args, { stdio: 'ignore' }).status === 0;
 }
 
+function leaveInterruptToCommand() {}
+
 function stream(command: string, args: Array<string>, cwd = '.') {
   console.log(`\n$ ${[command, ...args].join(' ')}`);
-  execFileSync(command, args, { cwd, stdio: 'inherit' });
+  process.on('SIGINT', leaveInterruptToCommand);
+  try {
+    execFileSync(command, args, { cwd, stdio: 'inherit' });
+  } finally {
+    process.off('SIGINT', leaveInterruptToCommand);
+  }
 }
 
-function parseArgs(args: Array<string>) {
-  const positional: Array<string> = [];
-  let dryRun = false;
-  let otp: string | undefined;
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === '--') {
-      continue;
-    } else if (arg === '--dry-run') {
-      dryRun = true;
-    } else if (arg === '--otp') {
-      otp = args[++i];
-      if (!otp || otp.startsWith('-')) {
-        throw new Error(usage);
-      }
-    } else if (arg?.startsWith('-')) {
-      throw new Error(usage);
-    } else if (arg) {
-      positional.push(arg);
-    }
-  }
-  const [requested, ...extra] = positional;
-  if (!requested || extra.length > 0) {
+function readArgs(args: Array<string>) {
+  const { positionals, values } = parseArgs({
+    args: args.filter((arg) => arg !== '--'),
+    allowPositionals: true,
+    options: { 'dry-run': { type: 'boolean', default: false }, otp: { type: 'string' } },
+  });
+  const [requested, ...extra] = positionals;
+  if (!requested || extra.length > 0 || values.otp === '') {
     throw new Error(usage);
   }
-  return { requested, dryRun, otp };
+  return { requested, dryRun: values['dry-run'], otp: values.otp };
 }
 
 function parseVersion(text: string): Version | undefined {
@@ -238,9 +231,13 @@ function setVersion(packages: Array<Package>, version: string) {
 }
 
 function restoreVersion(packages: Array<Package>) {
-  for (const pkg of packages) {
-    writeFileSync(pkg.manifestPath, pkg.manifestText);
-  }
+  capture('git', [
+    'restore',
+    '--staged',
+    '--worktree',
+    '--',
+    ...packages.map((pkg) => pkg.manifestPath),
+  ]);
 }
 
 function commitAndTag({ packages, version, tag }: Release) {
@@ -249,18 +246,14 @@ function commitAndTag({ packages, version, tag }: Release) {
     stream('pnpm', ['run', 'ready']);
     stream('git', ['add', changelogPath, ...packages.map((pkg) => pkg.manifestPath)]);
     if (!succeeds('git', ['diff', '--cached', '--quiet'])) {
-      stream('git', ['commit', '--message', `chore: release ${tag}`]);
+      stream('git', ['commit', '--no-verify', '--message', `chore: release ${tag}`]);
     }
   } catch (error) {
     restoreVersion(packages);
-    capture('git', [
-      'reset',
-      '--quiet',
-      '--',
-      changelogPath,
-      ...packages.map((pkg) => pkg.manifestPath),
-    ]);
-    console.error('\nThe release stopped before committing; the versions are put back.');
+    capture('git', ['restore', '--staged', '--', changelogPath]);
+    console.error(
+      `\nThe release stopped before tagging; the package versions match the last commit. Run pnpm release ${version} again; if the last commit is the release commit, push main first.`,
+    );
     throw error;
   }
   stream('git', ['tag', '--annotate', tag, '--message', tag]);
@@ -320,7 +313,7 @@ function resumeRelease(release: Release, otp: string | undefined) {
 }
 
 function main() {
-  const { requested, dryRun, otp } = parseArgs(process.argv.slice(2));
+  const { requested, dryRun, otp } = readArgs(process.argv.slice(2));
   process.chdir(capture('git', ['rev-parse', '--show-toplevel']));
 
   const packages = publishedPackages();

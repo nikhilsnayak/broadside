@@ -64,7 +64,8 @@ export const alert = {
 } as const;
 
 export const darkMode = `@media (prefers-color-scheme: dark) {
-  .dark-body { background-color: #111827 !important; }
+  .dark-body, .dark-body > table > tbody > tr > td { background-color: #111827 !important; }
   .dark-card { background-color: #1f2937 !important; }
-  .dark-text { color: #f9fafb !important; }
+  .dark-text, .dark-card p, .dark-card td { color: #f9fafb !important; }
+  .dark-card p a { color: #5eead4 !important; }
 }`;
