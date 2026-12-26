@@ -98,7 +98,7 @@ describe('plainText', () => {
       const written: ReadonlyArray<readonly [Template, string]> = [
         [(h) => h.body(h.ul(h.li('f', h.p()), h.li('g'))), ' * f\n   \n   \n\n * g'],
         [(h) => h.body(h.ul(h.li(h.ol(h.li(h.p('a'))), ' d'))), ' * 1. a\n   d'],
-        [(h) => h.body(h.blockquote(h.br, 'a', h.br)), '> a'],
+        [(h) => h.body(h.blockquote(h.br, h.br, 'a', h.br, h.br, 'b', h.br, h.br)), '> a\n> \n> b'],
       ];
       for (const [view, expected] of written) {
         const plain = yield* text(view);
