@@ -45,13 +45,6 @@ export function advanceWidth({ runs }: AttributedString) {
   return runs.reduce((total, run) => total + Run.advanceWidth(run), 0);
 }
 
-export function advanceWidthBetween(start: number, end: number, { runs }: AttributedString) {
-  return Run.runsBetween(start, end, runs).reduce(
-    (total, run) => total + SliceRun.advanceWidthBetween(start, end, run),
-    0,
-  );
-}
-
 export function height({ runs }: AttributedString) {
   return runs.reduce((highest, run) => Math.max(highest, Run.height(run)), 0);
 }

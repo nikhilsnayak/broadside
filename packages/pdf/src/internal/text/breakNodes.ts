@@ -1,7 +1,7 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
 // - react-pdf: packages/textkit/src/engines/linebreaker
 
-import { type AttributedString, advanceWidthBetween } from './attributedString.ts';
+import { type AttributedString, advanceWidth, slice } from './attributedString.ts';
 import type { Syllable } from './syllables.ts';
 
 export const infinity = 10000;
@@ -43,7 +43,7 @@ export function breakNodes(
   for (const [index, { string, hyphen }] of syllables.entries()) {
     const start = end;
     end += string.length;
-    const width = advanceWidthBetween(start, end, text);
+    const width = advanceWidth(slice(start, end, text));
     if (string.trim() === '') {
       nodes.push({ type: 'glue', end, width, stretch: (width * 3) / 6, shrink: (width * 3) / 9 });
       continue;
