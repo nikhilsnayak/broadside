@@ -159,7 +159,7 @@ function renderInlines<Msg>(context: Context<Msg>, nodes: ReadonlyArray<Md.Inlin
             .attrs({
               href: node.url,
               target: '_blank',
-              title: node.title.pipe(Option.getOrUndefined),
+              title: node.title.pipe(Option.getOrUndefined) || undefined,
               style: styleText(styles.link),
             })
             .children(...renderInlines(context, node.content)),
@@ -170,7 +170,7 @@ function renderInlines<Msg>(context: Context<Msg>, nodes: ReadonlyArray<Md.Inlin
           h.img.attrs({
             src: node.url,
             alt: node.alt,
-            title: node.title.pipe(Option.getOrUndefined),
+            title: node.title.pipe(Option.getOrUndefined) || undefined,
             style: styleText(styles.image),
           }),
         ];
