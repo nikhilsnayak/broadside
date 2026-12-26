@@ -30,18 +30,23 @@ function mustBreakBefore(node: Flow) {
   return node.placement._tag === 'Flowing' && node.placement.break;
 }
 
-function endOfPresence(child: Flow, rest: ReadonlyArray<Flow>) {
+function lacksPresence(child: Flow, rest: () => ReadonlyArray<Flow>, height: number) {
   const ahead = child.placement._tag === 'Flowing' ? child.placement.minPresenceAhead : 0;
   const end = child.box.top + child.box.height + child.box.marginBottom + ahead;
-  const flowing = rest.filter((node) => !isFixed(node));
-  return flowing.length === 0
-    ? end
-    : Math.min(end, Math.max(...flowing.map(({ box }) => box.top + box.height)));
+  if (!(end > height)) {
+    return false;
+  }
+  const flowing = rest().filter((node) => !isFixed(node));
+  const lowest = flowing.reduce(
+    (bottom, { box }) => Math.max(bottom, box.top + box.height),
+    Number.NEGATIVE_INFINITY,
+  );
+  return flowing.length === 0 || lowest > height;
 }
 
 function belongsOnNextPage(
   child: Flow,
-  rest: ReadonlyArray<Flow>,
+  rest: () => ReadonlyArray<Flow>,
   { height, isFirst }: { readonly height: number; readonly isFirst: boolean },
 ) {
   if (mustBreakBefore(child)) {
@@ -50,7 +55,7 @@ function belongsOnNextPage(
   if (height < child.box.top + child.box.height) {
     return !canWrap(child);
   }
-  return !isFirst && endOfPresence(child, rest) > height;
+  return !isFirst && lacksPresence(child, rest, height);
 }
 
 function movedToNextPage(node: Flow): Flow {
@@ -128,8 +133,8 @@ export function splitNodes(nodes: ReadonlyArray<Flow>, room: Room): Split {
       next.push(child);
       continue;
     }
-    const rest = nodes.slice(index + 1);
-    const restFixed = rest.filter(isFixed);
+    const rest = () => nodes.slice(index + 1);
+    const restFixed = () => rest().filter(isFixed);
     const isFirst = current.every(isFixed);
     const mustPlace = room.mustPlaceFirst && isFirst;
     const isBelowPage = room.height <= child.box.top;
@@ -140,14 +145,14 @@ export function splitNodes(nodes: ReadonlyArray<Flow>, room: Room): Split {
     if (isBelowPage || (!(child.box.height <= room.fullPageHeight) && !canWrap(child))) {
       return {
         current: [...current, child],
-        next: [...next, ...rest],
+        next: [...next, ...rest()],
         oversized: [...oversized, child],
       };
     }
     if (!mustPlace && belongsOnNextPage(child, rest, { height: room.height, isFirst })) {
       return {
-        current: [...current, ...restFixed],
-        next: [...next, movedToNextPage(child), ...rest],
+        current: [...current, ...restFixed()],
+        next: [...next, movedToNextPage(child), ...rest()],
         oversized,
       };
     }
@@ -160,15 +165,15 @@ export function splitNodes(nodes: ReadonlyArray<Flow>, room: Room): Split {
       split !== undefined && childrenOf(child).length > 0 && childrenOf(split.current).length === 0;
     if (keepsNothing && !isFirst) {
       return {
-        current: [...current, ...restFixed],
-        next: [...next, child, ...rest],
+        current: [...current, ...restFixed()],
+        next: [...next, child, ...rest()],
         oversized,
       };
     }
     if (split === undefined || keepsNothing) {
       return {
-        current: [...current, child, ...restFixed],
-        next: [...next, ...rest],
+        current: [...current, child, ...restFixed()],
+        next: [...next, ...rest()],
         oversized,
       };
     }
