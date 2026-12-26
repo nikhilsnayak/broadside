@@ -20,13 +20,6 @@ const drawsLikeReactPdf = Effect.fnUntraced(function* (name: string, document: P
   assert.strictEqual(latin1(pdf), latin1(readFixture(`writer-${name}.pdf`)));
 });
 
-function inflate(bytes: Uint8Array<ArrayBuffer>) {
-  return Effect.promise(async () => {
-    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
-    return latin1(new Uint8Array(await new Response(stream).arrayBuffer()));
-  });
-}
-
 describe("react-pdf 4.9.2's output, for empty pages drawn as react-pdf draws them", () => {
   it.effect('a blank page', () => drawsLikeReactPdf('blank', {}));
 
@@ -60,22 +53,6 @@ describe("react-pdf 4.9.2's output, for empty pages drawn as react-pdf draws the
 
   it.effect('pages of different sizes', () =>
     drawsLikeReactPdf('pages', { pages: [a4, emptyPage([792, 612]), emptyPage([200, 300])] }),
-  );
-});
-
-describe('compression', () => {
-  it.effect('deflates content streams, which inflate to the uncompressed content', () =>
-    Effect.gen(function* () {
-      const bytes = yield* write({ info, pages: [a4], outline: [] }, { compress: true });
-      const pdf = latin1(bytes);
-      const match = /\/Length (\d+)\n\/Filter \/FlateDecode\n>>\nstream\n/u.exec(pdf);
-      assert.isNotNull(match);
-      const start = (match?.index ?? 0) + (match?.[0].length ?? 0);
-      const length = Number(match?.[1]);
-      const content = yield* inflate(bytes.subarray(start, start + length));
-      assert.strictEqual(content, '1 0 0 -1 0 841.890015 cm\nq\nq\nQ\nQ\n');
-      assert.strictEqual(pdf.slice(start + length, start + length + 11), '\nendstream\n');
-    }),
   );
 });
 

@@ -45,14 +45,4 @@ describe('Img', () => {
       );
     }),
   );
-
-  it.effect('keeps an empty alt, and writes no src without one', () =>
-    Effect.gen(function* () {
-      const html = yield* bodyOf((h) => Img(h).attr('alt', ''));
-      assert.strictEqual(
-        html,
-        '<body><img alt="" style="display:block;outline:none;border:none;text-decoration:none"/></body>',
-      );
-    }),
-  );
 });

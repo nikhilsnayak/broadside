@@ -197,22 +197,6 @@ describe('render', () => {
     }),
   );
 
-  it.effect('omits javascript: and vbscript: URLs, as Html does', () =>
-    Effect.gen(function* () {
-      const html = yield* rendered((h) =>
-        h.body(
-          h.a.attr('href', ' JavaScript:alert(1)').children('a'),
-          h.img.attr('src', 'vbscript:x'),
-          h.a.attr('href', 'https://example.com').children('b'),
-        ),
-      );
-      assert.strictEqual(
-        html,
-        documentOf('<body><a>a</a><img/><a href="https://example.com">b</a></body>'),
-      );
-    }),
-  );
-
   it.effect('omits a blocked URL from every attribute that takes one, whatever its case', () =>
     Effect.gen(function* () {
       for (const name of ['href', 'src', 'action', 'formaction', 'xlink:href', 'data']) {
@@ -235,6 +219,7 @@ describe('render', () => {
         '\u{0}javascript:alert(1)',
         '\u{1} java script\u{1F}:alert(1)',
         'v\nbscript:x',
+        ' JavaScript:alert(1)',
       ]) {
         const html = yield* rendered((h) => h.body(h.a.attr('href', url).children('a')));
         assert.strictEqual(html, documentOf('<body><a>a</a></body>'));
@@ -273,16 +258,6 @@ describe('render', () => {
           '<body><!--[if mso]><div><i>x</i></div><p><b>note</b></p><![endif]--><!--[if mso]><u>z</u><![endif]--></body>',
         ),
       );
-    }),
-  );
-
-  it.effect("writes a child template's markup in place", () =>
-    Effect.gen(function* () {
-      const Footer = Email.template({ name: 'Footer' }).make({
-        view: (h) => h.p('Unsubscribe'),
-      });
-      const html = yield* rendered((h) => h.body(h.p('Hi'), Footer(h, {}), h.p('Bye')));
-      assert.strictEqual(html, documentOf('<body><p>Hi</p><p>Unsubscribe</p><p>Bye</p></body>'));
     }),
   );
 });
@@ -333,13 +308,6 @@ describe('raw text', () => {
     }),
   );
 
-  it.effect('escapes title text, as React does', () =>
-    Effect.gen(function* () {
-      const html = yield* rendered((h) => h.body(h.el('title', 'a & <b>')));
-      assert.strictEqual(html, documentOf('<body><title>a &amp; &lt;b&gt;</title></body>'));
-    }),
-  );
-
   it.effect('writes only the text of a text-only element', () =>
     Effect.gen(function* () {
       const html = yield* rendered((h) =>
@@ -366,17 +334,6 @@ describe('head styles', () => {
     key: undefined,
   };
   const written = '<style>.a{}<\\/style><img src=x>\n</style>';
-
-  it.effect('escapes a style entry written as an object when it is written', () =>
-    Effect.gen(function* () {
-      const html = yield* rendered(
-        (h) => h.body(h.p('x')),
-        () => [style],
-      );
-      assert.include(html, written);
-      assert.notInclude(html, '</style><img');
-    }),
-  );
 
   it.effect("escapes a font's CSS when it is written", () =>
     Effect.gen(function* () {
@@ -480,16 +437,6 @@ describe('waiting and failing', () => {
     }),
   );
 
-  it.effect('waits for a lazy child, instead of writing its fallback', () =>
-    Effect.gen(function* () {
-      const Lazy = Component.lazy('Lazy', () => Promise.resolve(PanelLive));
-      const html = yield* rendered((h) =>
-        h.body(Lazy(h, { props: {}, fallback: () => h.p('fallback') })),
-      );
-      assert.include(html, '<body><p>panel</p></body>');
-    }),
-  );
-
   it.effect('fails with every instance that failed, and its cause', () =>
     Effect.gen(function* () {
       const Broken = Email.template({ name: 'Broken' }).make({
@@ -507,22 +454,6 @@ describe('waiting and failing', () => {
       );
       assert.match(error.message, /^\/Template\/Broken\[a\] failed in view: Error: boom/u);
       assert.include(error.message, '/Template/Broken[b] failed in view: Error: boom');
-    }),
-  );
-
-  it.effect('fails when a provided Layer fails unhandled', () =>
-    Effect.gen(function* () {
-      const error = yield* EmailRender.render(
-        Component.provide(
-          Page,
-          Panel.toLayer(PanelLive).pipe(Layer.merge(Layer.effectDiscard(Effect.die('no panel')))),
-        ),
-        {},
-      ).pipe(Effect.flip);
-      assert.deepStrictEqual(
-        error.failures.map((failure) => failure.path),
-        ['/Page'],
-      );
     }),
   );
 

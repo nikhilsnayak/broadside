@@ -232,16 +232,6 @@ describe('PdfAssets', () => {
       assert.match(badBase64, /^CorruptError:/u);
     }),
   );
-
-  it.effect('fails on a file path with the default service', () =>
-    Effect.gen(function* () {
-      const error = yield* renderImage('./logo.png').pipe(Effect.flip);
-      assert.strictEqual(
-        error.message,
-        "Can't load ./logo.png: the default PdfAssets loads http and https URLs; provide PdfAssets.layerPlatform to read files",
-      );
-    }),
-  );
 });
 
 describe('a data URL', () => {

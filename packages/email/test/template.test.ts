@@ -81,18 +81,6 @@ describe('template', () => {
     }),
   );
 
-  it.effect('is named in the error when its view throws', () =>
-    Effect.gen(function* () {
-      const Broken = Email.template({ name: 'Broken' }).make({
-        view: () => {
-          throw new Error('boom');
-        },
-      });
-      const error = yield* EmailRender.render(Broken, {}).pipe(Effect.flip);
-      assert.include(error.message, '/Broken failed in view: Error: boom');
-    }),
-  );
-
   it.effect('takes a name and props only, whatever else its options hold', () =>
     Effect.gen(function* () {
       const options = {

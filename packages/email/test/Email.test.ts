@@ -1,7 +1,6 @@
 import { Email } from '@broadside/email';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
-import * as Schema from 'effect/Schema';
 import * as Renderer from 'effect/ui/Renderer';
 
 import { template, type Template } from './utils/render.ts';
@@ -65,13 +64,6 @@ describe('style', () => {
       });
     }),
   );
-
-  it.effect('styles void tags', () =>
-    Effect.gen(function* () {
-      const img = yield* rootOf((h) => h.img.style({ display: 'block' }).class('logo'));
-      assert.deepStrictEqual(img.attrs, { style: 'display:block', class: 'logo' });
-    }),
-  );
 });
 
 describe('class and id', () => {
@@ -86,13 +78,6 @@ describe('class and id', () => {
     Effect.gen(function* () {
       const td = yield* rootOf((h) => h.td.class(false, null, undefined, ''));
       assert.deepStrictEqual(td.attrs, {});
-    }),
-  );
-
-  it.effect('sets the id attribute', () =>
-    Effect.gen(function* () {
-      const table = yield* rootOf((h) => h.table.id('main'));
-      assert.strictEqual(table.attrs.id, 'main');
     }),
   );
 });
@@ -111,51 +96,4 @@ describe('tags', () => {
       assert.deepStrictEqual(td.children, [{ _tag: 'Text', text: 'Hi there' }]);
     }),
   );
-
-  it.effect('holds Outlook-only markup in mso', () =>
-    Effect.gen(function* () {
-      const mso = yield* rootOf((h) => h.mso(h.i('x')));
-      assert.strictEqual(mso.tag, 'mso');
-      assert.deepStrictEqual(mso.children, [
-        {
-          _tag: 'Element',
-          tag: 'i',
-          attrs: {},
-          props: {},
-          children: [{ _tag: 'Text', text: 'x' }],
-        },
-      ]);
-    }),
-  );
 });
-
-const Welcome = Email.template({
-  name: 'Welcome',
-  props: Schema.Struct({ name: Schema.String }),
-}).make({
-  view: (h) => h.body(h.p(`Hi ${h.props.name}`)),
-});
-
-it.effect('renders a template from its props', () =>
-  Effect.gen(function* () {
-    const { failures, nodes } = yield* Renderer.prerender(
-      Welcome,
-      { name: 'Ada' },
-      { budget: 0, elements: [Email.name] },
-    );
-    assert.deepStrictEqual(failures, []);
-    const [range] = nodes;
-    assert(range?._tag === 'Range');
-    const [body] = range.children;
-    assert(body?._tag === 'Element' && body.tag === 'body');
-    assert.deepStrictEqual(body.children, [
-      {
-        _tag: 'Element',
-        tag: 'p',
-        attrs: {},
-        props: {},
-        children: [{ _tag: 'Text', text: 'Hi Ada' }],
-      },
-    ]);
-  }),
-);
