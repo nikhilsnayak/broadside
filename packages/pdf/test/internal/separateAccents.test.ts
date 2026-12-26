@@ -45,6 +45,14 @@ const fontThatSplitsAm = fontDrawing((text) =>
 
 const fontThatKeepsAm = fontDrawing((text) => text);
 
+function drawSplitVowels(text: string) {
+  return text
+    .replaceAll(/(\p{Lo}?)\u{9CB}/gu, (_, letter) => `\u{9C7}${letter || '\u{25CC}'}\u{9BE}`)
+    .replaceAll(/(\p{Lo}?)\u{17C4}/gu, (_, letter) => `\u{17C1}${letter || '\u{25CC}'}\u{17C4}`);
+}
+
+const fontThatSplitsVowels = fontDrawing(drawSplitVowels);
+
 function fragmentsOf(text: string, font: Font) {
   return styledFragments(
     { _tag: 'Inline', style: { fontSize: 10 }, link: undefined, children: [text] },
@@ -122,5 +130,39 @@ describe('the Thai and Lao vowel am', () => {
       lines.join('').replaceAll('-', ''),
       'ก\u{E4D}าลัง ท\u{E4D}างาน น\u{E4D}้าใจ ท\u{E4D}า',
     );
+  });
+});
+
+describe('vowels a font draws in two parts', () => {
+  const bengali = 'ভালো খাবার কোথাও ভালো';
+  const khmer = 'គោលរ គោលរ គោ';
+
+  it('are drawn whole on the line that holds them', () => {
+    for (const [text, lines] of [
+      [bengali, ['ভালো ', 'খাবার ', 'কোথাও ', 'ভালো']],
+      [khmer, ['គោលរ ', 'គោលរ ', 'គោ']],
+    ] as const) {
+      assert.deepStrictEqual(drawnLines(text, fontThatSplitsVowels), lines.map(drawSplitVowels));
+    }
+  });
+
+  it('stay one character where the font keeps them', () => {
+    assert.strictEqual(
+      drawnLines(
+        bengali,
+        fontDrawing((text) => text),
+      ).join(''),
+      bengali,
+    );
+  });
+
+  it('reach a hyphenationCallback as stored', () => {
+    const words: Array<string> = [];
+    const lines = drawnLines(bengali, fontThatSplitsVowels, (word) => {
+      words.push(word);
+      return Array.from(word);
+    });
+    assert.deepStrictEqual(words, bengali.split(/( )/u));
+    assert.strictEqual(lines.join('').replaceAll('-', ''), drawSplitVowels(bengali));
   });
 });

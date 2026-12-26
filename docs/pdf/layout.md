@@ -61,10 +61,12 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   wrong font.
 - A letter stored apart from its accent is joined before lines are broken, where the font joins the
   two. react-pdf joins them after, so it draws letters on the wrong line.
-- The Thai vowel `ำ` and the Lao `ຳ` are split in two before lines are broken, where the font
-  splits them, with the first part ahead of a tone mark as the font draws it. react-pdf leaves the
-  tone mark first. A `hyphenationCallback` gets the letter as stored, where react-pdf passes the
-  two parts.
+- A vowel stored as one character but drawn as two or three glyphs, such as the Bengali `ো` or the
+  Thai `ำ`, counts as that many characters when lines are broken, where the font splits it, except
+  some Tibetan vowels. react-pdf uses Unicode decomposition for a list of scripts instead, so it
+  loses the end of Khmer and Balinese text and breaks Burmese with `ဦ` at the wrong letter. The text itself is shaped as stored, so a Thai tone mark
+  follows the first part of `ำ`, where react-pdf puts it first. A `hyphenationCallback` gets the
+  vowel as stored, where react-pdf passes its parts.
 - A grapheme with a character no font has is drawn composed (NFC) when a font has that: text often
   stores a letter apart from its accent, and the standard fonts have only the two together. One the
   fonts have as stored isn't changed by this rule.
