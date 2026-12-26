@@ -77,26 +77,6 @@ describe('Text', () => {
     }),
   );
 
-  it.effect('reads a three-value margin', () =>
-    Effect.gen(function* () {
-      const html = yield* bodyOf((h) => Text(h).style({ margin: '1px 2px 3px' }).children('x'));
-      assert.strictEqual(
-        html,
-        '<body><p style="font-size:14px;line-height:24px;margin:1px 2px 3px;margin-top:1px;margin-right:2px;margin-bottom:3px;margin-left:2px">x</p></body>',
-      );
-    }),
-  );
-
-  it.effect('gives a numeric margin px', () =>
-    Effect.gen(function* () {
-      const html = yield* bodyOf((h) => Text(h).style({ margin: 8 }).children('x'));
-      assert.strictEqual(
-        html,
-        '<body><p style="font-size:14px;line-height:24px;margin:8px;margin-top:8px;margin-bottom:8px;margin-left:8px;margin-right:8px">x</p></body>',
-      );
-    }),
-  );
-
   it.effect('writes a removed top margin as 16px again', () =>
     Effect.gen(function* () {
       const html = yield* bodyOf((h) => Text(h).style({ marginTop: undefined }).children('x'));

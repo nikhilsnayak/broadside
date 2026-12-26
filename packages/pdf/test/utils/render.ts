@@ -1,11 +1,11 @@
-import { readFile } from 'node:fs/promises';
-
 import { Pdf, PdfRender } from '@broadside/pdf';
 import { assert } from '@effect/vitest';
 import * as Cause from 'effect/Cause';
 import * as Effect from 'effect/Effect';
 import * as Exit from 'effect/Exit';
 import type { View } from 'effect/ui';
+
+import { readFixture } from './assets.ts';
 
 export type Template = (h: Pdf.H<never>) => View.Content<never>;
 
@@ -43,6 +43,10 @@ export function smallPage(h: Pdf.H<never>) {
   return h.page.props({ size: [200, 300] }).style({ padding: 20, fontSize: 10 });
 }
 
+export function renderInSmallPage(view: (h: Pdf.H<never>) => Pdf.NoTextInput<never>) {
+  return render((h) => h.document.children(smallPage(h).children(view(h))));
+}
+
 export function largePage(h: Pdf.H<never>) {
   return h.page.props({ size: [400, 600] }).style({ padding: 20 });
 }
@@ -61,19 +65,15 @@ export const matchesFixture = Effect.fnUntraced(function* (
   options?: PdfRender.Options,
 ) {
   const pdf = yield* render(view, options);
-  const expected = yield* Effect.promise(() =>
-    readFile(new URL(`../fixtures/${name}.pdf`, import.meta.url)),
-  );
-  assert.strictEqual(pdf, latin1(expected));
+  assert.strictEqual(pdf, latin1(readFixture(`${name}.pdf`)));
 });
 
 export const dies = Effect.fnUntraced(function* <A, E, R>(
   effect: Effect.Effect<A, E, R>,
-  message?: string,
+  message: string,
 ) {
   const exit = yield* effect.pipe(Effect.exit);
   assert.isTrue(Exit.hasDies(exit));
-  if (message !== undefined && Exit.isFailure(exit)) {
-    assert.strictEqual(String(Cause.squash(exit.cause)), `Error: ${message}`);
-  }
+  assert(Exit.isFailure(exit));
+  assert.strictEqual(String(Cause.squash(exit.cause)), `Error: ${message}`);
 });

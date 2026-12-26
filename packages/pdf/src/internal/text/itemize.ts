@@ -13,6 +13,18 @@ export interface Item {
   readonly attributes: RunAttributes;
 }
 
+const joinable = /\P{M}\p{M}+|\p{Script=Hangul}+/gu;
+
+function joinAsFont(text: string, font: Font) {
+  if (text === text.normalize('NFC')) {
+    return text;
+  }
+  const joined = String.fromCodePoint(
+    ...font.layout(text).glyphs.flatMap(({ codePoints }) => codePoints),
+  );
+  return joined.normalize('NFD') === text.normalize('NFD') ? joined : text;
+}
+
 export function itemize(fragments: ReadonlyArray<Fragment>): ReadonlyArray<Item> {
   const paragraph = fragments.map(({ string }) => string).join('');
   const scripts = scriptStarts(paragraph);
@@ -38,5 +50,8 @@ export function itemize(fragments: ReadonlyArray<Fragment>): ReadonlyArray<Item>
       index += character.length;
     }
   }
-  return items;
+  return items.map(({ string, attributes }) => ({
+    string: string.replaceAll(joinable, (text) => joinAsFont(text, attributes.font)),
+    attributes,
+  }));
 }

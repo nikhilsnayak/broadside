@@ -39,8 +39,7 @@ function fillRects(
   let { y } = rect;
   return lines.map((line, index) => {
     const lineIndent = index === 0 ? indent : 0;
-    const lineHeight = line.runs[0]?.attributes.lineHeight ?? 0;
-    const height = Math.max(AttributedString.height(line), lineHeight);
+    const height = AttributedString.height(line);
     const [next] = free;
     if (next !== undefined && y + height > rect.y + rect.height) {
       rect = next;

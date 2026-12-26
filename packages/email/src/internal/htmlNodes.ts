@@ -59,10 +59,15 @@ export function writeAttributes(tag: string, attrs: Readonly<Record<string, stri
     .join('');
 }
 
-export function writeNodes(nodes: ReadonlyArray<Renderer.ServerNode>): string {
+type Audience = 'everyone' | 'outlook';
+
+export function writeNodes(
+  nodes: ReadonlyArray<Renderer.ServerNode>,
+  audience: Audience = 'everyone',
+): string {
   let html = '';
   for (const node of nodes) {
-    html += writeNode(node);
+    html += writeNode(node, audience);
   }
   return html;
 }
@@ -78,28 +83,30 @@ const textOnlyWriters: ReadonlyMap<string, (text: string) => string> = new Map([
   ['textarea', escape],
 ]);
 
-function writeContent({ children, tag }: ElementNode): string {
+function writeContent({ children, tag }: ElementNode, audience: Audience): string {
   const writeText = textOnlyWriters.get(tag);
-  const content = writeText === undefined ? writeNodes(children) : writeText(textOf(children));
+  const content =
+    writeText === undefined ? writeNodes(children, audience) : writeText(textOf(children));
   return newlineTags.has(tag) && content.startsWith('\n') ? `\n${content}` : content;
 }
 
-function writeNode(node: Renderer.ServerNode): string {
+function writeNode(node: Renderer.ServerNode, audience: Audience): string {
   switch (node._tag) {
     case 'Text': {
       return escape(node.text);
     }
     case 'Range': {
-      return writeNodes(node.children);
+      return writeNodes(node.children, audience);
     }
     case 'Element': {
       if (node.tag === 'mso') {
-        return `<!--[if mso]>${writeNodes(node.children)}<![endif]-->`;
+        const content = writeNodes(node.children, 'outlook');
+        return audience === 'outlook' ? content : `<!--[if mso]>${content}<![endif]-->`;
       }
       const open = `<${node.tag}${writeAttributes(node.tag, node.attrs)}`;
       return htmlVoidTags.has(node.tag)
         ? `${open}/>`
-        : `${open}>${writeContent(node)}</${node.tag}>`;
+        : `${open}>${writeContent(node, audience)}</${node.tag}>`;
     }
   }
 }

@@ -30,26 +30,24 @@ function linesToKeep(node: FlowText, height: number) {
   return count - fitting < widows ? count - widows : fitting;
 }
 
-function atLeastOneLine(node: FlowText, height: number) {
-  return Math.min(Math.max(linesWithin(node, height), 1), node.text.lines.length);
-}
-
 export function splitText(
   node: FlowText,
   pageHeight: number,
   mustPlaceFirst: boolean,
 ): { readonly current: FlowText; readonly next: FlowText } {
   const height = pageHeight - node.box.top;
-  const kept = mustPlaceFirst ? atLeastOneLine(node, height) : linesToKeep(node, height);
+  const kept = mustPlaceFirst ? Math.max(linesWithin(node, height), 1) : linesToKeep(node, height);
   const { lines } = node.text;
   return {
     current: {
       ...withoutBottomEdge(node),
+      dynamic: kept === lines.length ? node.dynamic : undefined,
       text: { ...node.text, lines: lines.slice(0, kept) },
       split: true,
     },
     next: {
       ...withoutTopEdge(node),
+      dynamic: kept === 0 && lines.length > 0 ? node.dynamic : undefined,
       text: { ...node.text, lines: lines.slice(kept) },
       split: true,
     },

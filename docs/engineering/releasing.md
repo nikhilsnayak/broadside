@@ -33,14 +33,17 @@ changed, as when the version is already set, it tags the current commit without 
 publishes every package not yet on npm at that version, pushes the commit and the tag, and creates the
 GitHub release.
 
-If `ready` or the commit fails, the versions are put back. Once tagged, a failure is fixed by running
-the same command again with the exact version, on a clean tree: the script finds the tag on the
-current commit and does only the steps left. An expired two-factor code costs one re-run, and what
-it publishes is always the tagged commit.
+If `ready` or the commit fails, or Ctrl-C stops them, every package's `package.json` goes back to the
+last commit, so an edit made to one while the script runs is lost. When Ctrl-C comes just after the
+release commit is recorded, that commit stays, untagged: push `main` and run the exact version again
+to tag and publish it. Once tagged, a failure is fixed by running the same command again with the
+exact version, on a clean tree: the script finds the tag on the current commit and does only the
+steps left. An expired two-factor code costs one re-run, and what it publishes is always the tagged
+commit.
 
 - `--dry-run` runs the checks, skipping the logins, then `ready`, and lists the files each package
-  would ship with `pnpm pack --dry-run`. It puts the versions back and commits, tags, publishes and
-  pushes nothing.
+  would ship with `pnpm pack --dry-run`. It puts each `package.json` back the same way and commits,
+  tags, publishes and pushes nothing.
 - `--otp` passes npm's two-factor code to `pnpm publish`. Without it, npm asks for the code.
 
 ## Checking Cloudflare Workers

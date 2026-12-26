@@ -145,7 +145,7 @@ function contentOf<Child>(
   if (element.children.length > 0) {
     throw new Error(`${withArticle(element.tag)} with render holds no children`);
   }
-  return { _tag: 'Render', dynamic: { render, parent: childBookmark } };
+  return { _tag: 'Render', dynamic: { render, parent: childBookmark, nested: false } };
 }
 
 function readImage(element: Element, enclosing: OutlineEntry | undefined): ImageNode<ImageSrc> {

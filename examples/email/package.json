@@ -20,7 +20,6 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-email": "catalog:",
-    "typescript": "catalog:",
     "vite-plus": "catalog:"
   }
 }

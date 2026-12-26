@@ -184,7 +184,8 @@ function infoOf(props: Pdf.DocumentProps, now: number): Info {
  * in `R`.
  *
  * Images load through `PdfAssets.Assets`, once per request in a render: its
- * URL, method, headers, body and credentials. An image that can't be loaded or decoded,
+ * URL, method, headers, body and credentials. A `Uint8Array` used for several
+ * images is written to the file once. An image that can't be loaded or decoded,
  * or isn't a PNG or JPEG, fails the render with `PdfAssets.AssetError`
  * rather than drawing nothing. So does a font file with damage that shows
  * only once its glyphs are drawn.

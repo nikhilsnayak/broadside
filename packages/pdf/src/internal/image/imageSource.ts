@@ -65,10 +65,6 @@ function selectCandidate({ srcSet, sizes }: ImageSet, pageWidth: number): ImageC
   return sorted.find(({ width }) => width >= target) ?? sorted.at(-1) ?? srcSet[0];
 }
 
-function isSet(src: ImageSrc): src is ImageSet {
-  return typeof src === 'object' && 'srcSet' in src;
-}
-
 export function sourceOf(src: ImageSrc, pageWidth: number): AssetInput {
-  return isSet(src) ? selectCandidate(src, pageWidth).src : src;
+  return typeof src === 'object' && 'srcSet' in src ? selectCandidate(src, pageWidth).src : src;
 }

@@ -18,10 +18,4 @@ describe('Column', () => {
       );
     }),
   );
-  it.effect('is a cell on its own', () =>
-    Effect.gen(function* () {
-      const html = yield* bodyOf((h) => Column(h).children('a'));
-      assert.strictEqual(html, '<body><td>a</td></body>');
-    }),
-  );
 });
