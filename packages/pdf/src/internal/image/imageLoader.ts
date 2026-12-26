@@ -4,9 +4,10 @@
 
 import * as Cache from 'effect/Cache';
 import * as Effect from 'effect/Effect';
+import * as Equal from 'effect/Equal';
 
 import { type AssetRequest, Assets, AssetSource, AssetError } from '../../PdfAssets.ts';
-import { dataUrlPrefix } from '../bytes.ts';
+import { dataUrlPrefix, sameBytes } from '../bytes.ts';
 import { pageSize, dpiOf } from '../layout/pageSize.ts';
 import type { Page, ImageSrc, Tree, Node, Phrase, Content } from '../tree/nodes.ts';
 import type { DecodeError } from './decodeError.ts';
@@ -109,14 +110,32 @@ export interface ImageLoader {
   ) => Effect.Effect<ReadonlyArray<Phrase>, AssetError>;
 }
 
+function makeSnapshots() {
+  const snapshots = new Map<Uint8Array, Uint8Array>();
+  return (input: Uint8Array) => {
+    const known = snapshots.get(input);
+    if (known !== undefined && sameBytes(known, input)) {
+      return known;
+    }
+    const snapshot = Equal.byReferenceUnsafe(new Uint8Array(input));
+    snapshots.set(input, snapshot);
+    return snapshot;
+  };
+}
+
 export const makeImageLoader: Effect.Effect<ImageLoader> = Effect.gen(function* () {
   const requests = yield* Cache.make({ lookup: loadRequest, capacity: Number.MAX_SAFE_INTEGER });
+  const decoded = yield* Cache.make({
+    lookup: (bytes: Uint8Array) => decodeBytes(bytes).pipe(failFrom(AssetSource.Bytes())),
+    capacity: Number.MAX_SAFE_INTEGER,
+  });
+  const snapshotOf = makeSnapshots();
   const imagesFor =
     (pageWidth: number): LoadImage =>
     (src) => {
       const source = sourceOf(src, pageWidth);
       return source instanceof Uint8Array
-        ? decodeBytes(source).pipe(failFrom(AssetSource.Bytes()))
+        ? Cache.get(decoded, snapshotOf(source))
         : Cache.get(requests, requestOf(source));
     };
   const nodes: ImageLoader['nodes'] = (children, pageWidth) => {
