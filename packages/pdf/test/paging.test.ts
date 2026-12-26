@@ -372,6 +372,30 @@ describe('page breaking', () => {
     }),
   );
 
+  it.effect('makes room for text around a float on a page that never splits', () =>
+    Effect.gen(function* () {
+      const pageOf = (props: Pdf.PageProps) =>
+        render((h) =>
+          h.document.children(
+            h.page
+              .props(props)
+              .children(
+                h.view.style({ float: 'left', width: 60, height: 150 }),
+                h.text.style({ fontSize: 10 }).children(loremTimes(4)),
+                h.view.style({ height: 40, backgroundColor: 'red' }),
+              ),
+          ),
+        );
+      const split = yield* pageOf({ size: [200, 500] });
+      const whole = yield* pageOf({ size: [200, 500], wrap: false });
+      const grown = yield* pageOf({ size: [200] });
+      assert.deepStrictEqual(filledBoxes(split), ['0 242 200 40']);
+      assert.deepStrictEqual(filledBoxes(whole), filledBoxes(split));
+      assert.deepStrictEqual(filledBoxes(grown), filledBoxes(split));
+      assert.deepStrictEqual(mediaBoxes(grown), ['0 0 200 282']);
+    }),
+  );
+
   it.effect('places elements that never fit whole, with a warning', () =>
     Effect.gen(function* () {
       const { result: pdfs, logged } = yield* Effect.forEach(

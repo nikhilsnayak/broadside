@@ -7,7 +7,8 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
 
 - Layout ports react-pdf's layout steps in their order, leaving out SVG, page templates and the
   experimental pagination engine. A page is laid out first as tall as its content, then split,
-  and each page it makes is laid out again at its size's height. A relayout keeps each text's
+  and each page it makes is laid out again at its size's height. A page that never splits is laid
+  out again too, to make room for text that flowed around a float. A relayout keeps each text's
   lines, so yoga measures a text that flowed around a float at its wrapped height, each box's
   percentage radii, and its padding and margins where yoga gives none, as react-pdf does. So a
   split piece keeps the padding of its cut edge for placing its text or background image, though

@@ -73,7 +73,8 @@ const paginate = Effect.fnUntraced(function* <E>(
 ) {
   const { height } = sheet;
   if (!sheet.wrap || height === undefined) {
-    const only = yield* layOutPage(sheet, root, height);
+    const first = yield* layOutPage(sheet, root, height);
+    const only = yield* layOutPage(sheet, restyleView(first), height);
 
     return [only];
   }
