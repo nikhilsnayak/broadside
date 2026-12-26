@@ -65,19 +65,9 @@ const standardFamilies: ReadonlyMap<string, ReadonlyArray<Face>> = new Map([
   ['Times-BoldItalic', [regular('Times-BoldItalic')]],
 ]);
 
-function byWeight(a: Face, b: Face) {
-  return a.weight - b.weight;
-}
-
 function closestByWeight(faces: ReadonlyArray<Face>, target: number): Face | undefined {
-  const lighter = faces
-    .filter(({ weight }) => weight < target)
-    .toSorted(byWeight)
-    .at(-1);
-  const heavier = faces
-    .filter(({ weight }) => weight > target)
-    .toSorted(byWeight)
-    .at(0);
+  const lighter = faces.findLast(({ weight }) => weight < target);
+  const heavier = faces.find(({ weight }) => weight > target);
   if (target < 400) {
     return lighter ?? heavier;
   }

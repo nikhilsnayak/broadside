@@ -2,17 +2,8 @@ import { Pdf } from '@broadside/pdf';
 
 import { images } from '../shared/images.ts';
 import { metadata } from '../shared/metadata.ts';
-import { amount, invoice, type Line, money, pageOf, subtotal, tax } from './data.ts';
+import { amount, invoice, money, pageOf, subtotal, tax } from './data.ts';
 import { styles } from './styles.ts';
-
-function cells(h: Pdf.H<never>, line: Line) {
-  return [
-    h.text.style(styles.description).children(line.description),
-    h.text.style(styles.number).children(String(line.quantity)),
-    h.text.style(styles.number).children(money(line.cents)),
-    h.text.style(styles.number).children(money(amount(line))),
-  ];
-}
 
 export const Invoice = Pdf.template({ name: 'Invoice' }).make({
   view: (h) =>
@@ -67,7 +58,12 @@ export const Invoice = Pdf.template({ name: 'Invoice' }).make({
             h.view
               .props({ wrap: false })
               .style(styles.row)
-              .children(...cells(h, line)),
+              .children(
+                h.text.style(styles.description).children(line.description),
+                h.text.style(styles.number).children(String(line.quantity)),
+                h.text.style(styles.number).children(money(line.cents)),
+                h.text.style(styles.number).children(money(amount(line))),
+              ),
           ),
           h.view
             .props({ wrap: false })

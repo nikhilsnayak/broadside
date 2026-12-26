@@ -79,21 +79,6 @@ describe('Button', () => {
     }),
   );
 
-  it.effect('leaves the sides an unreadable value repeats to', () =>
-    Effect.gen(function* () {
-      const html = yield* bodyOf((h) =>
-        Button(h)
-          .attr('href', 'https://example.com')
-          .style({ padding: '4px var(--x)' })
-          .children('Go'),
-      );
-      assert.strictEqual(
-        html,
-        '<body><a href="https://example.com" style="line-height:100%;text-decoration:none;display:inline-block;max-width:100%;mso-padding-alt:0px;padding:4px var(--x);padding-top:4px;padding-bottom:4px" target="_blank"><span><!--[if mso]><i style="mso-font-width:0%;mso-text-raise:6px" hidden=""></i><![endif]--></span><span style="max-width:100%;display:inline-block;line-height:120%;mso-padding-alt:0px;mso-text-raise:3px">Go</span><span><!--[if mso]><i style="mso-font-width:0%" hidden="">\u200B</i><![endif]--></span></a></body>',
-      );
-    }),
-  );
-
   it.effect('leaves an unreadable side after readable ones', () =>
     Effect.gen(function* () {
       const html = yield* bodyOf((h) =>

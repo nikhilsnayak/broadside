@@ -10,39 +10,17 @@ import { SecurityAlert } from './security-alert/broadside.ts';
 import { Welcome } from './welcome/broadside.ts';
 
 export const examples = [
-  {
-    name: 'welcome',
-    html: EmailRender.render(Welcome, props.welcome),
-    text: EmailRender.plainText(Welcome, props.welcome),
-  },
+  { name: 'welcome', parts: EmailRender.renderParts(Welcome, props.welcome) },
   {
     name: 'password-reset',
-    html: EmailRender.render(PasswordReset, props['password-reset']),
-    text: EmailRender.plainText(PasswordReset, props['password-reset']),
+    parts: EmailRender.renderParts(PasswordReset, props['password-reset']),
   },
-  {
-    name: 'receipt',
-    html: EmailRender.render(Receipt, props.receipt),
-    text: EmailRender.plainText(Receipt, props.receipt),
-  },
-  {
-    name: 'newsletter',
-    html: EmailRender.render(Newsletter, props.newsletter),
-    text: EmailRender.plainText(Newsletter, props.newsletter),
-  },
+  { name: 'receipt', parts: EmailRender.renderParts(Receipt, props.receipt) },
+  { name: 'newsletter', parts: EmailRender.renderParts(Newsletter, props.newsletter) },
   {
     name: 'security-alert',
-    html: EmailRender.render(SecurityAlert, props['security-alert']),
-    text: EmailRender.plainText(SecurityAlert, props['security-alert']),
+    parts: EmailRender.renderParts(SecurityAlert, props['security-alert']),
   },
-  {
-    name: 'invitation-rtl',
-    html: EmailRender.render(Invitation, props['invitation-rtl']),
-    text: EmailRender.plainText(Invitation, props['invitation-rtl']),
-  },
-  {
-    name: 'digest',
-    html: EmailRender.render(Digest, props.digest),
-    text: EmailRender.plainText(Digest, props.digest),
-  },
+  { name: 'invitation-rtl', parts: EmailRender.renderParts(Invitation, props['invitation-rtl']) },
+  { name: 'digest', parts: EmailRender.renderParts(Digest, props.digest) },
 ] as const;

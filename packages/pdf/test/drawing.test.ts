@@ -1,6 +1,6 @@
 import { describe, it } from '@effect/vitest';
 
-import { dies, fixed, matchesFixture, render } from './utils/render.ts';
+import { dies, fixed, matchesFixture, renderInPage } from './utils/render.ts';
 
 const box = { width: 60, height: 40, margin: 6 } as const;
 
@@ -217,16 +217,14 @@ describe("react-pdf 4.9.2's drawing", () => {
 describe('drawing defects', () => {
   it.effect('dies on a percentage border width', () =>
     dies(
-      render((h) => h.document.children(h.page.children(h.view.style({ borderTopWidth: '10%' })))),
+      renderInPage((h) => h.view.style({ borderTopWidth: '10%' })),
       "You can't pass percentage values to border property",
     ),
   );
 
   it.effect('dies on a matrix transform with fewer than six values', () =>
     dies(
-      render((h) =>
-        h.document.children(h.page.children(h.view.style({ transform: 'matrix(1, 0, 0)' }))),
-      ),
+      renderInPage((h) => h.view.style({ transform: 'matrix(1, 0, 0)' })),
       'unsupported number: NaN',
     ),
   );

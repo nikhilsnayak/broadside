@@ -85,36 +85,48 @@ const adam7 = [
   { x: 0, y: 1, columnStep: 1, rowStep: 2 },
 ] as const;
 
+export function packedSample(bytes: Uint8Array, bit: number, bits: number) {
+  return (byteAt(bytes, Math.floor(bit / 8)) >> (8 - bits - (bit % 8))) & (2 ** bits - 1);
+}
+
 interface RowPlacement {
-  readonly start: number;
+  readonly rowStart: number;
+  readonly x: number;
   readonly columns: number;
   readonly columnStep: number;
-  readonly pixelBytes: number;
+  readonly pixelBits: number;
 }
 
 function placeRow(
   pixels: Uint8Array,
   row: Uint8Array,
-  { start, columns, columnStep, pixelBytes }: RowPlacement,
+  { rowStart, x, columns, columnStep, pixelBits }: RowPlacement,
 ) {
-  if (columnStep === 1 && Number.isInteger(start)) {
-    pixels.set(row, start);
+  if (columnStep === 1) {
+    pixels.set(row, rowStart);
     return;
   }
-  let from = 0;
-  let to = start;
+  const pixelBytes = pixelBits / 8;
   for (let column = 0; column < columns; column++) {
-    for (let byte = 0; byte < pixelBytes; byte++) {
-      pixels[to++] = byteAt(row, from++);
+    const target = x + column * columnStep;
+    if (pixelBits < 8) {
+      const to = rowStart + Math.floor(target * pixelBytes);
+      const shift = 8 - pixelBits - ((target * pixelBits) % 8);
+      const sample = packedSample(row, column * pixelBits, pixelBits);
+      pixels[to] = byteAt(pixels, to) | (sample << shift);
+      continue;
     }
-    to += (columnStep - 1) * pixelBytes;
+    for (let byte = 0; byte < pixelBytes; byte++) {
+      pixels[rowStart + target * pixelBytes + byte] = byteAt(row, column * pixelBytes + byte);
+    }
   }
 }
 
 export function decodePixels(png: Png, data: Uint8Array): Uint8Array<ArrayBuffer> {
   const { width, height } = png;
   const channels = colorsOf(png) + (hasAlphaChannel(png) ? 1 : 0);
-  const pixelBytes = (png.bits * channels) / 8;
+  const pixelBits = png.bits * channels;
+  const pixelBytes = pixelBits / 8;
   const bytesPerPixel = Math.max(1, pixelBytes);
   const fullRowBytes = Math.ceil(pixelBytes * width);
   if (!png.interlaced) {
@@ -124,6 +136,9 @@ export function decodePixels(png: Png, data: Uint8Array): Uint8Array<ArrayBuffer
   const pixels = new Uint8Array(height * fullRowBytes);
   let remaining = data;
   for (const { x, y, columnStep, rowStep } of adam7) {
+    if (x >= width) {
+      continue;
+    }
     const columns = Math.ceil((width - x) / columnStep);
     const rowBytes = Math.ceil(pixelBytes * columns);
     const passRows = Math.ceil((height - y) / rowStep);
@@ -131,8 +146,8 @@ export function decodePixels(png: Png, data: Uint8Array): Uint8Array<ArrayBuffer
     const rows = unfilterRows(remaining, { rowBytes, rowCount, bytesPerPixel });
     for (let index = 0; index < rowCount; index++) {
       const row = rows.subarray(index * rowBytes, (index + 1) * rowBytes);
-      const start = ((y + index * rowStep) * width + x) * pixelBytes;
-      placeRow(pixels, row, { start, columns, columnStep, pixelBytes });
+      const rowStart = (y + index * rowStep) * fullRowBytes;
+      placeRow(pixels, row, { rowStart, x, columns, columnStep, pixelBits });
     }
     remaining = remaining.subarray(passRows * (1 + rowBytes));
   }

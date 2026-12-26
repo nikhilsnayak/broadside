@@ -242,9 +242,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
-      effect:
-        specifier: 'catalog:'
-        version: 4.2.2
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -290,9 +287,6 @@ importers:
       react-email:
         specifier: 'catalog:'
         version: 6.11.22(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      typescript:
-        specifier: 'catalog:'
-        version: 7.1.2
       vite-plus:
         specifier: 'catalog:'
         version: 1.11.1(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.6.1)(typescript@7.1.2)
@@ -327,9 +321,6 @@ importers:
       react-email:
         specifier: 'catalog:'
         version: 6.11.22(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      typescript:
-        specifier: 'catalog:'
-        version: 7.1.2
       vite-plus:
         specifier: 'catalog:'
         version: 1.11.1(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.6.1)(typescript@7.1.2)
@@ -361,9 +352,6 @@ importers:
       react:
         specifier: 'catalog:'
         version: 19.3.1
-      typescript:
-        specifier: 'catalog:'
-        version: 7.1.2
       vite-plus:
         specifier: 'catalog:'
         version: 1.11.1(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.6.1)(typescript@7.1.2)
@@ -376,9 +364,6 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.2
-      typescript:
-        specifier: 'catalog:'
-        version: 7.1.2
       vite-plus:
         specifier: 'catalog:'
         version: 1.11.1(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.6.1)(typescript@7.1.2)
@@ -398,9 +383,6 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.2
-      typescript:
-        specifier: 'catalog:'
-        version: 7.1.2
       vite-plus:
         specifier: 'catalog:'
         version: 1.11.1(@types/node@26.6.12)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.6.1)(typescript@7.1.2)

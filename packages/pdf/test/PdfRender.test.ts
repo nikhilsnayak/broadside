@@ -3,7 +3,7 @@ import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 import * as Tracer from 'effect/Tracer';
 
-import { dies, fixed, latin1, render, template } from './utils/render.ts';
+import { dies, fixed, latin1, render, renderInPage, template } from './utils/render.ts';
 
 describe('rendering', () => {
   it.effect(
@@ -72,9 +72,7 @@ describe('rendering', () => {
           throw new Error('boom');
         },
       });
-      const error = yield* render((h) =>
-        h.document.children(h.page.children(Broken(h, { key: 'a' }))),
-      ).pipe(Effect.flip);
+      const error = yield* renderInPage((h) => Broken(h, { key: 'a' })).pipe(Effect.flip);
       assert(error._tag === 'RenderError');
       assert.deepStrictEqual(
         error.failures.map((failure) => failure.path),

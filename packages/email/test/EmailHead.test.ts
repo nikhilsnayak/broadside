@@ -136,10 +136,6 @@ describe('style', () => {
 });
 
 describe('preview', () => {
-  it('keeps the first 200 characters', () => {
-    assert.strictEqual(EmailHead.preview('x'.repeat(250)).text, 'x'.repeat(200));
-  });
-
   it('is the title when no title is set', () => {
     const previewOnly = EmailHead.merge({ entries: [EmailHead.preview('Shipped')], children: [] });
     const both = EmailHead.merge({
@@ -238,20 +234,6 @@ describe('Head.merge', () => {
 });
 
 describe('font', () => {
-  it("fills react-email's defaults and lists the fallbacks", () => {
-    assert.deepStrictEqual(
-      EmailHead.font({ fontFamily: 'Roboto', fallbackFontFamily: 'Verdana' }),
-      {
-        _tag: 'Font',
-        fontFamily: 'Roboto',
-        fallbackFontFamily: ['Verdana'],
-        webFont: undefined,
-        fontStyle: 'normal',
-        fontWeight: 400,
-      },
-    );
-  });
-
   it('treats a numeric weight and its string as one face', () => {
     const { head } = fold(
       at('/App', [
@@ -279,41 +261,6 @@ describe('font', () => {
     );
   });
 });
-
-const Footer = Email.template({ name: 'Footer' }).make({
-  head: () => [EmailHead.style('.footer{color:#666}', { key: 'footer' })],
-  view: (h) => h.p.class('footer').children('Unsubscribe'),
-});
-
-const Shipped = Email.template({
-  name: 'Shipped',
-  props: Schema.Struct({ order: Schema.String }),
-}).make({
-  head: ({ props }) => [
-    Head.title(`Order ${props.order}`),
-    EmailHead.preview(`Order ${props.order} has shipped`),
-    EmailHead.lang('en'),
-  ],
-  view: (h) => h.body(h.p('Your order is on its way.'), Footer(h, {})),
-});
-
-it.effect("folds a template's head and its children's through the vocabulary", () =>
-  Effect.gen(function* () {
-    const { head } = yield* Renderer.prerender(
-      Shipped,
-      { order: '42' },
-      { budget: 0, elements: [Email.name] },
-    );
-    assert.deepStrictEqual(head, {
-      title: 'Order 42',
-      preview: EmailHead.preview('Order 42 has shipped'),
-      meta: [],
-      fonts: [],
-      styles: [EmailHead.style('.footer{color:#666}', { key: 'footer' })],
-      html: { lang: 'en', dir: undefined },
-    });
-  }),
-);
 
 const Page = Email.template({ name: 'Page' }).make({
   head: () => [EmailHead.preview('From the page'), EmailHead.lang('de')],

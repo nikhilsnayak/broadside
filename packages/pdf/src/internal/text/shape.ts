@@ -7,8 +7,9 @@
 
 import type { Glyph, Position } from '../font/font.ts';
 import type { AttributedString } from './attributedString.ts';
+import { splitAsFont } from './drawnVowels.ts';
 import type { Item } from './itemize.ts';
-import { isMarkGlyph, objectReplacementCode } from './run.ts';
+import { glyphText, isMarkGlyph, objectReplacementCode } from './run.ts';
 
 function baselineShift(verticalAlign: string | undefined) {
   switch (verticalAlign) {
@@ -22,15 +23,18 @@ function baselineShift(verticalAlign: string | undefined) {
 }
 
 function glyphAtCharacter(glyphs: ReadonlyArray<Glyph>): ReadonlyArray<number> {
-  return glyphs.flatMap(({ codePoints }, index) => codePoints.map(() => index));
+  return glyphs.flatMap((glyph, index) =>
+    Array.from({ length: glyphText(glyph).length }, () => index),
+  );
 }
 
 function characterAtGlyph(glyphs: ReadonlyArray<Glyph>): ReadonlyArray<number> {
   const characters: Array<number> = [];
   let next = 0;
-  for (const { codePoints } of glyphs) {
-    characters.push(codePoints.length === 0 ? (characters.at(-1) ?? 0) : next);
-    next += codePoints.length;
+  for (const glyph of glyphs) {
+    const { length } = glyphText(glyph);
+    characters.push(length === 0 ? (characters.at(-1) ?? 0) : next);
+    next += length;
   }
   return characters;
 }
@@ -55,10 +59,8 @@ function shapeItem({ string, attributes }: Item) {
     glyphs,
     positions: positions.map((position, index) => ({
       xAdvance: xAdvanceOf(position, index),
-      yAdvance: position.yAdvance * scale,
       xOffset: position.xOffset * thousandths,
       yOffset: position.yOffset * thousandths + shift,
-      advanceWidth: position.advanceWidth,
     })),
     glyphAtCharacter: glyphAtCharacter(glyphs),
     characterAtGlyph: characterAtGlyph(glyphs),
@@ -66,11 +68,11 @@ function shapeItem({ string, attributes }: Item) {
 }
 
 export function shape(items: ReadonlyArray<Item>): AttributedString {
-  let end = 0;
+  let string = '';
   const runs = items.map((item) => {
-    const start = end;
-    end += item.string.length;
-    return { start, end, attributes: item.attributes, ...shapeItem(item) };
+    const start = string.length;
+    string += splitAsFont(item.string, item.attributes.font);
+    return { start, end: string.length, attributes: item.attributes, ...shapeItem(item) };
   });
-  return { string: items.map(({ string }) => string).join(''), runs };
+  return { string, runs };
 }

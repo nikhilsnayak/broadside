@@ -29,6 +29,10 @@ interface Context<E> {
   readonly page: PageNumbers;
 }
 
+interface Place<E> extends Context<E> {
+  readonly nested: boolean;
+}
+
 export function hasDynamic(node: Flow): boolean {
   switch (node._tag) {
     case 'View':
@@ -40,19 +44,39 @@ export function hasDynamic(node: Flow): boolean {
   }
 }
 
-const resolveText = Effect.fnUntraced(function* <E>(
-  { resolver, sheet, page }: Context<E>,
-  node: StyledText,
-) {
+function hasFlowingDynamic(node: Flow): boolean {
+  if (node.placement._tag === 'Fixed' || node._tag === 'Image') {
+    return false;
+  }
+  return (
+    node.dynamic !== undefined || (node._tag === 'View' && node.children.some(hasFlowingDynamic))
+  );
+}
+
+function growsPastPage<E>({ sheet, page }: Context<E>, flow: FlowView) {
+  return (
+    page._tag === 'Splitting' &&
+    flow.box.height > (sheet.height ?? Infinity) &&
+    hasFlowingDynamic(flow)
+  );
+}
+
+function isSettled<E>({ page, nested }: Place<E>, dynamic: Dynamic) {
+  return page._tag === 'Splitting' && dynamic.nested && !nested;
+}
+
+const resolveText = Effect.fnUntraced(function* <E>(place: Place<E>, node: StyledText) {
   const { dynamic, style, paragraph } = node;
-  if (dynamic === undefined) {
+  if (dynamic === undefined || isSettled(place, dynamic)) {
     return node;
   }
+  const { resolver, sheet, page, nested } = place;
   const pageWidth = sheet.scope.container.width;
   const phrases = yield* resolver.phrases({ dynamic, page, pageWidth });
 
   return {
     ...node,
+    dynamic: { ...dynamic, nested },
     paragraph: styleParagraph(sheet.scope, phrases, { style, hyphenation: paragraph.hyphenation }),
     typeset: undefined,
   };
@@ -71,21 +95,27 @@ const childrenOf = Effect.fnUntraced(function* <E>(
   return nodes.map((node) => styleNode(sheet.scope, node, style));
 });
 
-const resolveView = Effect.fnUntraced(function* <E>(context: Context<E>, node: StyledView) {
-  const children = yield* childrenOf(context, node);
-  const resolved = yield* Effect.forEach(children, (child) => resolveNode(context, child), {
+const resolveView = Effect.fnUntraced(function* <E>(place: Place<E>, node: StyledView) {
+  const { dynamic } = node;
+  if (dynamic !== undefined && isSettled(place, dynamic)) {
+    return node;
+  }
+  const { nested } = place;
+  const children = yield* childrenOf(place, node);
+  const inside = { ...place, nested: nested || dynamic !== undefined };
+  const resolved = yield* Effect.forEach(children, (child) => resolveNode(inside, child), {
     concurrency: 1,
   });
 
-  return { ...node, children: resolved };
+  return { ...node, dynamic: dynamic && { ...dynamic, nested }, children: resolved };
 });
 
-function resolveNode<E>(context: Context<E>, node: Styled): Effect.Effect<Styled, E> {
+function resolveNode<E>(place: Place<E>, node: Styled): Effect.Effect<Styled, E> {
   switch (node._tag) {
     case 'View':
-      return resolveView(context, node);
+      return resolveView(place, node);
     case 'Text':
-      return resolveText(context, node);
+      return resolveText(place, node);
     case 'Image':
       return Effect.succeed(node);
   }
@@ -98,7 +128,12 @@ export const resolveDynamicPage = Effect.fnUntraced(function* <E>(
   if (!hasDynamic(flow)) {
     return flow;
   }
-  const root = yield* resolveView(context, restyleView(flow));
+  const root = yield* resolveView({ ...context, nested: false }, restyleView(flow));
+  if (growsPastPage(context, flow)) {
+    return yield* layOutPage(context.sheet, root, undefined);
+  }
 
-  return yield* layOutPage(context.sheet, root, flow.box.height);
+  const height = context.sheet.height === undefined ? undefined : flow.box.height;
+
+  return yield* layOutPage(context.sheet, root, height);
 });

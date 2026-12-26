@@ -3,6 +3,7 @@
 
 import type { Style, TextProps } from '../../Pdf.ts';
 import { type Hyphenate, splitAtDashes } from '../hyphenation/hyphenate.ts';
+import { splitAsFont } from './drawnVowels.ts';
 import type { Item } from './itemize.ts';
 
 export interface Syllable {
@@ -23,12 +24,14 @@ const ideographSegment = new RegExp(
   'gu',
 );
 
+const hasIdeograph = new RegExp(`[${ideograph}]`, 'u');
+
 function splitIdeographs(word: string): ReadonlyArray<string> {
   return word.match(ideographSegment) ?? [];
 }
 
-function isIdeographic({ attributes }: Item) {
-  return ideographicScripts.includes(attributes.script ?? '');
+function isIdeographic({ string, attributes }: Item) {
+  return ideographicScripts.includes(attributes.script ?? '') || hasIdeograph.test(string);
 }
 
 function usesFallbackFont({ attributes }: Item) {
@@ -91,7 +94,11 @@ export function splitSyllables(items: ReadonlyArray<Item>, options: HyphenationO
     const continuesPrevious = continuesWord([items[index - 1] ?? item, item], options);
     let string = '';
     for (const word of item.string.split(/( +)/u).filter(Boolean)) {
-      const parts = splitWord(word, item, options);
+      const words = splitWord(word, item, options);
+      const parts = words.map((part) => ({
+        ...part,
+        string: splitAsFont(part.string, item.attributes.font),
+      }));
       const [first, ...rest] = parts;
       const last = syllables.at(-1);
       const isFirstText = string === '' && first && last && !isBlank(first) && !isBlank(last);
@@ -100,7 +107,7 @@ export function splitSyllables(items: ReadonlyArray<Item>, options: HyphenationO
       } else {
         syllables.push(...parts);
       }
-      string += parts.map((part) => part.string).join('');
+      string += words.map((part) => part.string).join('');
     }
     return { ...item, string };
   });

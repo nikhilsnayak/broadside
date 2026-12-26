@@ -1,11 +1,10 @@
 import { PdfAssets } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
-import * as Exit from 'effect/Exit';
 
 import { readFixture } from './utils/assets.ts';
 import { baseFonts } from './utils/read.ts';
-import { renderInPage, renderText } from './utils/render.ts';
+import { dies, renderInPage, renderText } from './utils/render.ts';
 
 const notoSans = readFixture('fonts/NotoSans-Regular.ttf');
 
@@ -142,11 +141,9 @@ describe('PdfAssets.layerFonts', () => {
   );
 
   it.effect('a style the family lacks is a defect', () =>
-    Effect.gen(function* () {
-      const exit = yield* renderText({ fontFamily: 'Sans', fontStyle: 'italic' }, 'a').pipe(
-        Effect.exit,
-      );
-      assert.isTrue(Exit.hasDies(exit));
-    }).pipe(Effect.provide(SansLayer)),
+    dies(
+      renderText({ fontFamily: 'Sans', fontStyle: 'italic' }, 'a'),
+      'Could not resolve font for Sans, fontWeight undefined, fontStyle italic',
+    ).pipe(Effect.provide(SansLayer)),
   );
 });

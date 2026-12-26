@@ -29,6 +29,18 @@ export function concat(chunks: ReadonlyArray<Uint8Array>) {
   return out;
 }
 
+export function sameBytes(a: Uint8Array, b: Uint8Array) {
+  if (a.length !== b.length) {
+    return false;
+  }
+  for (let index = 0; index < a.length; index++) {
+    if (a[index] !== b[index]) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function byteAt(bytes: Uint8Array, index: number) {
   return bytes[index] ?? 0;
 }

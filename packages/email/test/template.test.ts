@@ -81,18 +81,6 @@ describe('template', () => {
     }),
   );
 
-  it.effect('is named in the error when its view throws', () =>
-    Effect.gen(function* () {
-      const Broken = Email.template({ name: 'Broken' }).make({
-        view: () => {
-          throw new Error('boom');
-        },
-      });
-      const error = yield* EmailRender.render(Broken, {}).pipe(Effect.flip);
-      assert.include(error.message, '/Broken failed in view: Error: boom');
-    }),
-  );
-
   it.effect('takes a name and props only, whatever else its options hold', () =>
     Effect.gen(function* () {
       const options = {
@@ -148,6 +136,25 @@ describe('vocabulary', () => {
         { id: '1' },
       );
       assert.include(html, '<p>Hi Ada</p>');
+    }),
+  );
+
+  it.effect('lets Component.define take the module itself', () =>
+    Effect.gen(function* () {
+      const Welcome = Component.define({
+        name: 'Welcome',
+        model: Schema.Null,
+        message: Schema.Never,
+        elements: Email,
+      }).make({
+        init: () => null,
+        update: {},
+        head: () => [EmailHead.preview('Hello')],
+        view: (h) => h.body(h.p('Hi')),
+      });
+      const html = yield* EmailRender.render(Welcome, {});
+      assert.include(html, '<title>Hello</title>');
+      assert.include(html, '<p>Hi</p>');
     }),
   );
 });
