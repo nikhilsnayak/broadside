@@ -73,17 +73,32 @@ function splitView(node: FlowView, room: Room): SplitNode {
   const height = room.height - node.box.top;
   const nextHeight = node.box.height - height;
   const children = splitNodes(node.children, { ...room, height });
+  const contentBottom = node.box.height - node.box.paddingBottom - node.box.borderBottomWidth;
+  const outputFits =
+    !hasNextPage(children) &&
+    node.children.every(
+      (child) =>
+        isFixed(child) ||
+        !overruns(child.box.top + child.box.height + child.box.marginBottom, height),
+    );
+  const isAskedAgain = node.dynamic !== undefined && outputFits && height < contentBottom;
   const current = withoutBottomEdge(node);
   const next = withoutTopEdge(node);
   return {
-    current: { ...current, style: { ...current.style, height }, children: children.current },
+    current: {
+      ...current,
+      style: { ...current.style, height },
+      children: children.current,
+      dynamic: outputFits ? node.dynamic : undefined,
+    },
     next: {
       ...next,
+      dynamic: isAskedAgain ? node.dynamic : undefined,
       style:
         node.style.height !== undefined && nextHeight
           ? { ...next.style, height: nextHeight }
           : next.style,
-      children: children.next,
+      children: isAskedAgain ? node.children : children.next,
     },
     oversized: children.oversized,
   };

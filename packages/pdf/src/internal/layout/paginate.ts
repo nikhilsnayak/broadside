@@ -79,7 +79,7 @@ const paginate = Effect.fnUntraced(function* <E>(
     );
     const { split, next } = yield* splitWithProgress({
       sheet,
-      page,
+      page: resolved,
       nodes: resolved.children,
       height,
     });

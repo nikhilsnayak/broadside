@@ -45,11 +45,13 @@ export function splitText(
   return {
     current: {
       ...withoutBottomEdge(node),
+      dynamic: kept === lines.length ? node.dynamic : undefined,
       text: { ...node.text, lines: lines.slice(0, kept) },
       split: true,
     },
     next: {
       ...withoutTopEdge(node),
+      dynamic: kept === 0 && lines.length > 0 ? node.dynamic : undefined,
       text: { ...node.text, lines: lines.slice(kept) },
       split: true,
     },
