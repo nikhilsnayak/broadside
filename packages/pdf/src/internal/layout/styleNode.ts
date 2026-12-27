@@ -83,12 +83,20 @@ export function styleParagraph(
     fontStack,
     missingCharacter,
     bookmarks: bookmarksOf(phrases),
+    from: undefined,
   };
 }
 
-export function styleNode(scope: Scope, node: Node, parent: ResolvedStyle): Styled {
+function styleNode(scope: Scope, node: Node, parent: ResolvedStyle): Styled {
   const style = inherit(resolveStyle(scope.container, node.style), parent, inheritable);
-  const frame = { style, meta: node.meta, placement: node.placement, previous: undefined };
+  const frame = {
+    style,
+    meta: node.meta,
+    placement: node.placement,
+    corners: undefined,
+    clearance: undefined,
+    pinned: undefined,
+  };
   if (node._tag === 'Image') {
     return { _tag: 'Image', ...frame, image: node.image };
   }
@@ -102,7 +110,8 @@ export function styleNode(scope: Scope, node: Node, parent: ResolvedStyle): Styl
       lineBreaks: node.lineBreaks,
       paragraph: styleParagraph(scope, phrases, { style, hyphenation: node.hyphenation }),
       typeset: undefined,
-      split: false,
+      split: 'whole',
+      besideFloats: false,
     };
   }
   const children = node.content._tag === 'Children' ? node.content.children : [];
@@ -111,6 +120,19 @@ export function styleNode(scope: Scope, node: Node, parent: ResolvedStyle): Styl
     ...frame,
     dynamic,
     background: node.background,
-    children: children.map((child) => styleNode(scope, child, style)),
+    split: false,
+    children: styleNodes(scope, children, style),
   };
+}
+
+export function styleNodes(
+  scope: Scope,
+  nodes: ReadonlyArray<Node>,
+  parent: ResolvedStyle,
+): ReadonlyArray<Styled> {
+  return parent.display === 'none'
+    ? []
+    : nodes
+        .map((node) => styleNode(scope, node, parent))
+        .filter(({ style }) => style.display !== 'none');
 }

@@ -176,7 +176,7 @@ describe('render output', () => {
     }),
   );
 
-  it.effect('calls render on each page a tall view is on, and places one that never ends', () =>
+  it.effect('calls render on each page a tall view is on', () =>
     Effect.gen(function* () {
       const numbered = (style: Pdf.Style) =>
         renderElements((h) => [
@@ -188,10 +188,10 @@ describe('render output', () => {
       const pdfs = yield* Effect.all([numbered({ height: 600 }), numbered({ minHeight: 600 })], {
         concurrency: 1,
       }).pipe(Effect.provide(Logger.layer([])));
-      assert.deepStrictEqual(pdfs.map(pageCount), [5, 4]);
-      const [repeated = '', placed = ''] = pdfs.map(glyphCodes);
-      assert.isTrue(repeated.startsWith('3132336166746572'));
-      assert.isTrue(placed.startsWith('316166746572'));
+      assert.deepStrictEqual(pdfs.map(pageCount), [5, 5]);
+      for (const codes of pdfs.map(glyphCodes)) {
+        assert.isTrue(codes.startsWith('3132336166746572'));
+      }
     }),
   );
 });

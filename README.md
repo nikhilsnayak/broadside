@@ -12,7 +12,8 @@ Each package's README covers its modules and usage.
 
 - [examples/email](examples/email) and [examples/pdf](examples/pdf) hold templates written with
   Broadside, each beside its react-email or react-pdf twin. Tests check that both render the same:
-  the same bytes for PDFs, and the same HTML and plain text for emails, apart from the
+  the same bytes for PDFs, except four that are [laid out differently](docs/engineering/examples.md),
+  and the same HTML and plain text for emails, apart from the
   [documented differences](docs/email/rendering.md#differences-from-react-email).
 - [benchmarks](benchmarks) compares render time, startup time and bundle size with react-email and
   react-pdf.

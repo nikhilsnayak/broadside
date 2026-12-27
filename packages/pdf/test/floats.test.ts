@@ -1,143 +1,96 @@
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 
-import { lorem, loremTimes } from './utils/lorem.ts';
-import { fixed, largePage, matchesFixture, render } from './utils/render.ts';
+import { drawnIn, words } from './utils/drawn.ts';
+import { largePage, render } from './utils/render.ts';
 
-describe("react-pdf 4.9.2's floats", () => {
-  it.effect('left and right floats with text flowing around them', () =>
-    matchesFixture('float-sides', (h) =>
-      h.document.props(fixed).children(
-        largePage(h).children(
-          h.view.style({
-            float: 'left',
-            width: 80,
-            height: 60,
-            margin: 6,
-            backgroundColor: 'tomato',
-          }),
-          h.text.style({ fontSize: 11 }).children(lorem),
-          h.view.style({
-            float: 'right',
-            width: 60,
-            height: 90,
-            marginLeft: 10,
-            backgroundColor: 'teal',
-          }),
-          h.text.style({ fontSize: 11, textAlign: 'justify' }).children(loremTimes(2)),
-        ),
-      ),
-    ),
+const page = { size: [200, 400] } as const;
+const red = { backgroundColor: 'red' } as const;
+
+describe('floats', () => {
+  it.effect('sit on their side, inside the padding, with the text after them beside them', () =>
+    Effect.gen(function* () {
+      const { boxes, text } = yield* drawnIn(page, (h) => [
+        h.view.style({ float: 'left', width: 40, height: 20, marginRight: 5, ...red }),
+        h.view.style({ float: 'right', width: 50, height: 20, ...red }),
+        h.text.children(words(9)),
+      ]);
+      assert.deepStrictEqual(boxes, ['20 20 40 20', '130 20 50 20']);
+      assert.deepStrictEqual(
+        text.map(([left]) => left),
+        [65, 65, 20],
+      );
+    }),
   );
 
-  it.effect('clear below the floats on one side or both', () =>
-    matchesFixture('float-clear', (h) =>
-      h.document.props(fixed).children(
-        largePage(h).children(
-          h.view.style({
-            float: 'left',
-            width: 50,
-            height: 50,
-            backgroundColor: 'tomato',
-            marginBottom: 4,
-          }),
-          h.view.style({ float: 'right', width: 70, height: 80, backgroundColor: 'teal' }),
-          h.view.style({ clear: 'left', height: 20, backgroundColor: 'gold' }),
-          h.view.style({ clear: 'both', height: 20, backgroundColor: 'navy' }),
-          h.text.style({ fontSize: 10 }).children(lorem),
-        ),
-      ),
-    ),
+  it.effect('sit on their side in a row', () =>
+    Effect.gen(function* () {
+      const float = { width: 40, height: 20, ...red } as const;
+      const { boxes } = yield* drawnIn(page, (h) => [
+        h.view
+          .style({ flexDirection: 'row', height: 60 })
+          .children(h.view.style({ float: 'right', ...float })),
+        h.view
+          .style({ flexDirection: 'row-reverse', height: 60 })
+          .children(h.view.style({ float: 'left', ...float })),
+      ]);
+      assert.deepStrictEqual(boxes, ['120 0 40 20', '0 0 40 20']);
+    }),
   );
 
-  it.effect('circle, ellipse and polygon shapes', () =>
-    matchesFixture('float-shapes', (h) =>
-      h.document.props(fixed).children(
-        largePage(h).children(
-          h.view.style({
-            float: 'left',
-            width: 100,
-            height: 100,
-            borderRadius: 50,
-            backgroundColor: 'tomato',
-            shapeOutside: 'circle(50%)',
-          }),
-          h.text.style({ fontSize: 10 }).children(loremTimes(2)),
-          h.view.style({
-            float: 'right',
-            width: 120,
-            height: 80,
-            backgroundColor: 'teal',
-            shapeOutside: 'ellipse(closest-side farthest-side at 60% center)',
-          }),
-          h.text.style({ fontSize: 10 }).children(loremTimes(2)),
-          h.view.style({
-            float: 'left',
-            width: 90,
-            height: 90,
-            backgroundColor: 'gold',
-            shapeOutside: 'polygon(0 0, 100% 0, 0 100%)',
-          }),
-          h.text.style({ fontSize: 10 }).children(lorem),
-        ),
-      ),
-    ),
-  );
-
-  it.effect('rounded parents grown by clearance, and percentage radii from the first layout', () =>
-    matchesFixture('float-radii', (h) =>
-      h.document.props(fixed).children(
-        largePage(h).children(
-          h.view
-            .style({ width: 300, borderRadius: 100, backgroundColor: 'teal' })
-            .children(
-              h.view.style({ float: 'left', width: 40, height: 80, backgroundColor: 'tomato' }),
-              h.view.style({ clear: 'both', height: 20, backgroundColor: 'gold' }),
-            ),
-          h.view
-            .style({
-              width: 300,
-              marginTop: 10,
-              borderRadius: '50%',
-              backgroundColor: 'ivory',
-              padding: 4,
-            })
-            .children(
-              h.view.style({ float: 'left', width: 60, height: 60, backgroundColor: 'tomato' }),
-              h.text.style({ fontSize: 9 }).children(lorem),
-            ),
-        ),
-      ),
-    ),
-  );
-
-  it.effect('floats inside padded and narrow views, with an inset shape', () =>
-    matchesFixture('float-nested', (h) =>
-      h.document.props(fixed).children(
-        largePage(h).children(
-          h.view.style({ padding: 15, backgroundColor: 'ivory', marginTop: 10 }).children(
-            h.view.style({
-              float: 'right',
-              width: 40,
-              height: 40,
-              backgroundColor: 'tomato',
-              shapeOutside: 'inset(5 10 5pt 1in)',
-            }),
-            h.text.style({ fontSize: 9 }).children(lorem),
+  it.effect('keep text out from under them in a padded view', () =>
+    Effect.gen(function* () {
+      const { text } = yield* drawnIn(page, (h) => [
+        h.view
+          .style({ padding: 10 })
+          .children(
+            h.view.style({ float: 'left', width: 60, height: 10 }),
+            h.text.children(words(6)),
           ),
-          h.view
-            .style({ flexDirection: 'row', height: 120 })
-            .children(
-              h.view
-                .style({ width: 150 })
-                .children(
-                  h.view.style({ float: 'left', width: 30, height: 30, backgroundColor: 'teal' }),
-                  h.text.style({ fontSize: 9 }).children(lorem),
-                ),
-            ),
-        ),
-      ),
-    ),
+      ]);
+      assert.deepStrictEqual(
+        text.map(([left]) => left),
+        [90, 30],
+      );
+    }),
+  );
+
+  it.effect('are cleared by the boxes after them on their side', () =>
+    Effect.gen(function* () {
+      const { boxes } = yield* drawnIn(page, (h) => [
+        h.view.style({ float: 'left', width: 40, height: 30, marginBottom: 4 }),
+        h.view.style({ float: 'right', width: 40, height: 60 }),
+        h.view.style({ clear: 'left', height: 10, ...red }),
+        h.view.style({ clear: 'both', height: 10, ...red }),
+      ]);
+      assert.deepStrictEqual(boxes, ['20 54 160 10', '20 80 160 10']);
+    }),
+  );
+
+  it.effect.each(['circle(50%)', 'ellipse(50% 50%)', 'polygon(0 0, 100% 0, 0 100%)'])(
+    'let text follow the shape %s',
+    (shapeOutside) =>
+      Effect.gen(function* () {
+        const { text } = yield* drawnIn(page, (h) => [
+          h.view.style({ float: 'left', width: 80, height: 80, shapeOutside }),
+          h.text.children(words(60)),
+        ]);
+        const lefts = text.map(([left]) => left);
+        assert.isAbove(new Set(lefts).size, 3);
+        assert.isAtMost(Math.max(...lefts), 100);
+        assert.strictEqual(lefts.at(-1), 20);
+      }),
+  );
+
+  it.effect('push what comes after a text down as the text grows beside them', () =>
+    Effect.gen(function* () {
+      const { boxes } = yield* drawnIn(page, (h) => [
+        h.view.style({ float: 'left', width: 130, height: 40 }),
+        h.text.children(words(4)),
+        h.view.style({ height: 10, ...red }),
+      ]);
+      assert.deepStrictEqual(boxes, ['20 60 160 10']);
+    }),
   );
 });
 

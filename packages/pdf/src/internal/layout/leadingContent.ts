@@ -1,12 +1,13 @@
 import * as Effect from 'effect/Effect';
 
-import type { ResolvedStyle } from '../style/resolvedStyle.ts';
-import { linesHeight } from '../text/placeLines.ts';
+import { isSet, type ResolvedStyle } from '../style/resolvedStyle.ts';
 import { hasDynamic } from './dynamicContent.ts';
 import type { Flow, FlowView } from './flow.ts';
 import { layOutPage } from './layOutPage.ts';
+import { heightsRepeatedAfter } from './pageCut.ts';
 import type { Sheet } from './preparePage.ts';
 import { restyleView } from './restyle.ts';
+import { heightOf as textHeight } from './textParagraph.ts';
 
 const slack = 1;
 const tie = 0.01;
@@ -20,10 +21,6 @@ interface Cut {
 export interface Remaining {
   readonly page: FlowView;
   readonly rest: { readonly of: FlowView; readonly cut: Cut } | undefined;
-}
-
-function isUnset(value: number | string | undefined) {
-  return value === undefined || value === 'auto';
 }
 
 function isFixed({ placement }: Flow) {
@@ -43,7 +40,7 @@ function isRow({ flexDirection }: ResolvedStyle) {
 }
 
 function isPlainLength(length: number | string | undefined) {
-  return isUnset(length) || (typeof length === 'number' && length >= 0);
+  return !isSet(length) || (typeof length === 'number' && length >= 0);
 }
 
 function isPlainColumn(style: ResolvedStyle) {
@@ -65,7 +62,6 @@ function keepsItsHeight(style: ResolvedStyle, parent: ResolvedStyle) {
       style.aspectRatio,
       ...inColumn,
     ].every((value) => value === undefined) &&
-    style.display !== 'none' &&
     (float === undefined || float === 'none') &&
     (style.flexWrap === undefined || style.flexWrap === 'nowrap') &&
     (flexDirection === undefined || flexDirection === 'column' || flexDirection === 'row')
@@ -78,7 +74,7 @@ function stacks(node: Flow, parent: ResolvedStyle): boolean {
     return (
       isFixed(node) &&
       [style.top, style.height, style.minHeight, style.maxHeight].every(isPlainLength) &&
-      (isUnset(style.top) || isUnset(style.bottom))
+      (!isSet(style.top) || !isSet(style.bottom))
     );
   }
   return (
@@ -110,7 +106,7 @@ function canCutInside(node: Flow): node is FlowView {
 }
 
 function heightOf(node: Flow) {
-  return node._tag === 'Text' ? linesHeight(node.text.lines) : node.box.height;
+  return node._tag === 'Text' ? textHeight(node.text) : node.box.height;
 }
 
 function cutAfter(
@@ -160,6 +156,13 @@ function bottomOf(view: FlowView, { last, inside }: Cut): number {
   return child.box.top + height;
 }
 
+function heightOfAll(children: ReadonlyArray<Flow>) {
+  return children.reduce(
+    (total, child) => (isAbsolute(child) ? total : total + heightOf(child)),
+    0,
+  );
+}
+
 function joinRest(leading: FlowView, whole: FlowView, { last, inside }: Cut): FlowView {
   const laterLeading = leading.children.slice(last + 1).values();
   const children = whole.children.map((child, index) => {
@@ -172,7 +175,8 @@ function joinRest(leading: FlowView, whole: FlowView, { last, inside }: Cut): Fl
     }
     return isFixed(child) ? (laterLeading.next().value ?? child) : child;
   });
-  return { ...leading, children };
+  const height = leading.box.height + heightOfAll(children) - heightOfAll(leading.children);
+  return { ...leading, box: { ...leading.box, height }, children };
 }
 
 export function withRest(page: FlowView, rest: Remaining['rest']): FlowView {
@@ -200,21 +204,27 @@ function edgesOf(node: Flow): ReadonlyArray<number> {
   const { box, placement } = node;
   const bottom = box.top + box.height;
   const ahead = placement._tag === 'Flowing' ? placement.minPresenceAhead : 0;
-  const start = node._tag === 'Text' ? (node.text.lines[0]?.box.y ?? 0) : 0;
-  const lines = node._tag === 'Text' ? node.text.lines : [];
+  const { lines, top } = node._tag === 'Text' ? node.text : { lines: [], top: 0 };
   return [
     box.top,
     bottom,
     bottom + box.marginBottom + ahead,
-    ...lines.map((line) => box.top + line.box.y - start + line.box.height),
+    ...lines.map((line) => box.top + line.box.y - top + line.box.height),
   ];
 }
 
-function splitsTheSameWhenRounded(view: FlowView, height: number, fullPageHeight: number): boolean {
+function splitsTheSameWhenRounded(
+  view: FlowView,
+  pageHeight: number,
+  wholePageHeight: number,
+): boolean {
+  const repeated = heightsRepeatedAfter(view.children, view.style, wholePageHeight);
   return view.children.every((child, index) => {
     if (isFixed(child)) {
       return true;
     }
+    const height = pageHeight - (repeated[index] ?? 0);
+    const fullPageHeight = wholePageHeight - (repeated[index] ?? 0);
     const { top, height: ownHeight } = child.box;
     if (
       Math.abs(ownHeight - fullPageHeight) < tie ||
@@ -227,7 +237,7 @@ function splitsTheSameWhenRounded(view: FlowView, height: number, fullPageHeight
     }
     return (
       view.children.slice(0, index).every(isAbsolute) &&
-      isUnset(child.style.height) &&
+      !isSet(child.style.height) &&
       isPlainColumn(child.style) &&
       splitsTheSameWhenRounded(child, height - top, fullPageHeight)
     );

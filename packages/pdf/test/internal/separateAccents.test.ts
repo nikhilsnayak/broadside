@@ -2,7 +2,7 @@ import type { Font } from '@broadside/pdf/internal/font/font';
 import { helvetica } from '@broadside/pdf/internal/font/standardFont';
 import { styledFragments } from '@broadside/pdf/internal/text/fragments';
 import { itemize } from '@broadside/pdf/internal/text/itemize';
-import { layoutText } from '@broadside/pdf/internal/text/layoutText';
+import { layoutText, shapeText } from '@broadside/pdf/internal/text/layoutText';
 import { assert, describe, it } from '@effect/vitest';
 
 function fontDrawing(shape: (text: string) => string): Font {
@@ -67,13 +67,18 @@ function drawnLines(
   hyphenationCallback?: (word: string) => ReadonlyArray<string>,
 ): ReadonlyArray<string> {
   return layoutText(
-    fragmentsOf(text, font),
-    { width: 75, height: Infinity, maxLines: undefined, truncate: false, exclusions: [] },
-    {
+    shapeText(fragmentsOf(text, font), {
       hyphenate: (word) => [word],
       hyphens: undefined,
       hyphenationCallback,
       hyphenationPenalty: undefined,
+    }),
+    {
+      width: 75,
+      height: Infinity,
+      maxLines: undefined,
+      truncate: false,
+      exclusions: [],
     },
   ).map(({ runs }) =>
     String.fromCodePoint(

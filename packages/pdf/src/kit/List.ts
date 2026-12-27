@@ -50,8 +50,8 @@ export interface ListProps<Item> {
  *   text: numbers past 9 need more than the default.
  * - A string item is kept whole, on one page with its marker, so one longer
  *   than a page loses what doesn't fit: pass it as an `h.text` instead.
- * - Any other item can split, which can leave its marker alone at the bottom
- *   of a page: set `wrap: false` on the list to keep all of it together.
+ * - Any other item can split between pages: set `wrap: false` on the list to
+ *   keep all of it together.
  *
  * **Example** (Steps)
  *

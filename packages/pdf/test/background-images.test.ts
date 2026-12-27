@@ -3,6 +3,7 @@ import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 
 import { AssetsLayer, imageUrl, img, MissingAssetsLayer } from './utils/assets.ts';
+import { pageCount } from './utils/read.ts';
 import {
   dies,
   fixed,
@@ -54,28 +55,21 @@ describe("react-pdf 4.9.2's image backgrounds", () => {
       ),
     ).pipe(Effect.provide(AssetsLayer)),
   );
-
-  it.effect('draw the whole image in each page piece', () =>
-    matchesFixture('background-pages', (h) =>
-      h.document.props(fixed).children(
-        smallPage(h).children(
-          bg(h, 'rgb8.png', { padding: 5, borderWidth: 1 }).children(
-            ...Array.from({ length: 30 }, (_, i) => h.text.children(`line ${i}`)),
-          ),
-          bg(h, 'gray8.png', {
-            height: 40,
-            position: 'absolute',
-            bottom: 0,
-            left: 20,
-            right: 20,
-          }).children(h.text.props({ fixed: true }).children('footer')),
-        ),
-      ),
-    ).pipe(Effect.provide(AssetsLayer)),
-  );
 });
 
 describe('image backgrounds', () => {
+  it.effect('draw the whole image in each page piece', () =>
+    Effect.gen(function* () {
+      const pdf = yield* renderInSmallPage((h) =>
+        bg(h, 'rgb8.png', { padding: 5, borderWidth: 1 }).children(
+          ...Array.from({ length: 30 }, (_, index) => h.text.children(`line ${index}`)),
+        ),
+      );
+      assert.strictEqual(pageCount(pdf), 2);
+      assert.strictEqual(pdf.match(/^\/I\d+ Do$/gmu)?.length, 2);
+    }).pipe(Effect.provide(AssetsLayer)),
+  );
+
   it.effect('fail the render when their image fails to load', () =>
     Effect.gen(function* () {
       const error = yield* render((h) =>

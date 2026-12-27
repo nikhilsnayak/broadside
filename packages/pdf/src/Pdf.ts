@@ -97,8 +97,8 @@ export type Length = number | string;
  * `rad`), `translate`, `translateX`, `translateY`, `skew`, `skewX`, `skewY`
  * and `matrix`, applied about `transformOrigin`, the center by default.
  *
- * `float: "left"` or `"right"` takes a box out of the flow, to its parent's
- * left or right edge. A `text` after a float among its siblings flows around
+ * `float: "left"` or `"right"` takes a box out of the flow, to the left or
+ * right edge inside its parent's padding. A `text` after a float among its siblings flows around
  * every float among them, including later ones. `shapeOutside` sets the
  * shape they flow around instead of its box: `circle()`, `ellipse()`,
  * `polygon()` or `inset()`, as in CSS; any other value is ignored. `clear`
@@ -584,7 +584,8 @@ export type PageNumbers =
  *
  * `fixed` repeats the element on every page its page element makes, and
  * can't be set with the other three. `break` starts the element on a new
- * page. `wrap: false` keeps it whole, moving it to the next page when it
+ * page; inside another element, only when that one doesn't fit on its page.
+ * `wrap: false` keeps it whole, moving it to the next page when it
  * doesn't fit. With `minPresenceAhead`, an element can move to the next page
  * when fewer than that many points are left below it, so a heading isn't left
  * alone at the end of a page. The prop doesn't move it when it has later

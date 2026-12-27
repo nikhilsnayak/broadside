@@ -1,7 +1,7 @@
 import type { Font } from '@broadside/pdf/internal/font/font';
 import { helvetica } from '@broadside/pdf/internal/font/standardFont';
 import { styledFragments } from '@broadside/pdf/internal/text/fragments';
-import { layoutText } from '@broadside/pdf/internal/text/layoutText';
+import { layoutText, shapeText } from '@broadside/pdf/internal/text/layoutText';
 import { assert, describe, it } from '@effect/vitest';
 
 const arrowFont: Font = {
@@ -30,13 +30,18 @@ describe('characters above U+FFFF', () => {
       undefined,
     );
     const lines = layoutText(
-      fragments,
-      { width: 34, height: Infinity, maxLines: undefined, truncate: false, exclusions: [] },
-      {
+      shapeText(fragments, {
         hyphenate: (word) => [word],
         hyphens: undefined,
         hyphenationCallback: undefined,
         hyphenationPenalty: undefined,
+      }),
+      {
+        width: 34,
+        height: Infinity,
+        maxLines: undefined,
+        truncate: false,
+        exclusions: [],
       },
     ).map(({ string, runs }) => ({
       string,

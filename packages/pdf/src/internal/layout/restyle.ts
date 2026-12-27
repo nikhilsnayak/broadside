@@ -1,35 +1,57 @@
-import type { Flow, FlowView } from './flow.ts';
+import type { Flow, FlowText, FlowView } from './flow.ts';
 import type { Styled, StyledView } from './styled.ts';
+import { paragraphLeft } from './textParagraph.ts';
 
-function restyledFrame({ style, meta, placement, box, corners }: Flow) {
-  return { style, meta, placement, previous: { box, corners } };
-}
+export type Clearing = 'beforeFloats' | 'belowFloats';
 
-export function restyleView(flow: FlowView): StyledView {
+export type Restyling = 'fresh' | Clearing;
+
+function restyledFrame(
+  { style, meta, placement, corners, clearance, pinned }: Flow,
+  restyling: Restyling,
+) {
   return {
-    _tag: 'View',
-    ...restyledFrame(flow),
-    dynamic: flow.dynamic,
-    background: flow.background,
-    children: flow.children.map(restyle),
+    style,
+    meta,
+    placement,
+    corners,
+    clearance: restyling === 'belowFloats' ? clearance : undefined,
+    pinned: restyling === 'fresh' ? undefined : pinned,
   };
 }
 
-function restyle(flow: Flow): Styled {
+function restyledText({ text, split }: FlowText, restyling: Restyling) {
+  return restyling === 'fresh' && text.besideFloats && split !== 'ended'
+    ? { paragraph: split === 'rest' ? paragraphLeft(text) : text.paragraph, typeset: undefined }
+    : { paragraph: text.paragraph, typeset: text };
+}
+
+export function restyleView(flow: FlowView, restyling: Restyling = 'fresh'): StyledView {
+  return {
+    _tag: 'View',
+    ...restyledFrame(flow, restyling),
+    dynamic: flow.dynamic,
+    background: flow.background,
+    split: flow.split,
+    children: flow.children.map((child) => restyle(child, restyling)),
+  };
+}
+
+function restyle(flow: Flow, restyling: Restyling): Styled {
   switch (flow._tag) {
     case 'View':
-      return restyleView(flow);
+      return restyleView(flow, restyling);
     case 'Image':
-      return { _tag: 'Image', ...restyledFrame(flow), image: flow.image };
+      return { _tag: 'Image', ...restyledFrame(flow, restyling), image: flow.image };
     case 'Text':
       return {
         _tag: 'Text',
-        ...restyledFrame(flow),
+        ...restyledFrame(flow, restyling),
         dynamic: flow.dynamic,
         lineBreaks: flow.lineBreaks,
-        paragraph: flow.text.paragraph,
-        typeset: { lines: flow.text.lines, alignOffset: flow.text.alignOffset },
+        ...restyledText(flow, restyling),
         split: flow.split,
+        besideFloats: flow.besideFloats,
       };
   }
 }

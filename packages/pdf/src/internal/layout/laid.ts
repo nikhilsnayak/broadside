@@ -21,7 +21,7 @@ export interface LaidView extends Frame {
 export interface LaidText extends Frame {
   readonly _tag: 'Text';
   readonly lines: ReadonlyArray<TextLine>;
-  readonly alignOffset: number;
+  readonly linesStart: Point;
   readonly bookmarks: ReadonlyArray<OutlineEntry>;
 }
 

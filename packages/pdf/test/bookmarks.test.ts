@@ -147,6 +147,26 @@ describe('bookmarks', () => {
     }),
   );
 
+  it.effect('follow the document when floats and zIndex change what is drawn first', () =>
+    Effect.gen(function* () {
+      const pdf = yield* render((h) =>
+        h.document.children(
+          smallPage(h).children(
+            h.view
+              .style({ float: 'left', width: 20, height: 20, zIndex: 1 })
+              .props({ bookmark: { title: 'One' } }),
+            h.text.props({ bookmark: { title: 'Two' } }).children('two'),
+            h.view.props({ bookmark: { title: 'Three' } }),
+          ),
+        ),
+      );
+      assert.deepStrictEqual(
+        outline(pdf).map(({ title }) => title),
+        ['One', 'Two', 'Three'],
+      );
+    }),
+  );
+
   it.effect('nest render output under the bookmark around it', () =>
     Effect.gen(function* () {
       const pdf = yield* render((h) =>

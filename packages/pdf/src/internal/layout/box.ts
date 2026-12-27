@@ -32,18 +32,6 @@ export interface Corners {
   readonly bottomLeft: number | string | undefined;
 }
 
-export type Spacing = Pick<
-  Box,
-  | 'paddingTop'
-  | 'paddingRight'
-  | 'paddingBottom'
-  | 'paddingLeft'
-  | 'marginTop'
-  | 'marginRight'
-  | 'marginBottom'
-  | 'marginLeft'
->;
-
 export interface Radii {
   readonly topLeft: number;
   readonly topRight: number;
@@ -51,6 +39,25 @@ export interface Radii {
   readonly bottomLeft: number;
 }
 
-export function contentWidth({ width, paddingRight, paddingLeft }: Box) {
-  return width - paddingRight - paddingLeft;
+export function contentArea(box: Box) {
+  const left = box.borderLeftWidth + box.paddingLeft;
+  const top = box.borderTopWidth + box.paddingTop;
+  return {
+    left,
+    top,
+    width: box.width - left - box.paddingRight - box.borderRightWidth,
+    height: box.height - top - box.paddingBottom - box.borderBottomWidth,
+  };
+}
+
+export interface Clearance {
+  readonly marginTop: number;
+  readonly extra: number;
+  readonly missing: number;
+  readonly push: 'first' | 'beyondParent' | 'gaveUp';
+}
+
+export interface Pin {
+  readonly top: number;
+  readonly height: number | undefined;
 }

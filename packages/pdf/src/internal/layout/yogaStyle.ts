@@ -9,7 +9,6 @@ import {
   Wrap,
   PositionType,
   type Node as YogaNode,
-  Display,
   Overflow,
   Gutter,
 } from '#yoga';
@@ -164,7 +163,6 @@ export function applyStyle(node: YogaNode, style: ResolvedStyle) {
   setSpacing(node, style);
   setPosition(node, style);
   setBorders(node, style);
-  node.setDisplay(style.display === 'none' ? Display.None : Display.Flex);
   node.setOverflow(style.overflow === 'hidden' ? Overflow.Hidden : Overflow.Visible);
   if (style.aspectRatio !== undefined) {
     node.setAspectRatio(style.aspectRatio);

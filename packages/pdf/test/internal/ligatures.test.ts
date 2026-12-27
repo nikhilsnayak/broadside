@@ -1,7 +1,7 @@
 import type { Font } from '@broadside/pdf/internal/font/font';
 import { helvetica } from '@broadside/pdf/internal/font/standardFont';
 import { styledFragments } from '@broadside/pdf/internal/text/fragments';
-import { layoutText } from '@broadside/pdf/internal/text/layoutText';
+import { layoutText, shapeText } from '@broadside/pdf/internal/text/layoutText';
 import { assert, describe, it } from '@effect/vitest';
 
 const ligatureFont: Font = {
@@ -38,13 +38,18 @@ function drawnLines(words: ReadonlyArray<ReadonlyArray<string>>, width: number) 
     undefined,
   );
   return layoutText(
-    fragments,
-    { width, height: Infinity, maxLines: undefined, truncate: false, exclusions: [] },
-    {
+    shapeText(fragments, {
       hyphenate: (word) => syllablesOf.get(word) ?? [word],
       hyphens: undefined,
       hyphenationCallback: undefined,
       hyphenationPenalty: undefined,
+    }),
+    {
+      width,
+      height: Infinity,
+      maxLines: undefined,
+      truncate: false,
+      exclusions: [],
     },
   ).map(({ runs }) =>
     String.fromCodePoint(

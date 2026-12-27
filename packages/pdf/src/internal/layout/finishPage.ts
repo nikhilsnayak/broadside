@@ -1,28 +1,16 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
 // - react-pdf: packages/layout/src/node/getOrigin.ts, packages/layout/src/steps/resolveOrigins.ts,
-//   packages/layout/src/steps/resolveZIndex.ts, packages/render/src/operations/clipNode.ts,
+//   packages/render/src/operations/clipNode.ts,
 //   packages/render/src/primitives/renderBorders.ts
 
 import type { ResolvedStyle } from '../style/resolvedStyle.ts';
 import { fixedPercent, numberOrZero } from '../style/units.ts';
-import type { Box, Corners, Point, Radii } from './box.ts';
-import type { Flow, FlowView } from './flow.ts';
+import { alignFactor } from '../text/finishLines.ts';
+import { type Box, contentArea, type Corners, type Point, type Radii } from './box.ts';
+import type { Flow, FlowText, FlowView } from './flow.ts';
 import type { Laid, LaidPage, LaidView } from './laid.ts';
 
-function zIndexOrder(a: Laid, b: Laid) {
-  const za = a.style.zIndex;
-  const zb = b.style.zIndex;
-  if (!za && !zb) {
-    return 0;
-  }
-  if (!za) {
-    return 1;
-  }
-  if (!zb) {
-    return -1;
-  }
-  return zb - za;
-}
+const rounding = 0.01;
 
 function originOffset(axis: 'X' | 'Y', style: ResolvedStyle, size: number) {
   const offset = fixedPercent(style[`transformOrigin${axis}`] ?? '50%', size);
@@ -59,7 +47,20 @@ function finishView(flow: FlowView): LaidView {
     _tag: 'View',
     ...laidFrame(flow),
     background: flow.background,
-    children: flow.children.map(finishNode).toSorted(zIndexOrder),
+    children: flow.children.map(finishNode),
+  };
+}
+
+function linesStart({
+  box,
+  style,
+  text: { limit, top: linesTop, width: linesWidth },
+}: FlowText): Point {
+  const { left, top, width: contentWidth } = contentArea(box);
+  const width = Math.abs(contentWidth - linesWidth) < rounding ? linesWidth : contentWidth;
+  return {
+    left: box.left + left - (limit - width) * alignFactor(style.textAlign),
+    top: box.top + top - linesTop,
   };
 }
 
@@ -74,7 +75,7 @@ function finishNode(flow: Flow): Laid {
         _tag: 'Text',
         ...laidFrame(flow),
         lines: flow.text.lines,
-        alignOffset: flow.text.alignOffset,
+        linesStart: linesStart(flow),
         bookmarks: flow.text.paragraph.bookmarks,
       };
   }

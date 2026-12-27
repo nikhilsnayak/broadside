@@ -28,10 +28,14 @@ function drawBackgroundColor(ctx: Canvas, { style, box, radii }: Laid) {
   ctx.restore();
 }
 
+function zIndexOf({ style }: Laid) {
+  return style.zIndex ?? 0;
+}
+
 function drawChildren(ctx: Canvas, { box }: Laid, children: ReadonlyArray<Laid>) {
   ctx.save();
   ctx.translate(box.left, box.top);
-  for (const child of children) {
+  for (const child of children.toSorted((a, b) => zIndexOf(a) - zIndexOf(b))) {
     drawNode(ctx, child);
   }
   ctx.restore();

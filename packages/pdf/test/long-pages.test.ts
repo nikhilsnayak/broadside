@@ -48,6 +48,21 @@ describe('laying out only what the next page needs', () => {
     }),
   );
 
+  it.effect('flows text around floats as a page laid out whole', () =>
+    drawsAsLaidOutWhole((h) =>
+      Array.from({ length: 12 }, (_, index) => [
+        h.view
+          .style({ padding: index % 4 })
+          .children(
+            h.view.style({ float: 'left', width: 40, height: 30 + index * 5 }),
+            h.text.children(loremTimes(2)),
+          ),
+        h.view.style({ float: 'right', width: 50, height: 60 }),
+        h.text.children(loremTimes(1)),
+      ]).flat(),
+    ),
+  );
+
   it.effect('reads the content after a page to break it', () =>
     Effect.gen(function* () {
       yield* drawsAsLaidOutWhole((h) =>
@@ -97,7 +112,7 @@ describe('laying out only what the next page needs', () => {
         );
       const shrunk: ReadonlyArray<readonly [Pdf.Style, string]> = [
         [{ minHeight: 118, height: 27 }, '0 24.864241 160 17.30438'],
-        [{ height: '50%' }, '0 167.778687 160 14.626459'],
+        [{ height: '50%' }, '0 229.41806 160 20'],
         [{ rowGap: '3%' }, '0 66.419861 160 19.589149'],
       ];
       for (const [last, box] of shrunk) {

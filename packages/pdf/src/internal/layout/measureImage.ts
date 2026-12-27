@@ -1,22 +1,21 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
 // - react-pdf: packages/layout/src/image/measureImage.ts
 
-import { type MeasureFunction, MeasureMode } from '#yoga';
+import { Edge, type MeasureFunction, MeasureMode } from '#yoga';
 
 import type { BuiltImage } from './built.ts';
-import { spacing } from './computedBox.ts';
 
 const safetyHeight = 10;
 
-export function measureImage(built: BuiltImage, pageArea: number): MeasureFunction {
+export function measureImage(
+  { yogaNode, node: { image, clearance } }: BuiltImage,
+  pageArea: number,
+): MeasureFunction {
   return (...constraints) => {
     const [width, widthMode, height, heightMode] = constraints;
-    const ratio = built.node.image.width / built.node.image.height;
-    const area =
-      pageArea -
-      spacing(built, 'margin', 'Top') -
-      spacing(built, 'margin', 'Bottom') -
-      safetyHeight;
+    const ratio = image.width / image.height;
+    const margins = yogaNode.getComputedMargin(Edge.Top) + yogaNode.getComputedMargin(Edge.Bottom);
+    const area = pageArea - margins + (clearance?.extra ?? 0) - safetyHeight;
     if (widthMode === MeasureMode.Exactly && heightMode === MeasureMode.Undefined) {
       return { width, height: Math.min(area, width / ratio) };
     }

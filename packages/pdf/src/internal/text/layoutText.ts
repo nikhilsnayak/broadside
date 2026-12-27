@@ -3,8 +3,10 @@
 
 import type { TextProps } from '../../Pdf.ts';
 import type { Fragment, TextLine } from './attributedString.ts';
+import { breakNodes } from './breakNodes.ts';
 import { finishLines } from './finishLines.ts';
 import { itemize } from './itemize.ts';
+import type { BreakableText } from './linebreak.ts';
 import { type Container, placeLines } from './placeLines.ts';
 import { shape } from './shape.ts';
 import { type HyphenationOptions, splitSyllables } from './syllables.ts';
@@ -30,14 +32,26 @@ function splitParagraphs(
   return paragraph.length === 0 ? paragraphs : [...paragraphs, paragraph];
 }
 
-export function layoutText(
+export function shapeText(
   fragments: ReadonlyArray<Fragment>,
-  container: Container,
   options: Options,
-): ReadonlyArray<TextLine> {
-  const paragraphs = splitParagraphs(fragments).map((paragraph) => {
+): ReadonlyArray<BreakableText> {
+  return splitParagraphs(fragments).map((paragraph) => {
     const { items, syllables } = splitSyllables(itemize(paragraph), options);
-    return { ...shape(items), syllables };
+    const text = shape(items);
+    const isJustified = text.runs[0]?.attributes.align === 'justify';
+    const penalty = options.hyphenationPenalty || (isJustified ? 100 : 600);
+    return {
+      ...text,
+      nodes: breakNodes(text, syllables, penalty),
+      indent: text.runs[0]?.attributes.indent ?? 0,
+    };
   });
-  return placeLines(paragraphs, container, options.hyphenationPenalty).flatMap(finishLines);
+}
+
+export function layoutText(
+  paragraphs: ReadonlyArray<BreakableText>,
+  container: Container,
+): ReadonlyArray<TextLine> {
+  return placeLines(paragraphs, container).flatMap(finishLines);
 }

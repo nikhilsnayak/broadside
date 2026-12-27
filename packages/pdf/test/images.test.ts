@@ -33,7 +33,7 @@ const fits = ['fill', 'contain', 'cover', 'none', 'scale-down'] as const;
 const box = { width: 60, height: 40, margin: 4, backgroundColor: '#eee' };
 
 function row(h: Pdf.H<never>) {
-  return h.view.style({ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start' });
+  return h.view.style({ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' });
 }
 
 const adam7 = [
@@ -144,8 +144,6 @@ describe("react-pdf 4.9.2's images", () => {
             h.image.props({ src: imageUrl('rgba8.png'), debug: true, id: 'pic' }).style({
               ...box,
               padding: 5,
-              borderWidth: 2,
-              borderColor: 'red',
               opacity: 0.5,
             }),
             img(h, 'rgb8.png', { height: 30, margin: 4 }),
@@ -429,5 +427,18 @@ describe('transparent PNG colors', () => {
       const pdf = yield* renderImage(pngFile(header, chunks, [0, 0, 255]));
       assert.include(pdf, latin1(deflateSync(Uint8Array.from([0, 255]))));
     }),
+  );
+});
+
+describe('an image in its box', () => {
+  it.effect('sits inside its border', () =>
+    Effect.gen(function* () {
+      const pdf = yield* render((h) =>
+        h.document.children(
+          largePage(h).children(img(h, 'rgb8.png', { width: 40, height: 30, borderWidth: 5 })),
+        ),
+      );
+      assert.include(pdf, '\n30 0 0 -20 25 45 cm\n');
+    }).pipe(Effect.provide(AssetsLayer)),
   );
 });

@@ -22,8 +22,15 @@ export interface AttributedString {
   readonly runs: ReadonlyArray<Run.Run>;
 }
 
+export interface LineStart {
+  readonly paragraph: number;
+  readonly node: number;
+  readonly offset: number;
+}
+
 export interface PlacedLine extends AttributedString {
   readonly box: Rect;
+  readonly start: LineStart;
 }
 
 export interface DecorationLine {

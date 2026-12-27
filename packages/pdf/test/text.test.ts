@@ -2,6 +2,7 @@ import type { Pdf } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
 import * as Effect from 'effect/Effect';
 
+import { drawnIn, words } from './utils/drawn.ts';
 import { lorem } from './utils/lorem.ts';
 import { firstBookmarkTarget, glyphCodes } from './utils/read.ts';
 import {
@@ -161,22 +162,10 @@ describe("react-pdf 4.9.2's text", () => {
               ),
             h.view
               .style({ flexDirection: 'row', marginBottom: 10 })
-              .children(
-                h.text
-                  .style({ textAlign: 'center', backgroundColor: 'yellow', fontSize: 10 })
-                  .children(lorem),
-              ),
-            h.view
-              .style({ alignItems: 'center', marginBottom: 10 })
-              .children(
-                h.text
-                  .style({ textAlign: 'right', fontSize: 10 })
-                  .children('Short line\nand a longer second line'),
-              ),
+              .children(h.text.style({ backgroundColor: 'yellow', fontSize: 10 }).children(lorem)),
             h.text
               .style({
                 padding: 10,
-                border: '2 solid green',
                 borderRadius: 6,
                 backgroundColor: 'white',
                 fontSize: 10,
@@ -502,6 +491,42 @@ describe('text', () => {
       yield* throwing.pipe(Effect.exit, Effect.repeat({ times: 1000 }));
       const pdf = yield* draw((word) => [word]);
       assert.include(pdf, '%%EOF');
+    }),
+  );
+});
+
+describe('text in its box', () => {
+  it.effect('sits inside its border', () =>
+    Effect.gen(function* () {
+      const { text } = yield* drawnIn({ size: [200] }, (h) => [
+        h.text.style({ borderWidth: 5, padding: 3 }).children('word'),
+      ]);
+      assert.deepStrictEqual(text, [[28, 37]]);
+    }),
+  );
+
+  it.effect('is aligned to the edge of a box its lines fill', () =>
+    Effect.gen(function* () {
+      const { text } = yield* drawnIn({ size: [87] }, (h) => [
+        h.text.style({ textAlign: 'right', alignSelf: 'flex-start' }).children(words(3)),
+      ]);
+      assert.deepStrictEqual(text, [
+        [21, 29],
+        [45, 39],
+      ]);
+    }),
+  );
+
+  it.effect('keeps the lines its parent has no height for', () =>
+    Effect.gen(function* () {
+      const row = yield* drawnIn({ size: [200] }, (h) => [
+        h.view.style({ flexDirection: 'row', height: 15 }).children(h.text.children(words(20))),
+      ]);
+      const own = yield* drawnIn({ size: [200] }, (h) => [
+        h.text.style({ height: 25 }).children(words(30)),
+      ]);
+      assert.strictEqual(row.text.length, 4);
+      assert.strictEqual(own.text.length, 2);
     }),
   );
 });

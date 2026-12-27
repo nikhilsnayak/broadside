@@ -6,11 +6,11 @@ import * as Effect from 'effect/Effect';
 import type { PageNumbers } from '../../Pdf.ts';
 import type { Dynamic, Node, Phrase } from '../tree/nodes.ts';
 import type { Flow, FlowView } from './flow.ts';
-import { layOutAroundFloats, layOutPage } from './layOutPage.ts';
+import { layOutPage } from './layOutPage.ts';
 import type { Sheet } from './preparePage.ts';
 import { restyleView } from './restyle.ts';
 import type { Styled, StyledText, StyledView } from './styled.ts';
-import { styleNode, styleParagraph } from './styleNode.ts';
+import { styleNodes, styleParagraph } from './styleNode.ts';
 
 export interface DynamicCall {
   readonly dynamic: Dynamic;
@@ -75,7 +75,7 @@ const childrenOf = Effect.fnUntraced(function* <E>(
   const pageWidth = sheet.scope.container.width;
   const nodes = yield* resolver.nodes({ dynamic, page, pageWidth });
 
-  return nodes.map((node) => styleNode(sheet.scope, node, style));
+  return styleNodes(sheet.scope, nodes, style);
 });
 
 const resolveView = Effect.fnUntraced(function* <E>(place: Place<E>, node: StyledView) {
@@ -90,7 +90,11 @@ const resolveView = Effect.fnUntraced(function* <E>(place: Place<E>, node: Style
     concurrency: 1,
   });
 
-  return { ...node, dynamic: dynamic && { ...dynamic, nested }, children: resolved };
+  return {
+    ...node,
+    dynamic: dynamic && { ...dynamic, nested },
+    children: resolved,
+  };
 });
 
 function resolveNode<E>(place: Place<E>, node: Styled): Effect.Effect<Styled, E> {
@@ -112,11 +116,12 @@ export const resolveDynamicPage = Effect.fnUntraced(function* <E>(
     return flow;
   }
   const { sheet, page } = context;
-  const root = yield* resolveView({ ...context, nested: false }, restyleView(flow));
+  const styled = restyleView(flow, page._tag === 'Final' ? 'belowFloats' : 'fresh');
+  const root = yield* resolveView({ ...context, nested: false }, styled);
   if (page._tag === 'Final') {
     const height = sheet.height === undefined ? undefined : flow.box.height;
 
-    return yield* layOutAroundFloats(sheet, root, height);
+    return yield* layOutPage(sheet, root, height);
   }
   return yield* layOutPage(sheet, root, undefined);
 });

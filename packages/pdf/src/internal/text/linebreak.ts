@@ -3,12 +3,16 @@
 
 import * as AttributedString from './attributedString.ts';
 import { bestFit } from './bestFit.ts';
-import { type BreakNode, breakNodes } from './breakNodes.ts';
+import type { BreakNode } from './breakNodes.ts';
 import { knuthPlass } from './knuthPlass.ts';
-import type { Syllable } from './syllables.ts';
 
-export interface SyllabifiedText extends AttributedString.AttributedString {
-  readonly syllables: ReadonlyArray<Syllable>;
+export interface BreakableText extends AttributedString.AttributedString {
+  readonly nodes: ReadonlyArray<BreakNode>;
+  readonly indent: number;
+}
+
+export interface BrokenLine extends AttributedString.AttributedString {
+  readonly start: Omit<AttributedString.LineStart, 'paragraph'>;
 }
 
 const hyphen = 0x2d;
@@ -27,24 +31,45 @@ function breakPositions(nodes: ReadonlyArray<BreakNode>, lineLengths: ReadonlyAr
   return bestFit(nodes, lineLengths);
 }
 
+export function widestSyllable({ nodes }: BreakableText) {
+  return nodes.reduce(
+    (widest, node) => (node.type === 'box' ? Math.max(widest, node.width) : widest),
+    0,
+  );
+}
+
+export function textFrom(
+  paragraphs: ReadonlyArray<BreakableText>,
+  { paragraph, node: firstNode, offset }: AttributedString.LineStart,
+): ReadonlyArray<BreakableText> {
+  const [first, ...others] = paragraphs.slice(paragraph);
+  if (first === undefined || offset === 0) {
+    return paragraphs.slice(paragraph);
+  }
+  const rest = {
+    ...AttributedString.slice(offset, first.string.length, first),
+    nodes: first.nodes.slice(firstNode).map((node) => ({ ...node, end: node.end - offset })),
+    indent: 0,
+  };
+  return [rest, ...others];
+}
+
 export function breakLines(
-  { syllables, ...text }: SyllabifiedText,
+  { string, runs, nodes }: BreakableText,
   lineLengths: ReadonlyArray<number>,
-  hyphenationPenalty: number | undefined,
-): ReadonlyArray<AttributedString.AttributedString> {
-  const justified = text.runs[0]?.attributes.align === 'justify';
-  const nodes = breakNodes(text, syllables, hyphenationPenalty || (justified ? 100 : 600));
-  const lines: Array<AttributedString.AttributedString> = [];
-  let start = 0;
+): ReadonlyArray<BrokenLine> {
+  const text = { string, runs };
+  const lines: Array<BrokenLine> = [];
+  let start = { node: 0, offset: 0 };
   for (const position of breakPositions(nodes, lineLengths)) {
     const node = nodes[position];
     if (node === undefined || position === nodes.length - 1) {
       continue;
     }
-    const line = AttributedString.slice(start, node.end, text);
+    const line = { ...AttributedString.slice(start.offset, node.end, text), start };
     const isHyphenated = node.type === 'penalty' && node.width > 0;
     lines.push(isHyphenated ? AttributedString.append(hyphen, line) : line);
-    start = node.end;
+    start = { node: position + 1, offset: node.end };
   }
-  return [...lines, AttributedString.slice(start, text.string.length, text)];
+  return [...lines, { ...AttributedString.slice(start.offset, string.length, text), start }];
 }

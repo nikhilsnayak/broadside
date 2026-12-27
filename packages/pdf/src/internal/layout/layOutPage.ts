@@ -12,17 +12,21 @@ import type { MeasureFunction } from '#yoga';
 
 import type { ResolvedStyle } from '../style/resolvedStyle.ts';
 import { fixedPercent } from '../style/units.ts';
-import { type Box, contentWidth, type Corners } from './box.ts';
+import { type Box, contentArea, type Corners } from './box.ts';
 import { buildView } from './buildPage.ts';
 import type { Built, BuiltText, BuiltView } from './built.ts';
 import { boxOf } from './computedBox.ts';
 import { openNodes } from './engine.ts';
-import { floatSide, resolveFloats } from './floats.ts';
+import { hasClearance, hasFloats, isSettled, pinFloats, resolveFloats } from './floats.ts';
 import type { Flow, FlowText, FlowView } from './flow.ts';
 import type { Sheet } from './preparePage.ts';
-import { restyleView } from './restyle.ts';
+import { type Clearing, restyleView } from './restyle.ts';
 import type { StyledView } from './styled.ts';
-import { typeset } from './textParagraph.ts';
+import { heightLimit, typesetWithin } from './textParagraph.ts';
+
+const roundsToSettle = 10;
+const roundsToHold = 20;
+const maxRounds = 40;
 
 function cornersOf(style: ResolvedStyle, { width, height }: Box): Corners {
   const shorterSide = Math.min(width, height);
@@ -35,9 +39,18 @@ function cornersOf(style: ResolvedStyle, { width, height }: Box): Corners {
 }
 
 function flowFrame(built: Built) {
-  const { style, meta, placement, previous } = built.node;
-  const box = boxOf(built);
-  return { style, meta, placement, box, corners: previous?.corners ?? cornersOf(style, box) };
+  const { style, meta, placement, corners, clearance, pinned } = built.node;
+  const computed = boxOf(built.yogaNode);
+  const box = { ...computed, marginTop: clearance?.marginTop ?? computed.marginTop };
+  return {
+    style,
+    meta,
+    placement,
+    box,
+    corners: corners ?? cornersOf(style, box),
+    clearance,
+    pinned,
+  };
 }
 
 function flowView(built: BuiltView): FlowView {
@@ -46,6 +59,7 @@ function flowView(built: BuiltView): FlowView {
     ...flowFrame(built),
     dynamic: built.node.dynamic,
     background: built.node.background,
+    split: built.node.split,
     children: built.children.map(flowOf),
   };
 }
@@ -53,20 +67,17 @@ function flowView(built: BuiltView): FlowView {
 function flowText(built: BuiltText): FlowText {
   const { node, measured } = built;
   const frame = flowFrame(built);
-  const { box, style } = frame;
-  const lines =
-    measured.lines ??
-    typeset(style, node.paragraph, {
-      width: contentWidth(box),
-      height: box.height - box.paddingTop - box.paddingBottom,
-    });
+  const { width, height: offered } = contentArea(frame.box);
+  const height = heightLimit(frame.style, offered, () => frame.box.height - offered);
+  const lines = typesetWithin(node, measured.typeset, { width, height });
   return {
     _tag: 'Text',
     ...frame,
     dynamic: node.dynamic,
     lineBreaks: node.lineBreaks,
-    text: { paragraph: node.paragraph, lines, alignOffset: measured.alignOffset },
+    text: { ...lines, paragraph: node.paragraph },
     split: node.split,
+    besideFloats: node.besideFloats,
   };
 }
 
@@ -81,7 +92,7 @@ function flowOf(built: Built): Flow {
   }
 }
 
-export function layOutPage(
+function layOutOnce(
   { yoga, pageArea }: Sheet,
   root: StyledView,
   height: number | undefined,
@@ -104,27 +115,57 @@ export function layOutPage(
       page.yogaNode.calculateLayout(undefined, undefined);
       yield* measuring;
 
-      return resolveFloats(flowView(page));
+      return flowView(page);
     }),
     ({ free }) => Effect.sync(free),
   );
 }
 
-function hasFloat({ children }: FlowView): boolean {
-  return children.some(
-    (child) => floatSide(child.style) !== undefined || (child._tag === 'View' && hasFloat(child)),
-  );
-}
-
-export const layOutAroundFloats = Effect.fnUntraced(function* (
+export const layOutPage = Effect.fnUntraced(function* (
   sheet: Sheet,
   root: StyledView,
   height: number | undefined,
 ) {
-  const page = yield* layOutPage(sheet, root, height);
-
-  if (!hasFloat(page)) {
+  const page = yield* layOutOnce(sheet, root, height);
+  if (!hasFloats(page)) {
     return page;
   }
-  return yield* layOutPage(sheet, restyleView(page), height);
+  let clearing: Clearing = hasClearance(page.children) ? 'belowFloats' : 'beforeFloats';
+  let resolved = resolveFloats(page, 'mayShrink');
+  for (let round = 0; round < maxRounds; round += 1) {
+    const laid: FlowView = yield* layOutOnce(sheet, restyleView(resolved, clearing), height);
+    const shrinking = round < roundsToSettle ? 'mayShrink' : 'keepsHeight';
+    resolved = resolveFloats(round < roundsToHold ? laid : pinFloats(laid), shrinking);
+    if (isSettled(laid, resolved, clearing)) {
+      if (clearing === 'belowFloats' || !hasClearance(resolved.children)) {
+        return resolved;
+      }
+      clearing = 'belowFloats';
+      resolved = pinFloats(resolved);
+    }
+  }
+  return resolved;
 });
+
+const outerSpacing: ResolvedStyle = {
+  minWidth: undefined,
+  maxWidth: undefined,
+  marginTop: undefined,
+  marginRight: undefined,
+  marginBottom: undefined,
+  marginLeft: undefined,
+};
+
+export function layOutAlone(sheet: Sheet, view: FlowView): Effect.Effect<FlowView> {
+  const { box } = view;
+  const { paddingTop, paddingRight, paddingBottom, paddingLeft, width } = box;
+  const paddings = { paddingTop, paddingRight, paddingBottom, paddingLeft };
+  const style = { ...view.style, ...outerSpacing, ...paddings, width };
+  return layOutPage(sheet, restyleView({ ...view, style }), undefined).pipe(
+    Effect.map(({ box: { height }, children }) => ({
+      ...view,
+      box: { ...box, height: Math.min(box.height, height) },
+      children,
+    })),
+  );
+}

@@ -35,7 +35,7 @@ The references are react-pdf's `render` package and the parts of pdfkit it drive
 - Names are escaped as the PDF format asks, where pdfkit writes them as they are, so a font or family
   with any name makes a valid file.
 - Images are drawn as react-pdf's `renderImage` and pdfkit's `image()` draw them: clipped to the
-  box's rounded corners, sized by `objectFit`, and turned by a JPEG's EXIF orientation. pdfkit
+  box's rounded corners, inside its border, sized by `objectFit`, and turned by a JPEG's EXIF orientation. pdfkit
   writes an image's objects when it is first embedded, before the opacity state set for it, and
   names it in the page's resources after that state; the canvas records both, so the writer keeps
   both orders.
@@ -55,11 +55,12 @@ The references are react-pdf's `render` package and the parts of pdfkit it drive
 ## Evidence
 
 With `compress` off, the output matches react-pdf 4.9.2's byte for byte for the same document,
-given a fixed `creationDate` and an explicit `creator` and `producer`. The expected bytes come from
+given a fixed `creationDate` and an explicit `creator` and `producer`, except where the
+[layout](layout.md) differs on purpose, as for floats. Those parts have tests of their own. The expected bytes come from
 react-pdf run in a scratch project whose `toBuffer` is patched to render with compression off,
 since its public API always compresses. The tests keep them as goldens, as email's tests keep
-react-email's HTML: every document, of the writer, layout, drawing or text, as the PDF file
-react-pdf wrote, in `packages/pdf/test/fixtures`.
+react-email's HTML: each document they compare, as the PDF file react-pdf wrote, in
+`packages/pdf/test/fixtures`.
 
 pdfkit compresses the pixels it rewrites, to split off a PNG's transparency or undo its
 interlacing, even with compression off, and so does the port. Those streams are compared
@@ -71,8 +72,8 @@ run: `RP_FIX_LEFT` writes a bookmark's `left` as given, `RP_SHARE_INLINE` embeds
 text once, shared with block images, and `RP_FIX_TRANSPARENT_COLOR` reads a gray or RGB PNG's
 transparent color as 16-bit samples and keeps palette color 255 opaque.
 
-With compression on, the PDF examples match the published react-pdf's output byte for byte in
-Node, whose `CompressionStream` is zlib, as pdfkit's compressor is:
+With compression on, the PDF examples, but for four whose layout differs on purpose, match the
+published react-pdf's output byte for byte in Node, whose `CompressionStream` is zlib, as pdfkit's compressor is:
 [Examples](../engineering/examples.md).
 
 ## Differences from react-pdf

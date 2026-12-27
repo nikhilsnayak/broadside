@@ -173,13 +173,9 @@ function drawDecorations(ctx: Canvas, { box, decorationLines }: TextLine) {
   ctx.restore();
 }
 
-export function drawText(ctx: Canvas, { box, lines, alignOffset }: LaidText) {
-  const firstLineY = lines[0]?.box.y ?? 0;
+export function drawText(ctx: Canvas, { lines, linesStart }: LaidText) {
   ctx.save();
-  ctx.translate(
-    box.left + (box.paddingLeft || 0) - alignOffset,
-    box.top + (box.paddingTop || 0) - firstLineY,
-  );
+  ctx.translate(linesStart.left, linesStart.top);
   for (const line of lines) {
     drawRuns(ctx, line);
     drawDecorations(ctx, line);

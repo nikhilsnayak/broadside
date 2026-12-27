@@ -48,7 +48,7 @@ export function pointsOf(container: Container, value: string): number | string {
 const percentPattern = /(-?\d+\.?\d*)%/u;
 
 export function percent(value: unknown): number | undefined {
-  const match = percentPattern.exec(String(value));
+  const match = typeof value === 'string' ? percentPattern.exec(value) : null;
   return match === null ? undefined : Number.parseFloat(match[1] ?? '');
 }
 

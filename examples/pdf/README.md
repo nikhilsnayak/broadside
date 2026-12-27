@@ -1,7 +1,8 @@
 # PDF examples
 
 PDF documents written with `@broadside/pdf`, each beside its twin written with react-pdf. Both
-render the same bytes, and `parity.test.ts` checks it.
+render the same bytes, and `parity.test.ts` checks it, except for `invoice`, `resume`, `page-wrap` and
+`watermark`: [Examples](../../docs/engineering/examples.md) says why.
 
 All but `invoice`, `fonts` and the kit's `table`, `list` and `watermark` are ports of react-pdf's own examples, with standard fonts in place of custom
 ones and generated images in [`shared/images`](shared/images).

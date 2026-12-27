@@ -1,8 +1,8 @@
 import type { LoadedImage } from '../image/loadedImage.ts';
 import type { ResolvedStyle } from '../style/resolvedStyle.ts';
 import type { Dynamic, LineBreaks, NodeMeta, Placement } from '../tree/nodes.ts';
-import type { Box, Corners } from './box.ts';
-import type { Typeset } from './textParagraph.ts';
+import type { Box, Clearance, Corners, Pin } from './box.ts';
+import type { TextSplit, Typeset } from './textParagraph.ts';
 
 interface Frame {
   readonly style: ResolvedStyle;
@@ -10,12 +10,15 @@ interface Frame {
   readonly placement: Placement;
   readonly box: Box;
   readonly corners: Corners;
+  readonly clearance: Clearance | undefined;
+  readonly pinned: Pin | undefined;
 }
 
 export interface FlowView extends Frame {
   readonly _tag: 'View';
   readonly dynamic: Dynamic | undefined;
   readonly background: LoadedImage | undefined;
+  readonly split: boolean;
   readonly children: ReadonlyArray<Flow>;
 }
 
@@ -24,7 +27,8 @@ export interface FlowText extends Frame {
   readonly dynamic: Dynamic | undefined;
   readonly lineBreaks: LineBreaks;
   readonly text: Typeset;
-  readonly split: boolean;
+  readonly split: TextSplit;
+  readonly besideFloats: boolean;
 }
 
 interface FlowImage extends Frame {
@@ -33,3 +37,19 @@ interface FlowImage extends Frame {
 }
 
 export type Flow = FlowView | FlowText | FlowImage;
+
+export function isRowStyle({ flexDirection }: ResolvedStyle) {
+  return flexDirection === 'row' || flexDirection === 'row-reverse';
+}
+
+export function isInFlow({ style }: Pick<Flow, 'style'>) {
+  return style.position !== 'absolute';
+}
+
+export function isFloating({ style }: Pick<Flow, 'style'>) {
+  return style.float === 'left' || style.float === 'right';
+}
+
+export function isWrapping({ flexWrap }: ResolvedStyle) {
+  return flexWrap !== undefined && flexWrap !== 'nowrap';
+}

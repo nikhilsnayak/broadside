@@ -2,12 +2,14 @@
 // - react-pdf: packages/layout/src/text/getLineTop.ts,
 //   packages/layout/src/text/lineIndexAtHeight.ts, packages/layout/src/text/splitText.ts
 
+import { hasAutoHeight } from '../style/resolvedStyle.ts';
+import { contentArea } from './box.ts';
 import type { FlowText } from './flow.ts';
-import { overruns, withoutBottomEdge, withoutTopEdge } from './pageCut.ts';
+import { aboveCut, belowCut, hasOwnHeight, overruns } from './pageCut.ts';
+import { heightOf } from './textParagraph.ts';
 
-function linesWithin({ text: { lines } }: FlowText, height: number) {
-  const start = lines[0]?.box.y ?? 0;
-  const cut = lines.findIndex(({ box }) => overruns(box.y - start + box.height, height));
+function linesWithin({ text: { lines, top } }: FlowText, height: number) {
+  const cut = lines.findIndex(({ box }) => overruns(box.y - top + box.height, height));
   return cut === -1 ? lines.length : cut;
 }
 
@@ -15,11 +17,8 @@ function linesToKeep(node: FlowText, height: number) {
   const { orphans, widows } = node.lineBreaks;
   const count = node.text.lines.length;
   const fitting = linesWithin(node, height);
-  if (fitting === 0) {
-    return 0;
-  }
-  if (count < orphans) {
-    return count;
+  if (fitting === 0 || fitting === count) {
+    return fitting;
   }
   if (fitting < orphans || count < orphans + widows) {
     return 0;
@@ -34,22 +33,57 @@ export function splitText(
   node: FlowText,
   pageHeight: number,
   mustPlaceFirst: boolean,
-): { readonly current: FlowText; readonly next: FlowText } {
-  const height = pageHeight - node.box.top;
-  const kept = mustPlaceFirst ? Math.max(linesWithin(node, height), 1) : linesToKeep(node, height);
-  const { lines } = node.text;
+): { readonly current: FlowText; readonly next: FlowText | undefined; readonly placed: boolean } {
+  const { box, style, text } = node;
+  const height = pageHeight - box.top;
+  const linesTop = contentArea(box).top;
+  const linesRoom = height - linesTop;
+  const { lines } = text;
+  const kept = mustPlaceFirst
+    ? Math.max(linesWithin(node, linesRoom), 1)
+    : linesToKeep(node, linesRoom);
+  const isSized = hasOwnHeight(node);
+  const isWhole = kept >= lines.length;
+  const end = linesTop + heightOf(text) + box.paddingBottom + box.borderBottomWidth;
+  const continuesBox = isWhole && (box.borderBottomWidth > 0 || overruns(box.height, end));
+  const firstLeft = lines[kept];
+  const below = belowCut(
+    node,
+    firstLeft === undefined ? height : Math.min(height, linesTop + firstLeft.box.y - text.top),
+  );
+  const above = aboveCut(node, isSized || continuesBox ? height : undefined);
   return {
     current: {
-      ...withoutBottomEdge(node),
-      dynamic: kept === lines.length ? node.dynamic : undefined,
-      text: { ...node.text, lines: lines.slice(0, kept) },
-      split: true,
+      ...above,
+      ...(isWhole && hasAutoHeight(node.style)
+        ? { style: { ...above.style, height: undefined, minHeight: above.style.height } }
+        : {}),
+      dynamic: isWhole ? node.dynamic : undefined,
+      text: {
+        ...text,
+        lines: lines.slice(0, kept),
+        minHeight: isWhole ? Math.min(text.minHeight, Math.max(0, linesRoom)) : 0,
+      },
+      split: isWhole ? node.split : 'ended',
     },
-    next: {
-      ...withoutTopEdge(node),
-      dynamic: kept === 0 && lines.length > 0 ? node.dynamic : undefined,
-      text: { ...node.text, lines: lines.slice(kept) },
-      split: true,
-    },
+    next:
+      isWhole && !isSized && !continuesBox
+        ? undefined
+        : {
+            ...below,
+            style: {
+              ...below.style,
+              maxLines: style.maxLines === undefined ? undefined : style.maxLines - kept,
+            },
+            dynamic: undefined,
+            text: {
+              ...text,
+              lines: lines.slice(kept),
+              top: lines[kept]?.box.y ?? 0,
+              minHeight: 0,
+            },
+            split: firstLeft === undefined ? 'ended' : 'rest',
+          },
+    placed: kept > 0 || lines.length === 0,
   };
 }

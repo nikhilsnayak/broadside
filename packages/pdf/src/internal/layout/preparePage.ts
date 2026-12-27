@@ -11,7 +11,7 @@ import { type Container, fixedPercent, numberOrZero } from '../style/units.ts';
 import type { Page } from '../tree/nodes.ts';
 import { dpiOf, pageSize } from './pageSize.ts';
 import type { Styled, StyledView } from './styled.ts';
-import { type Scope, styleNode } from './styleNode.ts';
+import { type Scope, styleNodes } from './styleNode.ts';
 
 export interface Sheet {
   readonly yoga: Yoga;
@@ -38,10 +38,15 @@ function withFixedPaddings(style: ResolvedStyle, { width, height }: Container): 
   };
 }
 
-function withFixedHeight(node: Styled, pageArea: number): Styled {
+function withFixedHeights(node: Styled, pageArea: number): Styled {
   return {
     ...node,
-    style: { ...node.style, height: fixedPercent(node.style.height, pageArea) },
+    style: {
+      ...node.style,
+      height: fixedPercent(node.style.height, pageArea),
+      minHeight: fixedPercent(node.style.minHeight, pageArea),
+      maxHeight: fixedPercent(node.style.maxHeight, pageArea),
+    },
   };
 }
 
@@ -59,7 +64,7 @@ export function preparePage(
   const paddingBottom = numberOrZero(style.paddingBottom);
   const pageArea = height === undefined ? Infinity : height - paddingTop - paddingBottom;
   const scope: Scope = { ...resources, container };
-  const children = page.children.map((child) => styleNode(scope, child, style));
+  const children = styleNodes(scope, page.children, style);
   return {
     sheet: {
       yoga,
@@ -75,11 +80,16 @@ export function preparePage(
       style,
       meta: page.meta,
       placement: { _tag: 'Flowing', break: false, wrap: true, minPresenceAhead: 0 },
-      previous: undefined,
+      corners: undefined,
+      clearance: undefined,
+      pinned: undefined,
       dynamic: undefined,
       background: undefined,
+      split: false,
       children:
-        height === undefined ? children : children.map((child) => withFixedHeight(child, pageArea)),
+        height === undefined
+          ? children
+          : children.map((child) => withFixedHeights(child, pageArea)),
     },
   };
 }

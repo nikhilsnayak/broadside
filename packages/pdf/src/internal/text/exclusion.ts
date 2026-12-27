@@ -119,12 +119,26 @@ function freeSpans(band: Rect, exclusions: ReadonlyArray<Exclusion>): ReadonlyAr
   return spans;
 }
 
+function nextEdge(y: number, exclusions: ReadonlyArray<Exclusion>) {
+  return Math.min(...exclusions.map(maxY).filter((bottom) => bottom > y));
+}
+
+function isBesideSlope({ y, height }: Rect, exclusions: ReadonlyArray<Exclusion>) {
+  return exclusions.some(
+    (shape) => shape.type !== 'rect' && bandInterval(shape, y, y + height) !== null,
+  );
+}
+
 export type LineRects = readonly [...Array<Rect>, Rect];
 
 export function lineRects(
   area: Rect,
   exclusions: ReadonlyArray<Exclusion>,
-  { height, maxLines }: { readonly height: number; readonly maxLines: number },
+  {
+    height,
+    minWidth,
+    maxLines,
+  }: { readonly height: number; readonly minWidth: number; readonly maxLines: number },
 ): LineRects {
   if (exclusions.length === 0 || !(height > 0)) {
     return [area];
@@ -133,8 +147,17 @@ export function lineRects(
   const bottom = Math.max(...exclusions.map(maxY));
   let rest = area;
   while (rest.y < bottom && rects.length <= maxLines) {
-    rects.push(...freeSpans({ ...rest, height }, exclusions));
-    rest = { ...rest, y: rest.y + height, height: rest.height - height };
+    const spans = freeSpans({ ...rest, height }, exclusions).filter(
+      ({ width }) => width >= minWidth,
+    );
+    rects.push(...spans);
+    const nextLine = rest.y + height;
+    const edge = nextEdge(rest.y, exclusions);
+    const skipped = isBesideSlope({ ...rest, height }, exclusions)
+      ? Math.min(edge, nextLine)
+      : edge;
+    const nextY = spans.length === 0 ? skipped : nextLine;
+    rest = { ...rest, y: nextY, height: rest.height - (nextY - rest.y) };
   }
   return [...rects, rest];
 }

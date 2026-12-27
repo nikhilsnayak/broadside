@@ -5,7 +5,7 @@
 
 import * as AttributedString from './attributedString.ts';
 import { type Exclusion, type LineRects, lineRects } from './exclusion.ts';
-import { type SyllabifiedText, breakLines } from './linebreak.ts';
+import { type BreakableText, breakLines, type BrokenLine, widestSyllable } from './linebreak.ts';
 
 type PlacedLine = AttributedString.PlacedLine;
 
@@ -20,7 +20,8 @@ export interface Container {
 const ellipsis = 0x2026;
 
 export function linesHeight(lines: ReadonlyArray<PlacedLine>) {
-  return lines.reduce((total, line) => total + line.box.height, 0);
+  const last = lines.at(-1);
+  return last === undefined ? 0 : last.box.y + last.box.height;
 }
 
 function lineLengths(rects: LineRects, indent: number): ReadonlyArray<number> {
@@ -31,9 +32,9 @@ function lineLengths(rects: LineRects, indent: number): ReadonlyArray<number> {
 }
 
 function fillRects(
-  lines: ReadonlyArray<AttributedString.AttributedString>,
+  lines: ReadonlyArray<BrokenLine>,
   rects: LineRects,
-  indent: number,
+  { paragraph, indent }: { readonly paragraph: number; readonly indent: number },
 ): ReadonlyArray<PlacedLine> {
   let [rect, ...free] = rects;
   let { y } = rect;
@@ -41,14 +42,14 @@ function fillRects(
     const lineIndent = index === 0 ? indent : 0;
     const height = AttributedString.height(line);
     const [next] = free;
-    if (next !== undefined && y + height > rect.y + rect.height) {
+    if (next !== undefined && index > 0) {
       rect = next;
       free = free.slice(1);
       y = next.y;
     }
     const box = { x: rect.x + lineIndent, y, width: rect.width - lineIndent, height };
     y += height;
-    return { ...line, box };
+    return { ...line, box, start: { ...line.start, paragraph } };
   });
 }
 
@@ -63,47 +64,40 @@ function truncate(lines: ReadonlyArray<PlacedLine>): ReadonlyArray<PlacedLine> {
     : [...lines.slice(0, -1), AttributedString.append(ellipsis, trimmed)];
 }
 
-function linesAbove(height: number, lines: ReadonlyArray<PlacedLine>) {
-  const above: Array<PlacedLine> = [];
-  let bottom = 0;
-  for (const line of lines) {
-    bottom += line.box.height;
-    if (bottom >= height) {
-      break;
-    }
-    above.push(line);
-  }
-  return above;
+function linesAbove(bottom: number, lines: ReadonlyArray<PlacedLine>) {
+  const cut = lines.findIndex(({ box }) => box.y + box.height >= bottom);
+  return cut === -1 ? lines : lines.slice(0, cut);
 }
 
 export function placeLines(
-  paragraphs: ReadonlyArray<SyllabifiedText>,
+  paragraphs: ReadonlyArray<BreakableText>,
   container: Container,
-  hyphenationPenalty: number | undefined,
 ): ReadonlyArray<ReadonlyArray<PlacedLine>> {
   const placed: Array<ReadonlyArray<PlacedLine>> = [];
   let linesLeft = container.maxLines ?? Infinity;
   let area = { x: 0, y: 0, width: container.width, height: container.height };
-  for (const paragraph of paragraphs) {
+  for (const [index, paragraph] of paragraphs.entries()) {
     if (linesLeft <= 0) {
       break;
     }
     const rects = lineRects(area, container.exclusions, {
       height: AttributedString.height(paragraph),
+      minWidth:
+        container.exclusions.length === 0 ? 0 : Math.min(area.width, widestSyllable(paragraph)),
       maxLines: paragraph.string.length,
     });
-    const indent = paragraph.runs[0]?.attributes.indent ?? 0;
-    const broken = breakLines(paragraph, lineLengths(rects, indent), hyphenationPenalty);
-    const lines = fillRects(broken, rects, indent);
+    const { indent } = paragraph;
+    const broken = breakLines(paragraph, lineLengths(rects, indent));
+    const lines = fillRects(broken, rects, { paragraph: index, indent });
     const kept = lines.slice(0, linesLeft);
-    const height = linesHeight(kept);
-    if (height > area.height) {
-      placed.push(truncate(linesAbove(area.height, kept)));
+    const bottom = linesHeight(kept);
+    if (bottom > container.height) {
+      placed.push(truncate(linesAbove(container.height, kept)));
       break;
     }
     placed.push(container.truncate && kept.length < lines.length ? truncate(kept) : kept);
     linesLeft -= kept.length;
-    area = { ...area, y: area.y + height, height: area.height - height };
+    area = { ...area, y: bottom, height: container.height - bottom };
   }
   return placed;
 }

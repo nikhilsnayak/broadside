@@ -2,7 +2,7 @@ import type { Font } from '@broadside/pdf/internal/font/font';
 import { helvetica } from '@broadside/pdf/internal/font/standardFont';
 import { hyphenator } from '@broadside/pdf/internal/hyphenation/hyphenate';
 import { type Inline, styledFragments } from '@broadside/pdf/internal/text/fragments';
-import { layoutText } from '@broadside/pdf/internal/text/layoutText';
+import { layoutText, shapeText } from '@broadside/pdf/internal/text/layoutText';
 import { assert, describe, it } from '@effect/vitest';
 
 const squareFont: Font = {
@@ -33,13 +33,21 @@ function inline(children: Inline['children'], style: Inline['style'] = {}): Inli
 
 function lines(width: number, ...children: Inline['children']) {
   return layoutText(
-    styledFragments(inline(children), () => [helvetica, squareFont], undefined),
-    { width, height: Infinity, maxLines: undefined, truncate: false, exclusions: [] },
+    shapeText(
+      styledFragments(inline(children), () => [helvetica, squareFont], undefined),
+      {
+        hyphenate: hyphenator(),
+        hyphens: undefined,
+        hyphenationCallback: undefined,
+        hyphenationPenalty: undefined,
+      },
+    ),
     {
-      hyphenate: hyphenator(),
-      hyphens: undefined,
-      hyphenationCallback: undefined,
-      hyphenationPenalty: undefined,
+      width,
+      height: Infinity,
+      maxLines: undefined,
+      truncate: false,
+      exclusions: [],
     },
   ).map(({ string }) => string);
 }

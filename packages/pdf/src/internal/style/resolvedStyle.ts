@@ -144,3 +144,11 @@ export type ResolvedStyle = {
 };
 
 export type MutableStyle = { -readonly [K in keyof ResolvedStyle]: ResolvedStyle[K] };
+
+export function isSet(length: number | string | undefined) {
+  return length !== undefined && length !== 'auto';
+}
+
+export function hasAutoHeight({ height }: ResolvedStyle) {
+  return !isSet(height);
+}

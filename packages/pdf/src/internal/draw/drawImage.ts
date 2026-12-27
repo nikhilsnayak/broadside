@@ -7,6 +7,7 @@
 import type { ImageName } from '../file/documentModel.ts';
 import type { Orientation } from '../image/exif.ts';
 import type { LoadedImage } from '../image/loadedImage.ts';
+import { type Box, contentArea } from '../layout/box.ts';
 import type { LaidImage, LaidView } from '../layout/laid.ts';
 import type { Rect } from '../text/attributedString.ts';
 import type { Canvas } from './canvas.ts';
@@ -55,17 +56,23 @@ export function placeImage(
   ctx.restore();
 }
 
+function paddedArea({ width, height, paddingTop, paddingRight, paddingBottom, paddingLeft }: Box) {
+  return {
+    left: paddingLeft,
+    top: paddingTop,
+    width: width - paddingLeft - paddingRight,
+    height: height - paddingTop - paddingBottom,
+  };
+}
+
 export function drawImage(
   ctx: Canvas,
-  { style, box, radii }: LaidView | LaidImage,
+  { _tag, style, box, radii }: LaidView | LaidImage,
   image: LoadedImage,
 ) {
-  const { paddingTop, paddingRight, paddingBottom, paddingLeft } = box;
+  const area = _tag === 'Image' ? contentArea(box) : paddedArea(box);
   const fit = objectFit(style.objectFit, {
-    container: {
-      width: box.width - paddingLeft - paddingRight,
-      height: box.height - paddingTop - paddingBottom,
-    },
+    container: area,
     image,
     position: { x: style.objectPositionX, y: style.objectPositionY },
   });
@@ -78,8 +85,8 @@ export function drawImage(
       ctx,
       { name, orientation: image.orientation },
       {
-        x: box.left + paddingLeft + fit.x,
-        y: box.top + paddingTop + fit.y,
+        x: box.left + area.left + fit.x,
+        y: box.top + area.top + fit.y,
         width: fit.width,
         height: fit.height,
       },
