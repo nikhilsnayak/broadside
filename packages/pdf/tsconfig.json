@@ -1,6 +1,8 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
+    "declaration": true,
+    "declarationMap": true,
     "types": [],
     "paths": {
       "@broadside/pdf/internal/*": ["./src/internal/*.ts"]
