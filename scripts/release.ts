@@ -5,6 +5,8 @@ import process from 'node:process';
 import { parseArgs } from 'node:util';
 
 const changelogPath = 'CHANGELOG.md';
+const listingCheckSeconds = 15;
+const listingLimitMinutes = 30;
 const usage = 'Usage: pnpm release <version|patch|minor|major> [--dry-run] [--otp <code>]';
 
 type Bump = 'patch' | 'minor' | 'major';
@@ -140,6 +142,34 @@ function isPublished(name: string, version: string) {
   throw new Error(`Couldn't ask npm about ${name}@${version}:\n${result.stdout}${result.stderr}`);
 }
 
+function isPushed(tag: string) {
+  return capture('git', ['ls-remote', '--tags', 'origin', `refs/tags/${tag}`]) !== '';
+}
+
+function pause(seconds: number) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000);
+}
+
+function waitUntilListed(packages: Array<Package>, version: string) {
+  const deadline = Date.now() + listingLimitMinutes * 60_000;
+  let unlisted = packages.filter((pkg) => !isPublished(pkg.name, version));
+  if (unlisted.length > 0) {
+    console.log(
+      `\nUploaded. Waiting for npm to scan and list ${namesOf(unlisted)}, usually about five minutes.`,
+    );
+  }
+  while (unlisted.length > 0) {
+    if (Date.now() > deadline) {
+      throw new Error(
+        `npm hasn't listed ${namesOf(unlisted)} after ${listingLimitMinutes} minutes. Look for an email from npm: it may be reviewing or blocking the version.`,
+      );
+    }
+    pause(listingCheckSeconds);
+    unlisted = unlisted.filter((pkg) => !isPublished(pkg.name, version));
+  }
+  console.log(`\nnpm lists ${version} of ${namesOf(packages)}.`);
+}
+
 function releaseNotes(version: string) {
   const lines = readFileSync(changelogPath, 'utf8').split('\n');
   const start = lines.indexOf(`## ${version}`);
@@ -182,7 +212,7 @@ function checkFreshStart() {
   checkChanges([changelogPath]);
   const unfinished = capture('git', ['tag', '--points-at', 'HEAD', '--list', 'v*'])
     .split('\n')
-    .find((tag) => tag && !capture('git', ['ls-remote', '--tags', 'origin', `refs/tags/${tag}`]));
+    .find((tag) => tag && !isPushed(tag));
   if (unfinished) {
     throw new Error(
       `${unfinished} is tagged here but not pushed. Finish it with pnpm release ${unfinished.slice(1)}.`,
@@ -261,16 +291,24 @@ function commitAndTag({ packages, version, tag }: Release) {
 
 function publish({ packages, version, tag }: Release, notes: string, otp: string | undefined) {
   try {
-    if (packages.some((pkg) => !isPublished(pkg.name, version))) {
-      stream('pnpm', ['--recursive', 'publish', '--no-git-checks', ...(otp ? ['--otp', otp] : [])]);
+    if (!isPushed(tag)) {
+      if (packages.some((pkg) => !isPublished(pkg.name, version))) {
+        stream('pnpm', [
+          '--recursive',
+          'publish',
+          '--no-git-checks',
+          ...(otp ? ['--otp', otp] : []),
+        ]);
+      }
+      stream('git', ['push', '--atomic', 'origin', 'main', tag]);
     }
-    stream('git', ['push', '--atomic', 'origin', 'main', tag]);
+    waitUntilListed(packages, version);
     if (!succeeds('gh', ['release', 'view', tag])) {
       stream('gh', ['release', 'create', tag, '--verify-tag', '--title', tag, '--notes', notes]);
     }
   } catch (error) {
     console.error(
-      `\n${tag} is tagged but not fully released. Fix the cause and run pnpm release ${version} again to continue.`,
+      `\n${tag} is tagged but not fully released. Fix the cause and run pnpm release ${version} again to continue. If npm answers that a version already exists, it is still scanning it: wait until npm lists it, then run it again.`,
     );
     throw error;
   }

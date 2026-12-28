@@ -30,8 +30,14 @@ The script checks the branch, the tree, both logins, that every package has the 
 that the new one is neither tagged nor on npm. It then sets every package to the new version, runs
 `pnpm run ready`, commits `chore: release v<version>` with the changelog, and tags it. When nothing
 changed, as when the version is already set, it tags the current commit without a new one. Last, it
-publishes every package not yet on npm at that version, pushes the commit and the tag, and creates the
-GitHub release.
+publishes every package not yet on npm at that version, pushes the commit and the tag, waits until npm
+lists every package, and creates the GitHub release.
+
+npm scans each new version for malware before listing it, which
+[usually takes about five minutes](https://github.blog/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata/)
+and can take 15 or more. Until then, npm answers as if the version was never published. The script
+therefore pushes the tag as soon as every upload succeeded: when the tag is on `origin`, a re-run
+uploads nothing and only waits. It gives up after 30 minutes, without a GitHub release.
 
 If `ready` or the commit fails, or Ctrl-C stops them, every package's `package.json` goes back to the
 last commit, so an edit made to one while the script runs is lost. When Ctrl-C comes just after the
@@ -39,7 +45,8 @@ release commit is recorded, that commit stays, untagged: push `main` and run the
 to tag and publish it. Once tagged, a failure is fixed by running the same command again with the
 exact version, on a clean tree: the script finds the tag on the current commit and does only the
 steps left. An expired two-factor code costs one re-run, and what it publishes is always the tagged
-commit.
+commit. If only some packages were uploaded, npm refuses them again until it lists them: wait for that
+before the re-run.
 
 - `--dry-run` runs the checks, skipping the logins, then `ready`, and lists the files each package
   would ship with `pnpm pack --dry-run`. It puts each `package.json` back the same way and commits,
