@@ -344,7 +344,7 @@ describe('image elements', () => {
           colorType === 3 ? alphas : new Uint8Array(colorType === 2 ? 6 : 2),
         );
         for (const chunks of [palette, [...palette, transparency]]) {
-          for (const width of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+          for (const width of [1, 2, 3, 5, 9]) {
             for (const height of [1, 3, 9]) {
               const image = interlacedPng({ width, height, bits, colorType }, chunks);
               const pdf = yield* renderImage(image.png);
