@@ -4,7 +4,7 @@ import { paragraphLeft } from './textParagraph.ts';
 
 export type Clearing = 'beforeFloats' | 'belowFloats';
 
-export type Restyling = 'fresh' | Clearing;
+type Restyling = 'fresh' | Clearing;
 
 function restyledFrame(
   { style, meta, placement, corners, clearance, pinned }: Flow,

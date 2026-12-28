@@ -18,7 +18,7 @@ export interface SplitNode {
   readonly hasContentOnThisPage: boolean;
 }
 
-export type FirstContent = 'mayMove' | 'splitsApart' | 'mustStay';
+type FirstContent = 'mayMove' | 'splitsApart' | 'mustStay';
 
 export interface Room {
   readonly parent: Parent;

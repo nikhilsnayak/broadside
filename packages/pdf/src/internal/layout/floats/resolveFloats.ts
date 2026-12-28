@@ -194,7 +194,7 @@ export function hasSettled(before: FlowView, after: FlowView, clearing: Clearing
   });
 }
 
-export type Shrinking = 'mayShrink' | 'keepsHeight';
+type Shrinking = 'mayShrink' | 'keepsHeight';
 
 function wrapText(
   child: FlowText,

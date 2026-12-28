@@ -72,7 +72,7 @@ export function height(run: Run) {
   return run.attributes.lineHeight || lineGap + ascent(run) - descent(run);
 }
 
-export function sumAdvances(positions: ReadonlyArray<Position>) {
+function sumAdvances(positions: ReadonlyArray<Position>) {
   return positions.reduce((total, position) => total + (position.xAdvance || 0), 0);
 }
 
