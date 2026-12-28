@@ -2,6 +2,7 @@ import { inspect } from 'node:util';
 
 import { PdfAssets, type Pdf } from '@broadside/pdf';
 import { assert, describe, it } from '@effect/vitest';
+import * as Cause from 'effect/Cause';
 import * as Effect from 'effect/Effect';
 import * as FileSystem from 'effect/FileSystem';
 import * as FetchHttpClient from 'effect/http/FetchHttpClient';
@@ -406,6 +407,7 @@ describe('the default PdfAssets', () => {
       assert(error._tag === 'AssetError');
       assert.strictEqual(error.reason.message, 'fetch failed');
       assert.strictEqual(error.cause, refused);
+      assert.include(error.pipe(Cause.fail, Cause.pretty), 'bad port');
     }),
   );
 });
