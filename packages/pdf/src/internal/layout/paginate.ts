@@ -19,9 +19,11 @@ import {
   withRest,
 } from './leadingContent.ts';
 import type { PreparedPage, Sheet } from './preparePage.ts';
+import { placeFirstWhole, remainingWork } from './progress.ts';
 import { restyleView } from './restyle.ts';
 import { rounding } from './rounding.ts';
-import { hasNextPage, placeFirstWhole, remainingWork, splitChildren } from './splitNodes.ts';
+import { hasNextPage } from './split.ts';
+import { splitChildren } from './splitChildren.ts';
 import { unstretchAtPageEnd } from './unstretch.ts';
 
 interface LeastLeft {

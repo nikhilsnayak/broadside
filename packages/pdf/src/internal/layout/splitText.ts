@@ -6,7 +6,7 @@ import { hasAutoHeight } from '../style/resolvedStyle.ts';
 import { contentArea } from './box.ts';
 import type { FlowText } from './flow.ts';
 import { aboveCut, belowCut, hasOwnHeight, overruns } from './pageCut.ts';
-import type { FirstContent } from './splitNodes.ts';
+import type { Room, SplitNode } from './split.ts';
 import { textHeight } from './textParagraph.ts';
 
 function linesWithin({ text: { lines, top } }: FlowText, height: number) {
@@ -32,13 +32,8 @@ function linesToKeep(node: FlowText, height: number) {
 
 export function splitText(
   node: FlowText,
-  pageHeight: number,
-  firstContent: FirstContent,
-): {
-  readonly current: FlowText;
-  readonly next: FlowText | undefined;
-  readonly hasContentOnThisPage: boolean;
-} {
+  { height: pageHeight, firstContent }: Pick<Room, 'height' | 'firstContent'>,
+): SplitNode {
   const { box, style, text } = node;
   const height = pageHeight - box.top;
   const linesTop = contentArea(box).top;
@@ -90,6 +85,7 @@ export function splitText(
             },
             part: firstLeft === undefined ? 'ended' : 'rest',
           },
+    oversized: [],
     hasContentOnThisPage: kept > 0 || lines.length === 0,
   };
 }
