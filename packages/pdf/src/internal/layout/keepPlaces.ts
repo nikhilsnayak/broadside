@@ -2,10 +2,18 @@ import { isSet, type ResolvedStyle } from '../style/resolvedStyle.ts';
 import { fixedPercent, numberOrZero } from '../style/units.ts';
 import { type Box, contentArea } from './box.ts';
 import { hasDynamic } from './dynamicContent.ts';
-import { type Flow, type FlowView, isFloating, isInFlow, isRowStyle, isWrapping } from './flow.ts';
+import {
+  type Flow,
+  type FlowView,
+  isFixed,
+  isFloating,
+  isInFlow,
+  isRowStyle,
+  isWrapping,
+} from './flow.ts';
 import { hasOwnHeight, withRatioFixed } from './pageCut.ts';
+import { rounding } from './rounding.ts';
 
-const rounding = 0.01;
 const lineSlack = 0.001;
 
 function widthKept(node: Flow, isLineOpen: boolean): ResolvedStyle {
@@ -87,10 +95,7 @@ export function linesOf(nodes: ReadonlyArray<Flow>, style: ResolvedStyle) {
 
 function withSideKept({ style, box }: Flow, parent: Box): ResolvedStyle {
   const isPlacedByRow =
-    style.position === 'absolute' &&
-    !isSet(style.left) &&
-    !isSet(style.right) &&
-    !isFloating({ style });
+    !isInFlow({ style }) && !isSet(style.left) && !isSet(style.right) && !isFloating({ style });
   return isPlacedByRow
     ? { ...style, left: box.left - box.marginLeft - parent.borderLeftWidth }
     : style;
@@ -176,7 +181,7 @@ function isAsWideAsContent(style: ResolvedStyle, parent: ResolvedStyle) {
   if (isSet(style.width)) {
     return false;
   }
-  if (style.position === 'absolute') {
+  if (!isInFlow({ style })) {
     return !isSet(style.left) || !isSet(style.right);
   }
   if (isRowStyle(parent)) {
@@ -193,7 +198,7 @@ export function withTopsKept(view: FlowView): FlowView {
   const isPlain =
     style.flexDirection !== 'column-reverse' && !isRowStyle(style) && !isWrapping(style);
   const inFlow = children.filter(isInFlow);
-  const isRepeated = inFlow.some(({ placement }) => placement._tag === 'Fixed');
+  const isRepeated = inFlow.some(isFixed);
   const [first] = inFlow;
   if (!isSpread || !isPlain || isRepeated || view.dynamic !== undefined || first === undefined) {
     return view;

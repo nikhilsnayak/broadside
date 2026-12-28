@@ -20,6 +20,7 @@ import {
 } from './leadingContent.ts';
 import type { PreparedPage, Sheet } from './preparePage.ts';
 import { restyleView } from './restyle.ts';
+import { rounding } from './rounding.ts';
 import { hasNextPage, placeFirstWhole, remainingWork, splitChildren } from './splitNodes.ts';
 import { unstretchAtPageEnd } from './unstretch.ts';
 
@@ -36,8 +37,6 @@ interface PageToSplit {
   readonly inParts: boolean;
   readonly least: Left;
 }
-
-const rounding = 0.01;
 
 const splitWithProgress = Effect.fnUntraced(function* ({
   sheet,

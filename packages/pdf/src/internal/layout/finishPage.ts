@@ -9,8 +9,7 @@ import { alignFactor } from '../text/finishLines.ts';
 import { type Box, contentArea, type Corners, type Point, type Radii } from './box.ts';
 import type { Flow, FlowText, FlowView } from './flow.ts';
 import type { Laid, LaidPage, LaidView } from './laid.ts';
-
-const rounding = 0.01;
+import { rounding } from './rounding.ts';
 
 function originOffset(axis: 'X' | 'Y', style: ResolvedStyle, size: number) {
   const offset = fixedPercent(style[`transformOrigin${axis}`] ?? '50%', size);

@@ -2,7 +2,15 @@ import * as Effect from 'effect/Effect';
 
 import { isSet, type ResolvedStyle } from '../style/resolvedStyle.ts';
 import { hasDynamic } from './dynamicContent.ts';
-import type { Flow, FlowView } from './flow.ts';
+import {
+  canWrap,
+  type Flow,
+  type FlowView,
+  isFixed,
+  isInFlow,
+  isRowStyle,
+  presenceAhead,
+} from './flow.ts';
 import { layOutPage } from './layOutPage.ts';
 import { heightsRepeatedAfter } from './pageCut.ts';
 import type { Sheet } from './preparePage.ts';
@@ -23,33 +31,17 @@ export interface Remaining {
   readonly rest: { readonly of: FlowView; readonly cut: Cut } | undefined;
 }
 
-function isFixed({ placement }: Flow) {
-  return placement._tag === 'Fixed';
-}
-
-function wraps({ placement }: Flow) {
-  return placement._tag === 'Flowing' && placement.wrap;
-}
-
-function isAbsolute({ style }: Flow) {
-  return style.position === 'absolute';
-}
-
-function isRow({ flexDirection }: ResolvedStyle) {
-  return flexDirection === 'row';
-}
-
 function isPlainLength(length: number | string | undefined) {
   return !isSet(length) || (typeof length === 'number' && length >= 0);
 }
 
 function isPlainColumn(style: ResolvedStyle) {
-  return !isRow(style) && style.justifyContent === undefined && style.alignItems === undefined;
+  return !isRowStyle(style) && style.justifyContent === undefined && style.alignItems === undefined;
 }
 
 function keepsItsHeight(style: ResolvedStyle, parent: ResolvedStyle) {
   const { flexDirection, float } = style;
-  const inColumn = isRow(parent) ? [] : [style.flexBasis, style.flexGrow, style.flexShrink];
+  const inColumn = isRowStyle(parent) ? [] : [style.flexBasis, style.flexGrow, style.flexShrink];
   return (
     [style.height, style.marginTop, style.marginBottom, style.rowGap].every(isPlainLength) &&
     style.marginTop !== 'auto' &&
@@ -70,7 +62,7 @@ function keepsItsHeight(style: ResolvedStyle, parent: ResolvedStyle) {
 
 function stacks(node: Flow, parent: ResolvedStyle): boolean {
   const { style } = node;
-  if (isAbsolute(node)) {
+  if (!isInFlow(node)) {
     return (
       isFixed(node) &&
       [style.top, style.height, style.minHeight, style.maxHeight].every(isPlainLength) &&
@@ -96,7 +88,7 @@ function canCutInside(node: Flow): node is FlowView {
   const { style } = node;
   return (
     node._tag === 'View' &&
-    wraps(node) &&
+    canWrap(node) &&
     [style.height, style.width, style.alignSelf].every((value) => value === undefined) &&
     style.marginLeft !== 'auto' &&
     style.marginRight !== 'auto' &&
@@ -116,7 +108,7 @@ function cutAfter(
   const lastFlowing = children.findLastIndex((child) => !isFixed(child));
   let filled = 0;
   for (const [index, child] of children.entries()) {
-    if (isAbsolute(child)) {
+    if (!isInFlow(child)) {
       continue;
     }
     const room = height - filled;
@@ -157,10 +149,7 @@ function bottomOf(view: FlowView, { last, inside }: Cut): number {
 }
 
 function heightOfAll(children: ReadonlyArray<Flow>) {
-  return children.reduce(
-    (total, child) => (isAbsolute(child) ? total : total + heightOf(child)),
-    0,
-  );
+  return children.reduce((total, child) => (isInFlow(child) ? total + heightOf(child) : total), 0);
 }
 
 function joinRest(leading: FlowView, whole: FlowView, { last, inside }: Cut): FlowView {
@@ -194,21 +183,20 @@ export function canLayOutInParts({ style, children }: FlowView) {
 export function keepsDynamicHeights(page: FlowView, resolved: FlowView) {
   return page.children.every(
     (child, index) =>
-      isAbsolute(child) ||
+      !isInFlow(child) ||
       !hasDynamic(child) ||
       Math.abs(child.box.height - (resolved.children[index]?.box.height ?? 0)) < rounding,
   );
 }
 
 function edgesOf(node: Flow): ReadonlyArray<number> {
-  const { box, placement } = node;
+  const { box } = node;
   const bottom = box.top + box.height;
-  const ahead = placement._tag === 'Flowing' ? placement.minPresenceAhead : 0;
   const { lines, top } = node._tag === 'Text' ? node.text : { lines: [], top: 0 };
   return [
     box.top,
     bottom,
-    bottom + box.marginBottom + ahead,
+    bottom + box.marginBottom + presenceAhead(node),
     ...lines.map((line) => box.top + line.box.y - top + line.box.height),
   ];
 }
@@ -232,11 +220,11 @@ function splitsTheSameWhenRounded(
     ) {
       return false;
     }
-    if (child._tag !== 'View' || !wraps(child) || top > height || top + ownHeight < height) {
+    if (child._tag !== 'View' || !canWrap(child) || top > height || top + ownHeight < height) {
       return true;
     }
     return (
-      view.children.slice(0, index).every(isAbsolute) &&
+      view.children.slice(0, index).every((sibling) => !isInFlow(sibling)) &&
       !isSet(child.style.height) &&
       isPlainColumn(child.style) &&
       splitsTheSameWhenRounded(child, height - top, fullPageHeight)

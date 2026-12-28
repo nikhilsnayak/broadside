@@ -8,6 +8,7 @@ import {
   type Flow,
   type FlowText,
   type FlowView,
+  isFixed,
   isInFlow,
   isRowStyle,
   isWrapping,
@@ -105,7 +106,7 @@ export function heightsRepeatedAfter(
   const upwards = isReversed ? nodes : nodes.toReversed();
   const heights = upwards.map((node) => {
     const after = height;
-    if (node.placement._tag === 'Fixed' && isInFlow(node)) {
+    if (isFixed(node) && isInFlow(node)) {
       const { box } = node;
       height += box.marginTop + box.height + box.marginBottom + gap;
     }

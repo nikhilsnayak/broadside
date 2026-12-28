@@ -4,7 +4,7 @@ import { hasAutoHeight } from '../style/resolvedStyle.ts';
 import { numberOrZero } from '../style/units.ts';
 import { withBasisKept } from './anchor.ts';
 import { contentArea } from './box.ts';
-import { type Flow, type FlowView, isInFlow, isRowStyle } from './flow.ts';
+import { canWrap, type Flow, type FlowView, isFixed, isInFlow, isRowStyle } from './flow.ts';
 import { layOutAlone } from './layOutPage.ts';
 import { heightsRepeatedAfter, overruns } from './pageCut.ts';
 import type { Sheet } from './preparePage.ts';
@@ -13,10 +13,6 @@ import { heightOf } from './textParagraph.ts';
 interface PageEnd {
   readonly height: number;
   readonly fullPageHeight: number;
-}
-
-function wraps({ placement }: Flow) {
-  return placement._tag === 'Fixed' || placement.wrap;
 }
 
 const unstretched = Effect.fnUntraced(function* (sheet: Sheet, node: Flow): Effect.fn.Return<Flow> {
@@ -41,7 +37,7 @@ export const unstretchAtPageEnd = Effect.fnUntraced(function* (
   view: FlowView,
   { height, fullPageHeight }: PageEnd,
 ): Effect.fn.Return<ReadonlyArray<Flow>> {
-  const isStretched = (child: Flow) =>
+  const mayBeStretched = (child: Flow) =>
     isInFlow(child) &&
     (isRowStyle(view.style) ||
       (hasAutoHeight(view.style) && numberOrZero(child.style.flexGrow) > 0));
@@ -55,8 +51,8 @@ export const unstretchAtPageEnd = Effect.fnUntraced(function* (
       if (box.top >= end || !overruns(box.top + box.height, end)) {
         return child;
       }
-      if (!wraps(child)) {
-        const natural = yield* isStretched(child)
+      if (!isFixed(child) && !canWrap(child)) {
+        const natural = yield* mayBeStretched(child)
           ? unstretched(sheet, withBasisKept(child, view))
           : Effect.succeed(child);
 

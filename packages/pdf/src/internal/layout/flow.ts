@@ -38,6 +38,18 @@ interface FlowImage extends Frame {
 
 export type Flow = FlowView | FlowText | FlowImage;
 
+export function isFixed({ placement }: Flow) {
+  return placement._tag === 'Fixed';
+}
+
+export function canWrap({ placement }: Flow) {
+  return placement._tag === 'Flowing' && placement.wrap;
+}
+
+export function presenceAhead({ placement }: Flow) {
+  return placement._tag === 'Flowing' ? placement.minPresenceAhead : 0;
+}
+
 export function isRowStyle({ flexDirection }: ResolvedStyle) {
   return flexDirection === 'row' || flexDirection === 'row-reverse';
 }
@@ -48,6 +60,10 @@ export function isInFlow({ style }: Pick<Flow, 'style'>) {
 
 export function isFloating({ style }: Pick<Flow, 'style'>) {
   return style.float === 'left' || style.float === 'right';
+}
+
+export function isPlacedOnce(node: Flow) {
+  return !isInFlow(node) && !isFixed(node);
 }
 
 export function isWrapping({ flexWrap }: ResolvedStyle) {

@@ -10,9 +10,8 @@ import { floatShape } from './floatShape.ts';
 import { type Flow, type FlowText, type FlowView, isInFlow, isRowStyle } from './flow.ts';
 import { linesOf } from './keepPlaces.ts';
 import type { Clearing } from './restyle.ts';
+import { rounding } from './rounding.ts';
 import { heightLimit, heightOf, paragraphLeft, typesetBeside } from './textParagraph.ts';
-
-const rounding = 0.01;
 
 type Side = 'left' | 'right';
 

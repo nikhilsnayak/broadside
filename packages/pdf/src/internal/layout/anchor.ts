@@ -1,16 +1,20 @@
 import { hasAutoHeight, isSet, type ResolvedStyle } from '../style/resolvedStyle.ts';
 import { fixedPercent, numberOrZero, percent } from '../style/units.ts';
 import { contentArea } from './box.ts';
-import { type Flow, type FlowView, isFloating, isRowStyle } from './flow.ts';
+import {
+  type Flow,
+  type FlowView,
+  isFixed,
+  isFloating,
+  isInFlow,
+  isPlacedOnce,
+  isRowStyle,
+} from './flow.ts';
 
 type Length = number | string | undefined;
 
 export function isPercent(length: Length) {
   return typeof length === 'string' && percent(length) !== undefined;
-}
-
-export function isPlaced({ style, placement }: Flow) {
-  return style.position === 'absolute' && placement._tag !== 'Fixed';
 }
 
 export function isStretched({ style }: Flow) {
@@ -19,7 +23,7 @@ export function isStretched({ style }: Flow) {
 
 function resolvedLimits(node: Flow, whole: number): ResolvedStyle {
   const { style, box } = node;
-  const isCapped = isPlaced(node) && style.maxHeight === '100%';
+  const isCapped = isPlacedOnce(node) && style.maxHeight === '100%';
   const minHeight = numberOrZero(fixedPercent(style.minHeight, whole));
   const maxHeight = numberOrZero(fixedPercent(style.maxHeight, whole));
   return {
@@ -73,9 +77,9 @@ export function withRowGapResolved({ style, box }: FlowView): ResolvedStyle {
 export type Parent = Pick<FlowView, 'style'>;
 
 export function withBasisKept<Node extends Flow>(node: Node, parent: Parent): Node {
-  const { style, box, placement } = node;
+  const { style, box } = node;
   const { flexBasis } = style;
-  if (!isSet(flexBasis) || placement._tag === 'Fixed' || style.position === 'absolute') {
+  if (!isSet(flexBasis) || isFixed(node) || !isInFlow(node)) {
     return node;
   }
   const withBasis = (kept: ResolvedStyle): Node => ({ ...node, style: { ...style, ...kept } });
@@ -89,7 +93,7 @@ export function withBasisKept<Node extends Flow>(node: Node, parent: Parent): No
 }
 
 function anchored(child: Flow, parent: FlowView): Flow {
-  if (child.placement._tag === 'Fixed') {
+  if (isFixed(child)) {
     return child;
   }
   const { style } = child;
@@ -98,7 +102,7 @@ function anchored(child: Flow, parent: FlowView): Flow {
     style: {
       ...style,
       ...resolvedLimits(child, contentArea(parent.box).height),
-      ...(isPlaced(child) ? placedStyle(child, parent) : offsetStyle(child, parent)),
+      ...(isPlacedOnce(child) ? placedStyle(child, parent) : offsetStyle(child, parent)),
     },
   };
 }
@@ -110,7 +114,7 @@ export function anchorChildren(parent: FlowView): ReadonlyArray<Flow> {
 export function keepAnchored(children: ReadonlyArray<Flow>, parent: FlowView): ReadonlyArray<Flow> {
   return children.map((child) => {
     const { style, box } = child;
-    if (!isPlaced(child) || !isSet(style.bottom)) {
+    if (!isPlacedOnce(child) || !isSet(style.bottom)) {
       return child;
     }
     return {

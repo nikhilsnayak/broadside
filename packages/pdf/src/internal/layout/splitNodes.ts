@@ -6,7 +6,6 @@ import { isSet } from '../style/resolvedStyle.ts';
 import { numberOrZero } from '../style/units.ts';
 import {
   anchorChildren,
-  isPlaced,
   isStretched,
   keepAnchored,
   type Parent,
@@ -16,7 +15,18 @@ import {
 } from './anchor.ts';
 import { contentArea } from './box.ts';
 import { hasClearance } from './floats.ts';
-import { type Flow, type FlowView, isFloating, isInFlow, isRowStyle, isWrapping } from './flow.ts';
+import {
+  canWrap,
+  type Flow,
+  type FlowView,
+  isFixed,
+  isFloating,
+  isInFlow,
+  isPlacedOnce,
+  isRowStyle,
+  isWrapping,
+  presenceAhead,
+} from './flow.ts';
 import { linesOf, withPlacesKept, withTopsKept } from './keepPlaces.ts';
 import { aboveCut, belowCut, hasOwnHeight, heightsRepeatedAfter, overruns } from './pageCut.ts';
 import { splitText } from './splitText.ts';
@@ -39,20 +49,12 @@ interface Room {
   readonly remainder: 'drop' | 'keep';
 }
 
-function isFixed(node: Flow) {
-  return node.placement._tag === 'Fixed';
-}
-
-function canWrap(node: Flow) {
-  return node.placement._tag === 'Flowing' && node.placement.wrap;
-}
-
 function mustBreakBefore(node: Flow) {
   return node.placement._tag === 'Flowing' && node.placement.break;
 }
 
 function lacksPresence(child: Flow, rest: () => ReadonlyArray<Flow>, height: number) {
-  const ahead = child.placement._tag === 'Flowing' ? child.placement.minPresenceAhead : 0;
+  const ahead = presenceAhead(child);
   const end = child.box.top + child.box.height + child.box.marginBottom + ahead;
   if (ahead === 0 || !(end > height)) {
     return false;
@@ -175,7 +177,7 @@ function splitView(view: FlowView, room: Room): SplitNode {
   const repeated = heightRepeatedBefore(node, restTop);
   const start = restTop - repeated;
   const below = belowCut(node, start);
-  const placed = new Set(whole.filter(isPlaced));
+  const placed = new Set(whole.filter(isPlacedOnce));
   const endsHere = remainder === 'drop' && children.oversized.length > 0 && !hasNextPage(children);
   const isTopKept = node.style.flexDirection === 'column-reverse' && !hasOwnHeight(node);
   const isSpreadOut = justifyContent === 'space-between' && !isRowStyle(view.style);
@@ -380,12 +382,12 @@ function splitRow(nodes: ReadonlyArray<Flow>, room: Room): Split {
 }
 
 function isApart(node: Flow, { anchor }: Room) {
-  return anchor === 'view' && isPlaced(node);
+  return anchor === 'view' && isPlacedOnce(node);
 }
 
 function belowRepeated(child: Flow, repeated: number): Flow {
   const { style } = child;
-  return isPlaced(child)
+  return isPlacedOnce(child)
     ? { ...child, style: { ...style, top: Math.min(numberOrZero(style.top), repeated) } }
     : child;
 }
@@ -497,9 +499,10 @@ function drawnTop(node: Flow) {
   return node.box.top + (isTextWithLines ? contentArea(node.box).top + spaceAboveLines(node) : 0);
 }
 
-function startsUnder(top: number, { box, placement }: Flow) {
+function startsUnder(top: number, node: Flow) {
+  const { box } = node;
   const bottom = box.top + box.height + box.marginBottom;
-  return placement._tag !== 'Fixed' && !overruns(bottom, top);
+  return !isFixed(node) && !overruns(bottom, top);
 }
 
 function endsOnPage(node: Flow, height: number) {

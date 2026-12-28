@@ -15,9 +15,8 @@ import { type BreakableText, textFrom } from '../text/linebreak.ts';
 import { linesHeight } from '../text/placeLines.ts';
 import type { Hyphenation, OutlineEntry } from '../tree/nodes.ts';
 import type { BuiltText } from './built.ts';
+import { rounding } from './rounding.ts';
 import type { StyledText } from './styled.ts';
-
-const rounding = 0.01;
 
 export interface Paragraph {
   readonly inline: Inline;
