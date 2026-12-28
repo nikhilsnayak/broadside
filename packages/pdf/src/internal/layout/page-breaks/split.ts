@@ -1,13 +1,13 @@
 import { type Flow, isFixed, isAbsoluteOnce } from '../flow.ts';
 import type { Parent } from './anchor.ts';
 
-export interface Parts {
+export interface PageDivision {
   readonly current: ReadonlyArray<Flow>;
   readonly next: ReadonlyArray<Flow>;
   readonly oversized: ReadonlyArray<Flow>;
 }
 
-export interface Split extends Parts {
+export interface Split extends PageDivision {
   readonly hasContentOnThisPage: boolean;
 }
 
@@ -29,7 +29,7 @@ export interface Room {
   readonly remainder: 'drop' | 'keep';
 }
 
-export function hasNextPage({ next }: Parts) {
+export function hasNextPage({ next }: PageDivision) {
   return !next.every(isFixed);
 }
 
@@ -37,7 +37,7 @@ export function isSplitAlone(node: Flow, { inside }: Room) {
   return inside === 'view' && isAbsoluteOnce(node);
 }
 
-export function joinParts(parts: ReadonlyArray<Parts>): Parts {
+export function joinDivisions(parts: ReadonlyArray<PageDivision>): PageDivision {
   return {
     current: parts.flatMap(({ current }) => current),
     next: parts.flatMap(({ next }) => next),

@@ -5,7 +5,7 @@ import { canWrap, type Flow, isFixed, isFloating, isInFlow } from '../flow.ts';
 import { belongsOnNextPage, withoutBreak, movedToNextPage } from './breakBefore.ts';
 import { drawnTop, startsUnder, endsOnPage } from './contentPosition.ts';
 import { hasOwnHeight, heightsRepeatedAfter, overruns } from './pageCut.ts';
-import { type Split, type Parts, type Room, joinParts, isSplitAlone } from './split.ts';
+import { type Split, type PageDivision, type Room, joinDivisions, isSplitAlone } from './split.ts';
 import { splitAbsolute } from './splitAbsolute.ts';
 import { splitNode } from './splitView.ts';
 
@@ -13,8 +13,8 @@ export function splitRest(
   nodes: ReadonlyArray<Flow>,
   room: Room,
   move: (node: Flow) => Flow = (node) => node,
-): Parts {
-  const parts = nodes.map((node): Parts => {
+): PageDivision {
+  const parts = nodes.map((node): PageDivision => {
     if (isFixed(node)) {
       return { current: [node], next: [node], oversized: [] };
     }
@@ -22,7 +22,7 @@ export function splitRest(
       ? splitAbsolute(node, room)
       : { current: [], next: [move(node)], oversized: [] };
   });
-  return joinParts(parts);
+  return joinDivisions(parts);
 }
 
 function splitDownwards(
@@ -70,8 +70,8 @@ function splitDownwards(
       fullPageHeight: page.fullPageHeight - below,
     };
     const rest = () => nodes.slice(index + 1);
-    const stopWith = (part: Partial<Parts>) =>
-      joinParts([
+    const stopWith = (part: Partial<PageDivision>) =>
+      joinDivisions([
         { current, next, oversized },
         { current: [], next: [], oversized: [], ...part },
         splitRest(rest(), page),

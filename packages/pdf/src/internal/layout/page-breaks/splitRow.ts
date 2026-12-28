@@ -5,11 +5,11 @@ import { mustBreakBefore, withoutBreak } from './breakBefore.ts';
 import { drawnTop, contentTop, fitsNothing, startsUnder, endsOnPage } from './contentPosition.ts';
 import {
   type Split,
-  type Parts,
+  type PageDivision,
   type Room,
   hasNextPage,
   isSplitAlone,
-  joinParts,
+  joinDivisions,
 } from './split.ts';
 import { splitColumn, splitRest } from './splitColumn.ts';
 import { splitView } from './splitView.ts';
@@ -130,7 +130,7 @@ function splitLine(
 }
 
 export function splitRow(nodes: ReadonlyArray<Flow>, room: Room): Split {
-  const parts: Array<Parts> = [];
+  const parts: Array<PageDivision> = [];
   const lines = linesOf(nodes, room.parent.style);
   const isReversed = room.parent.style.flexWrap === 'wrap-reverse';
   let hasContentOnThisPage = false;
@@ -149,5 +149,5 @@ export function splitRow(nodes: ReadonlyArray<Flow>, room: Room): Split {
     isCut = split.continues;
   }
   const ordered = isReversed ? parts.toReversed() : parts;
-  return { ...joinParts(ordered), hasContentOnThisPage };
+  return { ...joinDivisions(ordered), hasContentOnThisPage };
 }
