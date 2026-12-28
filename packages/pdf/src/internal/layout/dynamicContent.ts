@@ -44,13 +44,13 @@ export function hasDynamic(node: Flow): boolean {
   }
 }
 
-function isSettled<E>({ page, nested }: Place<E>, dynamic: Dynamic) {
+function keepsOutput<E>({ page, nested }: Place<E>, dynamic: Dynamic) {
   return page._tag === 'Splitting' && dynamic.nested && !nested;
 }
 
 const resolveText = Effect.fnUntraced(function* <E>(place: Place<E>, node: StyledText) {
   const { dynamic, style, paragraph } = node;
-  if (dynamic === undefined || isSettled(place, dynamic)) {
+  if (dynamic === undefined || keepsOutput(place, dynamic)) {
     return node;
   }
   const { resolver, sheet, page, nested } = place;
@@ -80,7 +80,7 @@ const childrenOf = Effect.fnUntraced(function* <E>(
 
 const resolveView = Effect.fnUntraced(function* <E>(place: Place<E>, node: StyledView) {
   const { dynamic } = node;
-  if (dynamic !== undefined && isSettled(place, dynamic)) {
+  if (dynamic !== undefined && keepsOutput(place, dynamic)) {
     return node;
   }
   const { nested } = place;

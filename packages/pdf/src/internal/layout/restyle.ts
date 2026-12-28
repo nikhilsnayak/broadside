@@ -20,9 +20,9 @@ function restyledFrame(
   };
 }
 
-function restyledText({ text, split }: FlowText, restyling: Restyling) {
-  return restyling === 'fresh' && text.besideFloats && split !== 'ended'
-    ? { paragraph: split === 'rest' ? paragraphLeft(text) : text.paragraph, typeset: undefined }
+function restyledText({ text, part }: FlowText, restyling: Restyling) {
+  return restyling === 'fresh' && text.besideFloats && part !== 'ended'
+    ? { paragraph: part === 'rest' ? paragraphLeft(text) : text.paragraph, typeset: undefined }
     : { paragraph: text.paragraph, typeset: text };
 }
 
@@ -32,7 +32,7 @@ export function restyleView(flow: FlowView, restyling: Restyling = 'fresh'): Sty
     ...restyledFrame(flow, restyling),
     dynamic: flow.dynamic,
     background: flow.background,
-    split: flow.split,
+    part: flow.part,
     children: flow.children.map((child) => restyle(child, restyling)),
   };
 }
@@ -50,8 +50,8 @@ function restyle(flow: Flow, restyling: Restyling): Styled {
         dynamic: flow.dynamic,
         lineBreaks: flow.lineBreaks,
         ...restyledText(flow, restyling),
-        split: flow.split,
-        besideFloats: flow.besideFloats,
+        part: flow.part,
+        wrapsFloats: flow.wrapsFloats,
       };
   }
 }

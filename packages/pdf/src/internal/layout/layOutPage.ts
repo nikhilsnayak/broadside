@@ -17,7 +17,7 @@ import { buildView } from './buildPage.ts';
 import type { Built, BuiltText, BuiltView } from './built.ts';
 import { boxOf } from './computedBox.ts';
 import { openNodes } from './engine.ts';
-import { hasClearance, hasFloats, isSettled, pinFloats, resolveFloats } from './floats.ts';
+import { hasClearance, hasFloats, hasSettled, pinFloats, resolveFloats } from './floats.ts';
 import type { Flow, FlowText, FlowView } from './flow.ts';
 import type { Sheet } from './preparePage.ts';
 import { type Clearing, restyleView } from './restyle.ts';
@@ -59,7 +59,7 @@ function flowView(built: BuiltView): FlowView {
     ...flowFrame(built),
     dynamic: built.node.dynamic,
     background: built.node.background,
-    split: built.node.split,
+    part: built.node.part,
     children: built.children.map(flowOf),
   };
 }
@@ -76,8 +76,8 @@ function flowText(built: BuiltText): FlowText {
     dynamic: node.dynamic,
     lineBreaks: node.lineBreaks,
     text: { ...lines, paragraph: node.paragraph },
-    split: node.split,
-    besideFloats: node.besideFloats,
+    part: node.part,
+    wrapsFloats: node.wrapsFloats,
   };
 }
 
@@ -136,7 +136,7 @@ export const layOutPage = Effect.fnUntraced(function* (
     const laid: FlowView = yield* layOutOnce(sheet, restyleView(resolved, clearing), height);
     const shrinking = round < roundsToSettle ? 'mayShrink' : 'keepsHeight';
     resolved = resolveFloats(round < roundsToHold ? laid : pinFloats(laid), shrinking);
-    if (isSettled(laid, resolved, clearing)) {
+    if (hasSettled(laid, resolved, clearing)) {
       if (clearing === 'belowFloats' || !hasClearance(resolved.children)) {
         return resolved;
       }

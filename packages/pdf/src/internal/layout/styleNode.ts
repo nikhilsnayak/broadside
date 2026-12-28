@@ -110,8 +110,8 @@ function styleNode(scope: Scope, node: Node, parent: ResolvedStyle): Styled {
       lineBreaks: node.lineBreaks,
       paragraph: styleParagraph(scope, phrases, { style, hyphenation: node.hyphenation }),
       typeset: undefined,
-      split: 'whole',
-      besideFloats: false,
+      part: 'whole',
+      wrapsFloats: false,
     };
   }
   const children = node.content._tag === 'Children' ? node.content.children : [];
@@ -120,7 +120,7 @@ function styleNode(scope: Scope, node: Node, parent: ResolvedStyle): Styled {
     ...frame,
     dynamic,
     background: node.background,
-    split: false,
+    part: 'whole',
     children: styleNodes(scope, children, style),
   };
 }

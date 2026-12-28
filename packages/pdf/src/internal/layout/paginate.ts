@@ -24,18 +24,20 @@ import { rounding } from './rounding.ts';
 import { hasNextPage, placeFirstWhole, remainingWork, splitChildren } from './splitNodes.ts';
 import { unstretchAtPageEnd } from './unstretch.ts';
 
-interface Left {
+interface LeastLeft {
   readonly work: number;
   readonly height: number;
 }
+
+type LayingOut = 'inParts' | 'whole';
 
 interface PageToSplit {
   readonly sheet: Sheet;
   readonly remaining: Remaining;
   readonly nodes: ReadonlyArray<Flow>;
   readonly height: number;
-  readonly inParts: boolean;
-  readonly least: Left;
+  readonly layingOut: LayingOut;
+  readonly least: LeastLeft;
 }
 
 const splitWithProgress = Effect.fnUntraced(function* ({
@@ -43,23 +45,27 @@ const splitWithProgress = Effect.fnUntraced(function* ({
   remaining: { page: uncut, rest },
   nodes: stretched,
   height: pageHeight,
-  inParts,
+  layingOut,
   least,
 }: PageToSplit) {
   const height = pageHeight - sheet.paddingBottom;
   const fullPageHeight = height - sheet.paddingTop;
   const growing = { ...uncut, style: { ...uncut.style, height: undefined }, children: stretched };
   const unstretched = yield* unstretchAtPageEnd(sheet, growing, { height, fullPageHeight });
-  const room = { height, fullPageHeight, anchor: 'page', remainder: 'drop' } as const;
-  const uncutSplit = splitChildren(unstretched, { ...room, parent: growing, first: 'mayMove' });
+  const room = { height, fullPageHeight, inside: 'page', remainder: 'drop' } as const;
+  const uncutSplit = splitChildren(unstretched, {
+    ...room,
+    parent: growing,
+    firstContent: 'mayMove',
+  });
   if (!hasNextPage(uncutSplit)) {
     return { page: uncut, split: uncutSplit, next: undefined, least };
   }
   const parent = withPlacesKept({ ...growing, children: unstretched }, growing.style);
   const nodes = parent.children;
   const page = { ...uncut, style: { ...parent.style, height: uncut.style.height } };
-  for (const first of ['mayMove', 'splitsApart', 'mustStay'] as const) {
-    const split = splitChildren(nodes, { ...room, parent, first });
+  for (const firstContent of ['mayMove', 'splitsApart', 'mustStay'] as const) {
+    const split = splitChildren(nodes, { ...room, parent, firstContent });
     if (!hasNextPage(split)) {
       return { page, split, next: undefined, least };
     }
@@ -69,7 +75,7 @@ const splitWithProgress = Effect.fnUntraced(function* ({
     };
     const work = remainingWork(split.next);
     const hasLessWork = work < Math.min(remainingWork(nodes), least.work);
-    const next = yield* hasLessWork && inParts
+    const next = yield* hasLessWork && layingOut === 'inParts'
       ? layOutLeading(sheet, nextPage, height)
       : layOutWhole(sheet, nextPage);
     if (hasLessWork) {
@@ -105,16 +111,16 @@ const paginate = Effect.fnUntraced(function* <E>(
   }
   const pages: Array<FlowView> = [];
   const whole = yield* layOutPage(sheet, root, undefined);
-  let inParts = canLayOutInParts(whole);
+  let layingOut: LayingOut = canLayOutInParts(whole) ? 'inParts' : 'whole';
   let remaining: Remaining | undefined = { page: whole, rest: undefined };
-  let least: Left = { work: Infinity, height: Infinity };
+  let least: LeastLeft = { work: Infinity, height: Infinity };
   while (remaining !== undefined) {
     const pageNumber = firstPageNumber + pages.length;
     const context = { resolver, sheet, page: { _tag: 'Splitting', pageNumber } } as const;
     let unsplit: Remaining = remaining;
     let resolved = yield* resolveDynamicPage(context, unsplit.page);
     if (unsplit.rest !== undefined && !keepsDynamicHeights(unsplit.page, resolved)) {
-      inParts = false;
+      layingOut = 'whole';
       unsplit = yield* layOutWhole(sheet, withRest(unsplit.page, unsplit.rest));
       resolved = yield* resolveDynamicPage(context, unsplit.page);
     }
@@ -123,7 +129,7 @@ const paginate = Effect.fnUntraced(function* <E>(
       remaining: { page: resolved, rest: unsplit.rest },
       nodes: withRest(resolved, unsplit.rest).children,
       height,
-      inParts,
+      layingOut,
       least,
     });
     const { page, split, next } = progress;

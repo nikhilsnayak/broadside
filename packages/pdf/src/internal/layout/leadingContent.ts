@@ -15,11 +15,11 @@ import { layOutPage } from './layOutPage.ts';
 import { heightsRepeatedAfter } from './pageCut.ts';
 import type { Sheet } from './preparePage.ts';
 import { restyleView } from './restyle.ts';
-import { heightOf as textHeight } from './textParagraph.ts';
+import { textHeight } from './textParagraph.ts';
 
 const slack = 1;
-const tie = 0.01;
-const rounding = 0.001;
+const edgeTolerance = 0.01;
+const heightTolerance = 0.001;
 
 interface Cut {
   readonly last: number;
@@ -97,7 +97,7 @@ function canCutInside(node: Flow): node is FlowView {
   );
 }
 
-function heightOf(node: Flow) {
+function flowHeight(node: Flow) {
   return node._tag === 'Text' ? textHeight(node.text) : node.box.height;
 }
 
@@ -112,14 +112,14 @@ function cutAfter(
       continue;
     }
     const room = height - filled;
-    if (heightOf(child) > room && canCutInside(child)) {
+    if (flowHeight(child) > room && canCutInside(child)) {
       const inside = cutAfter(child, room);
       filled += inside.height;
       if (inside.cut !== undefined) {
         return { cut: { last: index, inside: inside.cut }, height: filled };
       }
     } else {
-      filled += heightOf(child);
+      filled += flowHeight(child);
     }
     if (filled > height && index < lastFlowing) {
       return { cut: { last: index, inside: undefined }, height: filled };
@@ -149,7 +149,10 @@ function bottomOf(view: FlowView, { last, inside }: Cut): number {
 }
 
 function heightOfAll(children: ReadonlyArray<Flow>) {
-  return children.reduce((total, child) => (isInFlow(child) ? total + heightOf(child) : total), 0);
+  return children.reduce(
+    (total, child) => (isInFlow(child) ? total + flowHeight(child) : total),
+    0,
+  );
 }
 
 function joinRest(leading: FlowView, whole: FlowView, { last, inside }: Cut): FlowView {
@@ -185,7 +188,7 @@ export function keepsDynamicHeights(page: FlowView, resolved: FlowView) {
     (child, index) =>
       !isInFlow(child) ||
       !hasDynamic(child) ||
-      Math.abs(child.box.height - (resolved.children[index]?.box.height ?? 0)) < rounding,
+      Math.abs(child.box.height - (resolved.children[index]?.box.height ?? 0)) < heightTolerance,
   );
 }
 
@@ -215,8 +218,8 @@ function splitsTheSameWhenRounded(
     const fullPageHeight = wholePageHeight - (repeated[index] ?? 0);
     const { top, height: ownHeight } = child.box;
     if (
-      Math.abs(ownHeight - fullPageHeight) < tie ||
-      edgesOf(child).some((edge) => Math.abs(edge - height) < tie)
+      Math.abs(ownHeight - fullPageHeight) < edgeTolerance ||
+      edgesOf(child).some((edge) => Math.abs(edge - height) < edgeTolerance)
     ) {
       return false;
     }

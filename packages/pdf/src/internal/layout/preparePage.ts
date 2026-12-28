@@ -85,7 +85,7 @@ export function preparePage(
       pinned: undefined,
       dynamic: undefined,
       background: undefined,
-      split: false,
+      part: 'whole',
       children:
         height === undefined
           ? children

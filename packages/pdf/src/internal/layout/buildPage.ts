@@ -3,6 +3,7 @@
 
 import { Edge, type MeasureFunction, type Node as YogaNode } from '#yoga';
 
+import { extraMargin } from './box.ts';
 import type { Built, BuiltImage, BuiltText, BuiltView } from './built.ts';
 import { measureImage } from './measureImage.ts';
 import type { Styled, StyledImage, StyledText, StyledView } from './styled.ts';
@@ -18,7 +19,7 @@ interface BuildContext {
 function applyFrame(yogaNode: YogaNode, { style, clearance, pinned }: Styled) {
   applyStyle(yogaNode, style);
   if (clearance !== undefined) {
-    yogaNode.setMargin(Edge.Top, clearance.marginTop + clearance.extra);
+    yogaNode.setMargin(Edge.Top, clearance.marginTop + extraMargin(clearance));
   }
   if (pinned !== undefined) {
     yogaNode.setPosition(Edge.Top, pinned.top);

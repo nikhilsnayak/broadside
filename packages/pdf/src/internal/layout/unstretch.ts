@@ -8,7 +8,7 @@ import { canWrap, type Flow, type FlowView, isFixed, isInFlow, isRowStyle } from
 import { layOutAlone } from './layOutPage.ts';
 import { heightsRepeatedAfter, overruns } from './pageCut.ts';
 import type { Sheet } from './preparePage.ts';
-import { heightOf } from './textParagraph.ts';
+import { textHeight } from './textParagraph.ts';
 
 interface PageEnd {
   readonly height: number;
@@ -26,7 +26,7 @@ const unstretched = Effect.fnUntraced(function* (sheet: Sheet, node: Flow): Effe
   const content = contentArea(box);
   const inside =
     node._tag === 'Text'
-      ? heightOf(node.text)
+      ? textHeight(node.text)
       : (content.width * node.image.height) / node.image.width;
   const natural = Math.max(numberOrZero(style.minHeight), box.height - content.height + inside);
   return { ...node, box: { ...box, height: Math.min(box.height, natural) } };

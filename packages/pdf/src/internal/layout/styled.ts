@@ -2,7 +2,7 @@ import type { LoadedImage } from '../image/loadedImage.ts';
 import type { ResolvedStyle } from '../style/resolvedStyle.ts';
 import type { Dynamic, LineBreaks, NodeMeta, Placement } from '../tree/nodes.ts';
 import type { Clearance, Corners, Pin } from './box.ts';
-import type { Paragraph, TextSplit, Typeset } from './textParagraph.ts';
+import type { Paragraph, Part, TextPart, TypesetLines } from './textParagraph.ts';
 
 interface Frame {
   readonly style: ResolvedStyle;
@@ -17,7 +17,7 @@ export interface StyledView extends Frame {
   readonly _tag: 'View';
   readonly dynamic: Dynamic | undefined;
   readonly background: LoadedImage | undefined;
-  readonly split: boolean;
+  readonly part: Part;
   readonly children: ReadonlyArray<Styled>;
 }
 
@@ -26,9 +26,9 @@ export interface StyledText extends Frame {
   readonly dynamic: Dynamic | undefined;
   readonly lineBreaks: LineBreaks;
   readonly paragraph: Paragraph;
-  readonly typeset: Omit<Typeset, 'paragraph'> | undefined;
-  readonly split: TextSplit;
-  readonly besideFloats: boolean;
+  readonly typeset: TypesetLines | undefined;
+  readonly part: TextPart;
+  readonly wrapsFloats: boolean;
 }
 
 export interface StyledImage extends Frame {

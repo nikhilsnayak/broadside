@@ -7,7 +7,7 @@ import {
   isFixed,
   isFloating,
   isInFlow,
-  isPlacedOnce,
+  isAbsoluteOnce,
   isRowStyle,
 } from './flow.ts';
 
@@ -23,7 +23,7 @@ export function isStretched({ style }: Flow) {
 
 function resolvedLimits(node: Flow, whole: number): ResolvedStyle {
   const { style, box } = node;
-  const isCapped = isPlacedOnce(node) && style.maxHeight === '100%';
+  const isCapped = isAbsoluteOnce(node) && style.maxHeight === '100%';
   const minHeight = numberOrZero(fixedPercent(style.minHeight, whole));
   const maxHeight = numberOrZero(fixedPercent(style.maxHeight, whole));
   return {
@@ -39,7 +39,7 @@ export function topOf({ box }: Flow, parent: FlowView) {
   return box.top - box.marginTop - parent.box.borderTopWidth;
 }
 
-function placedStyle(child: Flow, parent: FlowView): ResolvedStyle {
+function absoluteStyle(child: Flow, parent: FlowView): ResolvedStyle {
   const { style, box } = child;
   const end = box.top + box.height + box.marginBottom;
   const isHeld = child.pinned?.height !== undefined;
@@ -102,7 +102,7 @@ function anchored(child: Flow, parent: FlowView): Flow {
     style: {
       ...style,
       ...resolvedLimits(child, contentArea(parent.box).height),
-      ...(isPlacedOnce(child) ? placedStyle(child, parent) : offsetStyle(child, parent)),
+      ...(isAbsoluteOnce(child) ? absoluteStyle(child, parent) : offsetStyle(child, parent)),
     },
   };
 }
@@ -114,7 +114,7 @@ export function anchorChildren(parent: FlowView): ReadonlyArray<Flow> {
 export function keepAnchored(children: ReadonlyArray<Flow>, parent: FlowView): ReadonlyArray<Flow> {
   return children.map((child) => {
     const { style, box } = child;
-    if (!isPlacedOnce(child) || !isSet(style.bottom)) {
+    if (!isAbsoluteOnce(child) || !isSet(style.bottom)) {
       return child;
     }
     return {

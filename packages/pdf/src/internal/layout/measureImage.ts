@@ -3,6 +3,7 @@
 
 import { Edge, type MeasureFunction, MeasureMode } from '#yoga';
 
+import { extraMargin } from './box.ts';
 import type { BuiltImage } from './built.ts';
 
 const safetyHeight = 10;
@@ -15,7 +16,7 @@ export function measureImage(
     const [width, widthMode, height, heightMode] = constraints;
     const ratio = image.width / image.height;
     const margins = yogaNode.getComputedMargin(Edge.Top) + yogaNode.getComputedMargin(Edge.Bottom);
-    const area = pageArea - margins + (clearance?.extra ?? 0) - safetyHeight;
+    const area = pageArea - margins + extraMargin(clearance) - safetyHeight;
     if (widthMode === MeasureMode.Exactly && heightMode === MeasureMode.Undefined) {
       return { width, height: Math.min(area, width / ratio) };
     }

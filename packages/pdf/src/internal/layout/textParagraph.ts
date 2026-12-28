@@ -28,10 +28,11 @@ export interface Paragraph {
   readonly from: { readonly whole: Paragraph; readonly start: LineStart } | undefined;
 }
 
-export type TextSplit = 'whole' | 'ended' | 'rest';
+export type Part = 'whole' | 'rest';
 
-export interface Typeset {
-  readonly paragraph: Paragraph;
+export type TextPart = Part | 'ended';
+
+export interface TypesetLines {
   readonly lines: ReadonlyArray<TextLine>;
   readonly top: number;
   readonly width: number;
@@ -40,7 +41,9 @@ export interface Typeset {
   readonly besideFloats: boolean;
 }
 
-type TypesetLines = Omit<Typeset, 'paragraph'>;
+export interface Typeset extends TypesetLines {
+  readonly paragraph: Paragraph;
+}
 
 export function paragraphLeft({ paragraph, lines }: Typeset): Paragraph {
   const start = lines[0]?.start;
@@ -105,7 +108,7 @@ function typeset(
   });
 }
 
-export function heightOf({ lines, top, minHeight }: TypesetLines) {
+export function textHeight({ lines, top, minHeight }: TypesetLines) {
   return Math.max(minHeight, linesHeight(lines) - top);
 }
 
@@ -165,11 +168,11 @@ function isReusable(typeset: TypesetLines, width: number) {
 }
 
 export function typesetWithin(
-  { style, paragraph, split }: StyledText,
+  { style, paragraph, part }: StyledText,
   previous: TypesetLines | undefined,
   area: TextArea,
 ) {
-  return previous !== undefined && (split !== 'whole' || isReusable(previous, area.width))
+  return previous !== undefined && (part !== 'whole' || isReusable(previous, area.width))
     ? previous
     : typesetLines(style, paragraph, area);
 }
@@ -195,7 +198,7 @@ export function measure(built: BuiltText): MeasureFunction {
     const wanted = typeset.besideFloats ? naturalWidth(node) : typeset.width;
     return {
       width: widthMode === MeasureMode.Exactly ? width : Math.min(width, wanted),
-      height: heightOf(typeset),
+      height: textHeight(typeset),
     };
   };
 }

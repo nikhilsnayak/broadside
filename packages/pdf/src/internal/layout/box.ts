@@ -50,11 +50,18 @@ export function contentArea(box: Box) {
   };
 }
 
-export interface Clearance {
-  readonly marginTop: number;
-  readonly extra: number;
-  readonly missing: number;
-  readonly push: 'first' | 'beyondParent' | 'gaveUp';
+export type Clearance =
+  | {
+      readonly _tag: 'Pushed';
+      readonly marginTop: number;
+      readonly extra: number;
+      readonly missing: number;
+      readonly reach: 'floats' | 'beyondParent';
+    }
+  | { readonly _tag: 'GaveUp'; readonly marginTop: number };
+
+export function extraMargin(clearance: Clearance | undefined) {
+  return clearance?._tag === 'Pushed' ? clearance.extra : 0;
 }
 
 export interface Pin {

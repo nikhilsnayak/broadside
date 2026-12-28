@@ -2,7 +2,7 @@ import type { LoadedImage } from '../image/loadedImage.ts';
 import type { ResolvedStyle } from '../style/resolvedStyle.ts';
 import type { Dynamic, LineBreaks, NodeMeta, Placement } from '../tree/nodes.ts';
 import type { Box, Clearance, Corners, Pin } from './box.ts';
-import type { TextSplit, Typeset } from './textParagraph.ts';
+import type { Part, TextPart, Typeset } from './textParagraph.ts';
 
 interface Frame {
   readonly style: ResolvedStyle;
@@ -18,7 +18,7 @@ export interface FlowView extends Frame {
   readonly _tag: 'View';
   readonly dynamic: Dynamic | undefined;
   readonly background: LoadedImage | undefined;
-  readonly split: boolean;
+  readonly part: Part;
   readonly children: ReadonlyArray<Flow>;
 }
 
@@ -27,8 +27,8 @@ export interface FlowText extends Frame {
   readonly dynamic: Dynamic | undefined;
   readonly lineBreaks: LineBreaks;
   readonly text: Typeset;
-  readonly split: TextSplit;
-  readonly besideFloats: boolean;
+  readonly part: TextPart;
+  readonly wrapsFloats: boolean;
 }
 
 interface FlowImage extends Frame {
@@ -62,7 +62,7 @@ export function isFloating({ style }: Pick<Flow, 'style'>) {
   return style.float === 'left' || style.float === 'right';
 }
 
-export function isPlacedOnce(node: Flow) {
+export function isAbsoluteOnce(node: Flow) {
   return !isInFlow(node) && !isFixed(node);
 }
 

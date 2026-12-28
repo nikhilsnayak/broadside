@@ -1,6 +1,6 @@
 import { isSet, type ResolvedStyle } from '../style/resolvedStyle.ts';
 import { fixedPercent, numberOrZero } from '../style/units.ts';
-import { type Box, contentArea } from './box.ts';
+import { type Box, contentArea, extraMargin } from './box.ts';
 import { hasDynamic } from './dynamicContent.ts';
 import {
   type Flow,
@@ -16,23 +16,25 @@ import { rounding } from './rounding.ts';
 
 const lineSlack = 0.001;
 
-function widthKept(node: Flow, isLineOpen: boolean): ResolvedStyle {
+type Widening = 'mayWiden' | 'keepsWidth';
+
+function widthKept(node: Flow, widening: Widening): ResolvedStyle {
   const { style, box } = node;
   const isSizedByContent =
     !isSet(style.width) &&
     !isSet(style.flexBasis) &&
     !style.flexGrow &&
     style.aspectRatio === undefined;
-  return isLineOpen && isSizedByContent && hasDynamic(node)
+  return widening === 'mayWiden' && isSizedByContent && hasDynamic(node)
     ? { width: undefined, minWidth: box.width }
     : { width: box.width, minWidth: undefined, maxWidth: undefined };
 }
 
-function withSizeKept(node: Flow, isLineOpen: boolean): ResolvedStyle {
+function withSizeKept(node: Flow, widening: Widening): ResolvedStyle {
   const { box } = node;
   return {
     ...withRatioFixed(node),
-    ...widthKept(node, isLineOpen),
+    ...widthKept(node, widening),
     paddingTop: box.paddingTop,
     paddingRight: box.paddingRight,
     paddingBottom: box.paddingBottom,
@@ -40,10 +42,10 @@ function withSizeKept(node: Flow, isLineOpen: boolean): ResolvedStyle {
   };
 }
 
-function withPlaceKept(node: Flow, isLineOpen: boolean): ResolvedStyle {
+function withPlaceKept(node: Flow, widening: Widening): ResolvedStyle {
   const { style, box } = node;
   return {
-    ...withSizeKept(node, isLineOpen),
+    ...withSizeKept(node, widening),
     left: undefined,
     right: undefined,
     marginTop: style.marginTop === 'auto' ? 'auto' : box.marginTop,
@@ -122,7 +124,7 @@ function stylesAcross({ style, box, children }: FlowView): ReadonlyArray<Resolve
       end = start + node.box.width;
       const isLineEnd = isWrapping(style) && index === inFlow.length - 1;
       const overlap = Math.min(0, node.box[after]);
-      const kept = withPlaceKept(node, !isWrapping(style));
+      const kept = withPlaceKept(node, isWrapping(style) ? 'keepsWidth' : 'mayWiden');
       styles.set(node, {
         ...kept,
         left: node.style.left,
@@ -143,13 +145,13 @@ function isRendered(node: Flow) {
 
 function stylesDown(
   { style, box, children }: FlowView,
-  isOpen: boolean,
+  widening: Widening,
 ): ReadonlyArray<ResolvedStyle> {
   const { left } = contentArea(box);
   return children.map((child) =>
     isInFlow(child) && !isRendered(child)
       ? {
-          ...withPlaceKept(child, isOpen || isAsWideAsContent(child.style, style)),
+          ...withPlaceKept(child, isAsWideAsContent(child.style, style) ? 'mayWiden' : widening),
           marginLeft: child.box.left - left,
           marginRight: 0,
           alignSelf: 'flex-start',
@@ -158,20 +160,20 @@ function stylesDown(
   );
 }
 
-function withAllPlacesKept(view: FlowView, isOpen: boolean): FlowView {
+function withAllPlacesKept(view: FlowView, widening: Widening): FlowView {
   const { style } = view;
   const isRow = isRowStyle(style);
   if (!isRow && isWrapping(style)) {
     return view;
   }
-  const styles = isRow ? stylesAcross(view) : stylesDown(view, isOpen);
+  const styles = isRow ? stylesAcross(view) : stylesDown(view, widening);
   return {
     ...view,
     style: isRow ? { ...style, justifyContent: 'flex-start', columnGap: 0 } : style,
     children: view.children.map((child, index) => {
       const kept = { ...child, style: styles[index] ?? child.style };
       return kept._tag === 'View' && isInFlow(child) && !isRendered(child)
-        ? withAllPlacesKept(kept, !isSet(kept.style.width))
+        ? withAllPlacesKept(kept, isSet(kept.style.width) ? 'keepsWidth' : 'mayWiden')
         : kept;
     }),
   };
@@ -203,7 +205,7 @@ export function withTopsKept(view: FlowView): FlowView {
   if (!isSpread || !isPlain || isRepeated || view.dynamic !== undefined || first === undefined) {
     return view;
   }
-  const startOf = (node: Flow) => node.box.top - node.box.marginTop - (node.clearance?.extra ?? 0);
+  const startOf = (node: Flow) => node.box.top - node.box.marginTop - extraMargin(node.clearance);
   const endOf = (node: Flow) => node.box.top + node.box.height + node.box.marginBottom;
   const lead = startOf(first) - contentArea(box).top;
   const last = inFlow.at(-1) ?? first;
@@ -238,8 +240,8 @@ export function withTopsKept(view: FlowView): FlowView {
 
 export function withPlacesKept(view: FlowView, parent: ResolvedStyle): FlowView {
   if (isAsWideAsContent(view.style, parent)) {
-    const kept = withAllPlacesKept(view, true);
-    return { ...kept, style: withSizeKept(kept, true) };
+    const kept = withAllPlacesKept(view, 'mayWiden');
+    return { ...kept, style: withSizeKept(kept, 'mayWiden') };
   }
-  return isRowStyle(view.style) ? withAllPlacesKept(view, false) : view;
+  return isRowStyle(view.style) ? withAllPlacesKept(view, 'keepsWidth') : view;
 }

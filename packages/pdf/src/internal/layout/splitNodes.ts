@@ -22,7 +22,7 @@ import {
   isFixed,
   isFloating,
   isInFlow,
-  isPlacedOnce,
+  isAbsoluteOnce,
   isRowStyle,
   isWrapping,
   presenceAhead,
@@ -35,17 +35,17 @@ export interface Split {
   readonly current: ReadonlyArray<Flow>;
   readonly next: ReadonlyArray<Flow>;
   readonly oversized: ReadonlyArray<Flow>;
-  readonly placed: boolean;
+  readonly hasContentOnThisPage: boolean;
 }
 
-type FirstContent = 'mayMove' | 'splitsApart' | 'mustStay';
+export type FirstContent = 'mayMove' | 'splitsApart' | 'mustStay';
 
 interface Room {
   readonly parent: Parent;
   readonly height: number;
   readonly fullPageHeight: number;
-  readonly first: FirstContent;
-  readonly anchor: 'page' | 'view';
+  readonly firstContent: FirstContent;
+  readonly inside: 'page' | 'view';
   readonly remainder: 'drop' | 'keep';
 }
 
@@ -70,9 +70,13 @@ function lacksPresence(child: Flow, rest: () => ReadonlyArray<Flow>, height: num
 function belongsOnNextPage(
   child: Flow,
   rest: () => ReadonlyArray<Flow>,
-  { height, first, isFirst }: Pick<Room, 'height' | 'first'> & { readonly isFirst: boolean },
+  {
+    height,
+    firstContent,
+    isFirst,
+  }: Pick<Room, 'height' | 'firstContent'> & { readonly isFirst: boolean },
 ) {
-  if (first === 'mayMove' && mustBreakBefore(child)) {
+  if (firstContent === 'mayMove' && mustBreakBefore(child)) {
     return true;
   }
   if (height < child.box.top + child.box.height) {
@@ -107,7 +111,7 @@ interface SplitNode {
   readonly current: Flow;
   readonly next: Flow | undefined;
   readonly oversized: ReadonlyArray<Flow>;
-  readonly placed: boolean;
+  readonly hasContentOnThisPage: boolean;
 }
 
 function spaceAboveLines(node: Flow) {
@@ -147,7 +151,7 @@ function splitView(view: FlowView, room: Room): SplitNode {
     ...room,
     parent: node,
     height,
-    anchor: 'view',
+    inside: 'view',
     remainder,
   });
   const contentBottom = node.box.height - node.box.paddingBottom - node.box.borderBottomWidth;
@@ -167,9 +171,10 @@ function splitView(view: FlowView, room: Room): SplitNode {
   const startsLater = content.every(
     (child) => contentTop(child) >= height || fitsNothing(child, { ...room, height }),
   );
-  const isLeftEmpty = room.first === 'mustStay' && isSized && children.current.every(isFixed);
+  const isLeftEmpty =
+    room.firstContent === 'mustStay' && isSized && children.current.every(isFixed);
   const isEmptyHere =
-    room.first !== 'mayMove' &&
+    room.firstContent !== 'mayMove' &&
     !isRowStyle(node.style) &&
     (isLeftEmpty || (startsLater && (isSized || contentArea(node.box).top > 0)));
   const above = aboveCut(node, height);
@@ -177,7 +182,7 @@ function splitView(view: FlowView, room: Room): SplitNode {
   const repeated = heightRepeatedBefore(node, restTop);
   const start = restTop - repeated;
   const below = belowCut(node, start);
-  const placed = new Set(whole.filter(isPlacedOnce));
+  const absolutes = new Set(whole.filter(isAbsoluteOnce));
   const endsHere = remainder === 'drop' && children.oversized.length > 0 && !hasNextPage(children);
   const isTopKept = node.style.flexDirection === 'column-reverse' && !hasOwnHeight(node);
   const isSpreadOut = justifyContent === 'space-between' && !isRowStyle(view.style);
@@ -201,18 +206,18 @@ function splitView(view: FlowView, room: Room): SplitNode {
             ...spacing,
             ...(isSpreadOut ? { justifyContent } : {}),
           },
-          split: true,
+          part: 'rest',
           dynamic: isAskedAgain ? node.dynamic : undefined,
           children: isAskedAgain
             ? view.children
             : children.next.map((child) =>
-                placed.has(child)
+                absolutes.has(child)
                   ? raiseAnchored(child, { start, repeated })
                   : belowRepeated(child, repeated),
               ),
         },
     oversized: children.oversized,
-    placed: children.placed || isEmptyHere || content.length === 0,
+    hasContentOnThisPage: children.hasContentOnThisPage || isEmptyHere || content.length === 0,
   };
 }
 
@@ -226,7 +231,7 @@ function splitNode(whole: Flow, room: Room): SplitNode | undefined {
       return splitView(node, room);
     case 'Text':
       return {
-        ...splitText(node, room.height, room.first === 'mustStay'),
+        ...splitText(node, room.height, room.firstContent),
         oversized: [],
       };
     case 'Image':
@@ -258,7 +263,7 @@ function emptyColumn({ style, box, corners }: Flow, cut: number): Flow {
     pinned: undefined,
     dynamic: undefined,
     background: undefined,
-    split: true,
+    part: 'rest',
     children: [],
   };
 }
@@ -288,58 +293,71 @@ function emptyPart(node: Flow, room: Room): Split | undefined {
     return undefined;
   }
   const { current, next, oversized } = splitView(node, room);
-  return { current: [current], next: next === undefined ? [] : [next], oversized, placed: true };
+  return {
+    current: [current],
+    next: next === undefined ? [] : [next],
+    oversized,
+    hasContentOnThisPage: true,
+  };
 }
 
 function splitLine(
   nodes: ReadonlyArray<Flow>,
   room: Room,
 ): Split & { readonly continues: boolean } {
-  const isColumn = (node: Flow) => !isApart(node, room);
+  const isColumn = (node: Flow) => !isSplitAlone(node, room);
   const breakAt =
-    room.first === 'mayMove'
+    room.firstContent === 'mayMove'
       ? nodes.findIndex((node) => isColumn(node) && mustBreakBefore(node))
       : -1;
   const isAfterBreak = (index: number) => breakAt !== -1 && index >= breakAt;
   const startsBelow = (node: Flow) => contentTop(node) >= room.height;
   const floats = nodes.filter((node) => isFloating(node) && endsOnPage(node, room.height));
-  const isFloatEnough = room.first === 'mustStay' && (floats.length > 0 || hasClearance(nodes));
+  const isFloatEnough =
+    room.firstContent === 'mustStay' && (floats.length > 0 || hasClearance(nodes));
   const isTooLow = (node: Flow) => startsBelow(node) || fitsNothing(node, room);
   const isAnyStarted =
     isFloatEnough || nodes.some((node) => isInFlow(node) && !isFixed(node) && !isTooLow(node));
   const mustWait = (node: Flow) =>
     isTooLow(node) || floats.some((float) => startsUnder(drawnTop(node), float));
   const roomFor = (node: Flow): Room =>
-    room.first === 'mustStay' && isAnyStarted && isInFlow(node) && mustWait(node)
-      ? { ...room, first: 'splitsApart' }
+    room.firstContent === 'mustStay' && isAnyStarted && isInFlow(node) && mustWait(node)
+      ? { ...room, firstContent: 'splitsApart' }
       : room;
   const tried = nodes.map((node, index) => ({
     node,
     split:
       isAfterBreak(index) && !isFixed(node) && isColumn(node)
-        ? { current: [], next: [withoutBreak(node)], oversized: [], placed: false }
+        ? { current: [], next: [withoutBreak(node)], oversized: [], hasContentOnThisPage: false }
         : splitNodes([node], roomFor(node)),
   }));
-  const placed = isFloatEnough || tried.some(({ node, split }) => isColumn(node) && split.placed);
+  const hasContentOnThisPage =
+    isFloatEnough || tried.some(({ node, split }) => isColumn(node) && split.hasContentOnThisPage);
   const isColumnLeftOut = tried.some(
     ({ node, split }, index) =>
       (isInFlow(node) || isFloating(node)) &&
       !isFixed(node) &&
       !isAfterBreak(index) &&
-      !split.placed &&
+      !split.hasContentOnThisPage &&
       !startsBelow(node),
   );
-  if (placed && isColumnLeftOut && room.first === 'mayMove') {
-    return { ...splitRest(nodes, room, withoutBreak), placed: false, continues: true };
+  if (hasContentOnThisPage && isColumnLeftOut && room.firstContent === 'mayMove') {
+    return {
+      ...splitRest(nodes, room, withoutBreak),
+      hasContentOnThisPage: false,
+      continues: true,
+    };
   }
   const columns = tried.map((column, index) =>
-    placed && !column.split.placed && !isAfterBreak(index)
+    hasContentOnThisPage && !column.split.hasContentOnThisPage && !isAfterBreak(index)
       ? { ...column, split: emptyPart(column.node, roomFor(column.node)) ?? column.split }
       : column,
   );
   const continues = columns.some(({ node, split }) => isColumn(node) && hasNextPage(split));
   const orEmpty = (part: ReadonlyArray<Flow>, node: Flow) =>
-    part.length === 0 && placed && isInFlow(node) ? [emptyColumn(node, room.height)] : part;
+    part.length === 0 && hasContentOnThisPage && isInFlow(node)
+      ? [emptyColumn(node, room.height)]
+      : part;
   const restOf = ({ node, split }: (typeof columns)[number]) => {
     const { next } =
       split.next.length === 0 && split.oversized.length > 0
@@ -351,25 +369,28 @@ function splitLine(
     current: columns.flatMap(({ node, split }) => orEmpty(split.current, node)),
     next: columns.flatMap((column) => (continues ? restOf(column) : column.split.next)),
     oversized: columns.flatMap(({ split }) => split.oversized),
-    placed,
+    hasContentOnThisPage,
     continues,
   };
 }
 
 function splitRow(nodes: ReadonlyArray<Flow>, room: Room): Split {
-  const parts: Array<Omit<Split, 'placed'>> = [];
+  const parts: Array<Omit<Split, 'hasContentOnThisPage'>> = [];
   const lines = linesOf(nodes, room.parent.style);
   const isReversed = room.parent.style.flexWrap === 'wrap-reverse';
-  let placed = false;
+  let hasContentOnThisPage = false;
   let isCut = false;
   for (const line of isReversed ? lines.toReversed() : lines) {
     if (isCut) {
       parts.push(splitRest(line, room));
       continue;
     }
-    const split = splitLine(line, { ...room, first: placed ? 'mayMove' : room.first });
+    const split = splitLine(line, {
+      ...room,
+      firstContent: hasContentOnThisPage ? 'mayMove' : room.firstContent,
+    });
     parts.push(split);
-    placed ||= split.placed;
+    hasContentOnThisPage ||= split.hasContentOnThisPage;
     isCut = split.continues;
   }
   const ordered = isReversed ? parts.toReversed() : parts;
@@ -377,29 +398,29 @@ function splitRow(nodes: ReadonlyArray<Flow>, room: Room): Split {
     current: ordered.flatMap((part) => part.current),
     next: ordered.flatMap((part) => part.next),
     oversized: ordered.flatMap((part) => part.oversized),
-    placed,
+    hasContentOnThisPage,
   };
 }
 
-function isApart(node: Flow, { anchor }: Room) {
-  return anchor === 'view' && isPlacedOnce(node);
+function isSplitAlone(node: Flow, { inside }: Room) {
+  return inside === 'view' && isAbsoluteOnce(node);
 }
 
 function belowRepeated(child: Flow, repeated: number): Flow {
   const { style } = child;
-  return isPlacedOnce(child)
+  return isAbsoluteOnce(child)
     ? { ...child, style: { ...style, top: Math.min(numberOrZero(style.top), repeated) } }
     : child;
 }
 
-function splitPlaced(
+function splitAbsolute(
   child: Flow,
   room: Room,
   whenTooLow: 'mayMove' | 'mustStay' = 'mayMove',
 ): Split {
   const { top, height } = child.box;
-  const whole = { current: [child], next: [], oversized: [], placed: true };
-  const moved = { current: [], next: [child], oversized: [], placed: false };
+  const whole = { current: [child], next: [], oversized: [], hasContentOnThisPage: true };
+  const moved = { current: [], next: [child], oversized: [], hasContentOnThisPage: false };
   if (top >= room.height) {
     return moved;
   }
@@ -411,11 +432,11 @@ function splitPlaced(
       ? { ...whole, current: [{ ...child, style: { ...child.style, height: room.height - top } }] }
       : { ...whole, oversized: [child] };
   }
-  const first = top <= 0 ? room.first : 'mayMove';
-  const split = splitNode(child, { ...room, first });
+  const firstContent = top <= 0 ? room.firstContent : 'mayMove';
+  const split = splitNode(child, { ...room, firstContent });
   const startsBelow = contentTop(child) >= room.height || height > room.fullPageHeight;
-  const followsParent = isStretched(child) && first !== 'mustStay';
-  if (split !== undefined && (split.placed || startsBelow || followsParent)) {
+  const followsParent = isStretched(child) && firstContent !== 'mustStay';
+  if (split !== undefined && (split.hasContentOnThisPage || startsBelow || followsParent)) {
     return {
       ...split,
       current: [split.current],
@@ -437,20 +458,20 @@ function splitPlaced(
   if (whenTooLow === 'mustStay') {
     return { ...whole, oversized: [child] };
   }
-  return first === 'mustStay' ? whole : moved;
+  return firstContent === 'mustStay' ? whole : moved;
 }
 
 function splitRest(
   nodes: ReadonlyArray<Flow>,
   room: Room,
   move: (node: Flow) => Flow = (node) => node,
-): Omit<Split, 'placed'> {
-  const parts = nodes.map((node): Omit<Split, 'placed'> => {
+): Omit<Split, 'hasContentOnThisPage'> {
+  const parts = nodes.map((node): Omit<Split, 'hasContentOnThisPage'> => {
     if (isFixed(node)) {
       return { current: [node], next: [node], oversized: [] };
     }
-    return isApart(node, room)
-      ? splitPlaced(node, room)
+    return isSplitAlone(node, room)
+      ? splitAbsolute(node, room)
       : { current: [], next: [move(node)], oversized: [] };
   });
   return {
@@ -464,9 +485,7 @@ function needsNextPage(node: Flow): boolean {
   if (isFixed(node)) {
     return false;
   }
-  const isSplit =
-    node._tag === 'Text' ? node.split !== 'whole' : node._tag === 'View' && node.split;
-  if (node._tag === 'Image' || !isSplit || hasOwnHeight(node)) {
+  if (node._tag === 'Image' || node.part === 'whole' || hasOwnHeight(node)) {
     return true;
   }
   const { paddingBottom, borderBottomWidth } = node.box;
@@ -519,8 +538,8 @@ function splitDownwards(
   const current: Array<Flow> = [];
   const next: Array<Flow> = [];
   const oversized: Array<Flow> = [];
-  const mayBeStuck = page.first === 'mustStay' && !hasOwnHeight(page.parent);
-  let placed = false;
+  const mayBeStuck = page.firstContent === 'mustStay' && !hasOwnHeight(page.parent);
+  let hasContentOnThisPage = false;
   let leftOutTop = Infinity;
   let nextPageStarted = false;
   for (const [index, child] of nodes.entries()) {
@@ -529,16 +548,17 @@ function splitDownwards(
       next.push(child);
       continue;
     }
-    if (isApart(child, page)) {
-      const isStuck: boolean = isFloating(child) && !placed && mayBeStuck;
-      const apart = splitPlaced(child, page, isStuck ? 'mustStay' : 'mayMove');
-      placed ||= isStuck && apart.placed;
+    if (isSplitAlone(child, page)) {
+      const isStuck: boolean = isFloating(child) && !hasContentOnThisPage && mayBeStuck;
+      const apart = splitAbsolute(child, page, isStuck ? 'mustStay' : 'mayMove');
+      hasContentOnThisPage ||= isStuck && apart.hasContentOnThisPage;
       current.push(...apart.current);
       next.push(...apart.next);
       oversized.push(...apart.oversized);
       nextPageStarted ||= apart.current.length === 0;
       if (isFloating(child) && apart.current.length === 0 && child.box.top < page.height) {
-        leftOutTop = page.first === 'mustStay' ? Math.min(leftOutTop, child.box.top) : -Infinity;
+        leftOutTop =
+          page.firstContent === 'mustStay' ? Math.min(leftOutTop, child.box.top) : -Infinity;
       }
       continue;
     }
@@ -556,15 +576,15 @@ function splitDownwards(
     const rest = () => nodes.slice(index + 1);
     const splitAfter = () => splitRest(rest(), page);
     const isBelowPage = room.height <= child.box.top;
-    const top = page.first === 'mustStay' ? drawnTop(child) : child.box.top;
+    const top = page.firstContent === 'mustStay' ? drawnTop(child) : child.box.top;
     const isBelowFloat =
-      (isBelowPage && page.first === 'mustStay' && child.clearance !== undefined) ||
+      (isBelowPage && page.firstContent === 'mustStay' && child.clearance !== undefined) ||
       floats.some((node) => startsUnder(top, node)) ||
       current.some((node) => isFloating(node) && startsUnder(top, node));
-    placed ||= isBelowFloat;
+    hasContentOnThisPage ||= isBelowFloat;
     const isFirst = !isBelowFloat && current.every((node) => isFixed(node) || !isInFlow(node));
-    const first = isFirst ? room.first : 'mayMove';
-    const mustPlace = first === 'mustStay';
+    const firstContent = isFirst ? room.firstContent : 'mayMove';
+    const mustPlace = firstContent === 'mustStay';
     if (isBelowPage && !mustPlace) {
       next.push(nextPageStarted ? child : withoutBreak(child));
       nextPageStarted = true;
@@ -577,16 +597,19 @@ function splitDownwards(
         current: [...current, child, ...after.current],
         next: [...next, ...after.next],
         oversized: [...oversized, child, ...after.oversized],
-        placed: true,
+        hasContentOnThisPage: true,
       };
     }
-    if (!mustPlace && belongsOnNextPage(child, rest, { height: room.height, first, isFirst })) {
+    if (
+      !mustPlace &&
+      belongsOnNextPage(child, rest, { height: room.height, firstContent, isFirst })
+    ) {
       const after = splitAfter();
       return {
         current: [...current, ...after.current],
         next: [...next, movedToNextPage(child), ...after.next],
         oversized: [...oversized, ...after.oversized],
-        placed,
+        hasContentOnThisPage,
       };
     }
     const bottom = child.box.top + child.box.height;
@@ -596,26 +619,26 @@ function splitDownwards(
           ? { ...child, style: { ...child.style, marginBottom: Math.max(0, room.height - bottom) } }
           : child,
       );
-      placed = true;
+      hasContentOnThisPage = true;
       continue;
     }
-    const split = splitNode(mustPlace ? movedToNextPage(child) : child, { ...room, first });
-    if (split === undefined || (!split.placed && mustPlace)) {
+    const split = splitNode(mustPlace ? movedToNextPage(child) : child, { ...room, firstContent });
+    if (split === undefined || (!split.hasContentOnThisPage && mustPlace)) {
       const after = splitAfter();
       return {
         current: [...current, child, ...after.current],
         next: [...next, ...after.next],
         oversized: [...oversized, ...after.oversized],
-        placed: true,
+        hasContentOnThisPage: true,
       };
     }
-    if (!split.placed) {
+    if (!split.hasContentOnThisPage) {
       const after = splitAfter();
       return {
         current: [...current, ...after.current],
         next: [...next, isFirst ? child : withoutBreak(child), ...after.next],
         oversized: [...oversized, ...after.oversized],
-        placed,
+        hasContentOnThisPage,
       };
     }
     current.push(split.current);
@@ -624,9 +647,9 @@ function splitDownwards(
       nextPageStarted ||= isInFlow(child);
     }
     oversized.push(...split.oversized);
-    placed = true;
+    hasContentOnThisPage = true;
   }
-  return { current, next, oversized, placed };
+  return { current, next, oversized, hasContentOnThisPage };
 }
 
 export function placeFirstWhole(nodes: ReadonlyArray<Flow>): Split {
@@ -635,7 +658,7 @@ export function placeFirstWhole(nodes: ReadonlyArray<Flow>): Split {
     current: nodes.filter((node, index) => index <= first || isFixed(node)),
     next: nodes.filter((node, index) => index > first || isFixed(node)),
     oversized: nodes.slice(first, first + 1),
-    placed: true,
+    hasContentOnThisPage: true,
   };
 }
 
@@ -643,21 +666,24 @@ export function hasNextPage({ next }: Split) {
   return !next.every(isFixed);
 }
 
-export function remainingWork(nodes: ReadonlyArray<Flow>, isRendered = false): number {
+export function remainingWork(
+  nodes: ReadonlyArray<Flow>,
+  source: 'document' | 'render' = 'document',
+): number {
   return nodes.reduce((total, node) => {
     if (node.placement._tag === 'Fixed') {
       return total;
     }
     const { wrap } = node.placement;
-    const pendingProps = isRendered ? 0 : Number(node.placement.break) + Number(!wrap);
-    return total + 1 + workInside(node, isRendered) + pendingProps;
+    const pendingProps = source === 'render' ? 0 : Number(node.placement.break) + Number(!wrap);
+    return total + 1 + workInside(node, source) + pendingProps;
   }, 0);
 }
 
-function workInside(node: Flow, isRendered: boolean) {
+function workInside(node: Flow, source: 'document' | 'render') {
   switch (node._tag) {
     case 'View':
-      return remainingWork(node.children, isRendered || node.dynamic !== undefined);
+      return remainingWork(node.children, node.dynamic === undefined ? source : 'render');
     case 'Text':
       return node.text.lines.length;
     case 'Image':

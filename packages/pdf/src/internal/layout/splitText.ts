@@ -6,7 +6,8 @@ import { hasAutoHeight } from '../style/resolvedStyle.ts';
 import { contentArea } from './box.ts';
 import type { FlowText } from './flow.ts';
 import { aboveCut, belowCut, hasOwnHeight, overruns } from './pageCut.ts';
-import { heightOf } from './textParagraph.ts';
+import type { FirstContent } from './splitNodes.ts';
+import { textHeight } from './textParagraph.ts';
 
 function linesWithin({ text: { lines, top } }: FlowText, height: number) {
   const cut = lines.findIndex(({ box }) => overruns(box.y - top + box.height, height));
@@ -32,19 +33,24 @@ function linesToKeep(node: FlowText, height: number) {
 export function splitText(
   node: FlowText,
   pageHeight: number,
-  mustPlaceFirst: boolean,
-): { readonly current: FlowText; readonly next: FlowText | undefined; readonly placed: boolean } {
+  firstContent: FirstContent,
+): {
+  readonly current: FlowText;
+  readonly next: FlowText | undefined;
+  readonly hasContentOnThisPage: boolean;
+} {
   const { box, style, text } = node;
   const height = pageHeight - box.top;
   const linesTop = contentArea(box).top;
   const linesRoom = height - linesTop;
   const { lines } = text;
-  const kept = mustPlaceFirst
-    ? Math.max(linesWithin(node, linesRoom), 1)
-    : linesToKeep(node, linesRoom);
+  const kept =
+    firstContent === 'mustStay'
+      ? Math.max(linesWithin(node, linesRoom), 1)
+      : linesToKeep(node, linesRoom);
   const isSized = hasOwnHeight(node);
   const isWhole = kept >= lines.length;
-  const end = linesTop + heightOf(text) + box.paddingBottom + box.borderBottomWidth;
+  const end = linesTop + textHeight(text) + box.paddingBottom + box.borderBottomWidth;
   const continuesBox = isWhole && (box.borderBottomWidth > 0 || overruns(box.height, end));
   const firstLeft = lines[kept];
   const below = belowCut(
@@ -64,7 +70,7 @@ export function splitText(
         lines: lines.slice(0, kept),
         minHeight: isWhole ? Math.min(text.minHeight, Math.max(0, linesRoom)) : 0,
       },
-      split: isWhole ? node.split : 'ended',
+      part: isWhole ? node.part : 'ended',
     },
     next:
       isWhole && !isSized && !continuesBox
@@ -82,8 +88,8 @@ export function splitText(
               top: lines[kept]?.box.y ?? 0,
               minHeight: 0,
             },
-            split: firstLeft === undefined ? 'ended' : 'rest',
+            part: firstLeft === undefined ? 'ended' : 'rest',
           },
-    placed: kept > 0 || lines.length === 0,
+    hasContentOnThisPage: kept > 0 || lines.length === 0,
   };
 }
