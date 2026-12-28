@@ -146,7 +146,7 @@ function box(
 }
 
 describe('a page break', () => {
-  it.effect.each(documents)(
+  it.effect.each(documents(100))(
     'neither loses, covers nor moves text sideways in random document %i',
     (seed) =>
       Effect.gen(function* () {

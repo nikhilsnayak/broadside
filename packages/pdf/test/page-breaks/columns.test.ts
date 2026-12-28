@@ -6,7 +6,7 @@ import { drawnIn, words } from '../utils/drawn.ts';
 import { documents, pick, randomFrom, several } from '../utils/random.ts';
 
 describe('a page break', () => {
-  it.effect.each(documents)(
+  it.effect.each(documents(200))(
     'fills every column and stretched box beside a cut in random document %i',
     (seed) =>
       Effect.gen(function* () {
@@ -74,7 +74,7 @@ describe('a page break', () => {
       }),
   );
 
-  it.effect.each(documents)(
+  it.effect.each(documents(200))(
     'draws every box and word around boxes too tall for a page in random document %i',
     (seed) =>
       Effect.gen(function* () {

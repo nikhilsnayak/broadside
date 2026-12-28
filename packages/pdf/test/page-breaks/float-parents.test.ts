@@ -5,7 +5,7 @@ import { drawnIn, words } from '../utils/drawn.ts';
 import { documents, overlaps, pick, randomFrom, several } from '../utils/random.ts';
 
 describe('a page break', () => {
-  it.effect.each(documents)(
+  it.effect.each(documents(200))(
     'draws each line once beside floats in any kind of parent in random document %i',
     (seed) =>
       Effect.gen(function* () {

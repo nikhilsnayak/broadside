@@ -26,22 +26,38 @@ export function drawnIn(
     ),
   ).pipe(
     Effect.map((pdf) => ({
-      boxes: filledBoxes(pdf),
-      boxesByPage: pdf
-        .split('endstream')
-        .map(filledBoxes)
-        .filter((boxes) => boxes.length > 0),
-      text: textStarts(pdf),
-      textByPage: pdf
-        .split('endstream')
-        .map(textStarts)
-        .filter((starts) => starts.length > 0),
-      colors: new Set(pdf.match(/^\S+ \S+ \S+ scn$/gmu)),
-      pages: pageCount(pdf),
-      letters: (glyphCodes(pdf).match(/../gu) ?? []).filter((code) => code !== '20').length,
-      layers: pdf
-        .split('endstream')
-        .map((page) => ({ areas: filledAreas(page), starts: textStarts(page) })),
+      get boxes() {
+        return filledBoxes(pdf);
+      },
+      get boxesByPage() {
+        return pdf
+          .split('endstream')
+          .map(filledBoxes)
+          .filter((boxes) => boxes.length > 0);
+      },
+      get text() {
+        return textStarts(pdf);
+      },
+      get textByPage() {
+        return pdf
+          .split('endstream')
+          .map(textStarts)
+          .filter((starts) => starts.length > 0);
+      },
+      get colors() {
+        return new Set(pdf.match(/^\S+ \S+ \S+ scn$/gmu));
+      },
+      get pages() {
+        return pageCount(pdf);
+      },
+      get letters() {
+        return (glyphCodes(pdf).match(/../gu) ?? []).filter((code) => code !== '20').length;
+      },
+      get layers() {
+        return pdf
+          .split('endstream')
+          .map((page) => ({ areas: filledAreas(page), starts: textStarts(page) }));
+      },
     })),
   );
 }
