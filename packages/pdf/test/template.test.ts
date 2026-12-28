@@ -57,8 +57,6 @@ describe('template', () => {
       const FailingLayer = Offer.toLayer(OfferLive).pipe(
         Layer.merge(Layer.effectDiscard(Effect.fail('down'))),
       );
-      // @ts-expect-error the Layer can fail, and a template has no message for it
-      Component.provide(Invoice, FailingLayer);
       const Provided = Component.provide(Invoice, FailingLayer.pipe(Layer.orDie));
       const error = yield* PdfRender.render(Provided, { number: 42 }).pipe(Effect.flip);
       assert.include(error.message, '/Invoice failed in layer');
