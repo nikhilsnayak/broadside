@@ -161,8 +161,8 @@ The references are react-pdf's `layout`, `stylesheet`, `textkit`, `font` and `hy
   react-pdf leaves gaps there, and repeats a `minHeight` on each page.
 - Everything inside a row, a page that is one included, or inside a view as wide as its content, keeps the width and horizontal
   place it had before the page was cut, so the rest continues where it was. react-pdf works both out
-  again from what is left, so columns widen, move or are dropped. `page-breaks.test.ts` checks the rule:
-  random documents have the same words at the same horizontal places on short pages as on one tall page.
+  again from what is left, so columns widen, move or are dropped. `page-breaks/nested-boxes.test.ts`
+  checks the rule: random documents have the same words at the same horizontal places on short pages as on one tall page.
 - The columns of a row, or of a line of a row that wraps, are split side by side. When one of them
   fits nothing before the page end, they all move to the next page, unless they are already the first
   content of the page. A column with `break` goes to the next page with the columns after it, and those
