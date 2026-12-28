@@ -4,6 +4,10 @@ import * as Effect from 'effect/Effect';
 import { filledAreas, filledBoxes, glyphCodes, pageCount, textStarts } from './read.ts';
 import { render } from './render.ts';
 
+export const red = { backgroundColor: 'red' };
+export const blue = { backgroundColor: 'blue' };
+export const rowStyle = { flexDirection: 'row' } as const;
+
 export function words(count: number) {
   return Array.from({ length: count }, () => 'word').join(' ');
 }
