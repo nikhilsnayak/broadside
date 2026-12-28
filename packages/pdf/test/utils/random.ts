@@ -1,6 +1,8 @@
 export type Random = () => number;
 
-export const documents = Array.from({ length: 200 }, (_, index) => index + 1);
+export function documents(count: number) {
+  return Array.from({ length: count }, (_, index) => index + 1);
+}
 
 export function randomFrom(seed: number): Random {
   let state = seed;

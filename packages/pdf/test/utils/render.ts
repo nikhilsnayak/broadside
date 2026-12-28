@@ -16,7 +16,7 @@ export const fixed = {
 } as const;
 
 export function latin1(bytes: Uint8Array) {
-  return Array.from(bytes, (byte) => String.fromCharCode(byte)).join('');
+  return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('latin1');
 }
 
 export function template(view: Template) {
