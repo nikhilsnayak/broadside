@@ -1,6 +1,6 @@
-import { hasAutoHeight, isSet, type ResolvedStyle } from '../style/resolvedStyle.ts';
-import { fixedPercent, numberOrZero, percent } from '../style/units.ts';
-import { contentArea } from './box.ts';
+import { hasAutoHeight, isSet, type ResolvedStyle } from '../../style/resolvedStyle.ts';
+import { fixedPercent, isPercent, numberOrZero } from '../../style/units.ts';
+import { contentArea } from '../box.ts';
 import {
   type Flow,
   type FlowView,
@@ -9,17 +9,9 @@ import {
   isInFlow,
   isAbsoluteOnce,
   isRowStyle,
-} from './flow.ts';
-
-type Length = number | string | undefined;
-
-export function isPercent(length: Length) {
-  return typeof length === 'string' && percent(length) !== undefined;
-}
-
-export function isStretched({ style }: Flow) {
-  return isSet(style.top) && isSet(style.bottom) && hasAutoHeight(style);
-}
+  isStretched,
+  topOf,
+} from '../flow.ts';
 
 function resolvedLimits(node: Flow, whole: number): ResolvedStyle {
   const { style, box } = node;
@@ -33,10 +25,6 @@ function resolvedLimits(node: Flow, whole: number): ResolvedStyle {
       ? { maxHeight: Math.max(box.height, maxHeight) }
       : {}),
   };
-}
-
-export function topOf({ box }: Flow, parent: FlowView) {
-  return box.top - box.marginTop - parent.box.borderTopWidth;
 }
 
 function absoluteStyle(child: Flow, parent: FlowView): ResolvedStyle {

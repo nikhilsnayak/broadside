@@ -1,4 +1,4 @@
-import { type Flow, isFixed } from './flow.ts';
+import { type Flow, isFixed } from '../flow.ts';
 import type { Split } from './split.ts';
 
 export function placeFirstWhole(nodes: ReadonlyArray<Flow>): Split {

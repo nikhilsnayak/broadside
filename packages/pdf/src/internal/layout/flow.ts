@@ -1,5 +1,5 @@
 import type { LoadedImage } from '../image/loadedImage.ts';
-import type { ResolvedStyle } from '../style/resolvedStyle.ts';
+import { hasAutoHeight, isSet, type ResolvedStyle } from '../style/resolvedStyle.ts';
 import type { Dynamic, LineBreaks, NodeMeta, Placement } from '../tree/nodes.ts';
 import type { Box, Clearance, Corners, Pin } from './box.ts';
 import type { Part, TextPart, Typeset } from './textParagraph.ts';
@@ -68,4 +68,12 @@ export function isAbsoluteOnce(node: Flow) {
 
 export function isWrapping({ flexWrap }: ResolvedStyle) {
   return flexWrap !== undefined && flexWrap !== 'nowrap';
+}
+
+export function isStretched({ style }: Flow) {
+  return isSet(style.top) && isSet(style.bottom) && hasAutoHeight(style);
+}
+
+export function topOf({ box }: Flow, parent: FlowView) {
+  return box.top - box.marginTop - parent.box.borderTopWidth;
 }

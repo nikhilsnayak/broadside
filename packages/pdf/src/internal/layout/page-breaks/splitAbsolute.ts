@@ -1,7 +1,6 @@
-import { isSet } from '../style/resolvedStyle.ts';
-import { isStretched } from './anchor.ts';
+import { isSet } from '../../style/resolvedStyle.ts';
+import { canWrap, type Flow, isStretched } from '../flow.ts';
 import { contentTop } from './contentPosition.ts';
-import { canWrap, type Flow } from './flow.ts';
 import { overruns } from './pageCut.ts';
 import type { Split, Room } from './split.ts';
 import { splitNode } from './splitView.ts';

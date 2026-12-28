@@ -2,16 +2,24 @@
 // - react-pdf: packages/layout/src/steps/resolveFloats.ts,
 //   packages/layout/src/steps/resolveTextLayout.ts, packages/layout/src/text/layoutText.ts
 
-import { hasAutoHeight, isSet, type ResolvedStyle } from '../style/resolvedStyle.ts';
-import { type Exclusion, translate } from '../text/exclusion.ts';
-import { isPercent, isStretched, topOf } from './anchor.ts';
-import { type Box, type Clearance, contentArea, extraMargin } from './box.ts';
+import { hasAutoHeight, isSet, type ResolvedStyle } from '../../style/resolvedStyle.ts';
+import { isPercent } from '../../style/units.ts';
+import { type Exclusion, translate } from '../../text/exclusion.ts';
+import { type Box, type Clearance, contentArea, extraMargin } from '../box.ts';
+import {
+  type Flow,
+  type FlowText,
+  type FlowView,
+  isInFlow,
+  isRowStyle,
+  isStretched,
+  topOf,
+} from '../flow.ts';
+import type { Clearing } from '../restyle.ts';
+import { rounding } from '../rounding.ts';
+import { linesOf } from '../rowLines.ts';
+import { heightLimit, textHeight, paragraphLeft, typesetBeside } from '../textParagraph.ts';
 import { floatShape } from './floatShape.ts';
-import { type Flow, type FlowText, type FlowView, isInFlow, isRowStyle } from './flow.ts';
-import { linesOf } from './keepPlaces.ts';
-import type { Clearing } from './restyle.ts';
-import { rounding } from './rounding.ts';
-import { heightLimit, textHeight, paragraphLeft, typesetBeside } from './textParagraph.ts';
 
 type Side = 'left' | 'right';
 

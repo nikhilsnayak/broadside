@@ -1,8 +1,8 @@
+import { hasClearance } from '../floats/resolveFloats.ts';
+import { canWrap, type Flow, isFixed, isFloating, isInFlow } from '../flow.ts';
+import { linesOf } from '../rowLines.ts';
 import { mustBreakBefore, withoutBreak } from './breakBefore.ts';
 import { drawnTop, contentTop, fitsNothing, startsUnder, endsOnPage } from './contentPosition.ts';
-import { hasClearance } from './floats.ts';
-import { canWrap, type Flow, isFixed, isFloating, isInFlow } from './flow.ts';
-import { linesOf } from './keepPlaces.ts';
 import {
   type Split,
   type Parts,

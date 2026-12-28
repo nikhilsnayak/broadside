@@ -52,6 +52,10 @@ export function percent(value: unknown): number | undefined {
   return match === null ? undefined : Number.parseFloat(match[1] ?? '');
 }
 
+export function isPercent(value: number | string | undefined) {
+  return percent(value) !== undefined;
+}
+
 export function fixedPercent(value: number | string | undefined, whole: number) {
   const percentage = percent(value);
   return percentage === undefined ? value : (percentage / 100) * whole;

@@ -1,7 +1,7 @@
 import * as Effect from 'effect/Effect';
 
-import { isSet, type ResolvedStyle } from '../style/resolvedStyle.ts';
-import { hasDynamic } from './dynamicContent.ts';
+import { isSet, type ResolvedStyle } from '../../style/resolvedStyle.ts';
+import { hasDynamic } from '../dynamicContent.ts';
 import {
   canWrap,
   type Flow,
@@ -10,12 +10,12 @@ import {
   isInFlow,
   isRowStyle,
   presenceAhead,
-} from './flow.ts';
-import { layOutPage } from './layOutPage.ts';
+} from '../flow.ts';
+import { layOutPage } from '../layOutPage.ts';
+import type { Sheet } from '../preparePage.ts';
+import { restyleView } from '../restyle.ts';
+import { textHeight } from '../textParagraph.ts';
 import { heightsRepeatedAfter } from './pageCut.ts';
-import type { Sheet } from './preparePage.ts';
-import { restyleView } from './restyle.ts';
-import { textHeight } from './textParagraph.ts';
 
 const slack = 1;
 const edgeTolerance = 0.01;

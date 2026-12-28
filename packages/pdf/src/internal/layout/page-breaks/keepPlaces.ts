@@ -1,7 +1,7 @@
-import { isSet, type ResolvedStyle } from '../style/resolvedStyle.ts';
-import { fixedPercent, numberOrZero } from '../style/units.ts';
-import { type Box, contentArea, extraMargin } from './box.ts';
-import { hasDynamic } from './dynamicContent.ts';
+import { isSet, type ResolvedStyle } from '../../style/resolvedStyle.ts';
+import { fixedPercent, numberOrZero } from '../../style/units.ts';
+import { type Box, contentArea, extraMargin } from '../box.ts';
+import { hasDynamic } from '../dynamicContent.ts';
 import {
   type Flow,
   type FlowView,
@@ -10,9 +10,10 @@ import {
   isInFlow,
   isRowStyle,
   isWrapping,
-} from './flow.ts';
+} from '../flow.ts';
+import { rounding } from '../rounding.ts';
+import { leftInLine, linesOf } from '../rowLines.ts';
 import { hasOwnHeight, withRatioFixed } from './pageCut.ts';
-import { rounding } from './rounding.ts';
 
 const lineSlack = 0.001;
 
@@ -63,36 +64,6 @@ function withOffsetResolved(node: Flow, width: number): Flow {
     : -numberOrZero(fixedPercent(right, width));
   const kept = position === 'static' ? undefined : offset;
   return { ...node, style: { ...node.style, left: kept, right: undefined } };
-}
-
-function leftInLine({ style, box }: Flow, isReversed: boolean) {
-  const offset = numberOrZero(style.left);
-  return isReversed ? box.left + offset : box.left - offset;
-}
-
-export function linesOf(nodes: ReadonlyArray<Flow>, style: ResolvedStyle) {
-  if (!isWrapping(style)) {
-    return [nodes];
-  }
-  const isReversed = style.flexDirection === 'row-reverse';
-  const lines: Array<Array<Flow>> = [[]];
-  let previous: Flow | undefined;
-  for (const node of nodes) {
-    if (isInFlow(node)) {
-      const [before, after] = isReversed ? [node, previous] : [previous, node];
-      const startsLine =
-        before !== undefined &&
-        after !== undefined &&
-        leftInLine(after, isReversed) - after.box.marginLeft <
-          leftInLine(before, isReversed) + before.box.width + before.box.marginRight - rounding;
-      if (startsLine) {
-        lines.push([]);
-      }
-      previous = node;
-    }
-    lines.at(-1)?.push(node);
-  }
-  return lines;
 }
 
 function withSideKept({ style, box }: Flow, parent: Box): ResolvedStyle {

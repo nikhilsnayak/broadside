@@ -1,17 +1,9 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
 // - react-pdf: packages/layout/src/node/splitNode.ts
 
-import type { ResolvedStyle } from '../style/resolvedStyle.ts';
-import { numberOrZero } from '../style/units.ts';
-import {
-  anchorChildren,
-  keepAnchored,
-  raiseAnchored,
-  withBasisKept,
-  withRowGapResolved,
-} from './anchor.ts';
-import { contentArea } from './box.ts';
-import { spaceAboveLines, contentTop, fitsNothing } from './contentPosition.ts';
+import type { ResolvedStyle } from '../../style/resolvedStyle.ts';
+import { numberOrZero } from '../../style/units.ts';
+import { contentArea } from '../box.ts';
 import {
   canWrap,
   type Flow,
@@ -21,7 +13,15 @@ import {
   isAbsoluteOnce,
   isRowStyle,
   isWrapping,
-} from './flow.ts';
+} from '../flow.ts';
+import {
+  anchorChildren,
+  keepAnchored,
+  raiseAnchored,
+  withBasisKept,
+  withRowGapResolved,
+} from './anchor.ts';
+import { spaceAboveLines, contentTop, fitsNothing } from './contentPosition.ts';
 import { withPlacesKept, withTopsKept } from './keepPlaces.ts';
 import { aboveCut, belowCut, hasOwnHeight, overruns } from './pageCut.ts';
 import { type Split, type SplitNode, type Room, hasNextPage } from './split.ts';

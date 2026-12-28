@@ -1,4 +1,4 @@
-import { type Flow, isFixed, isRowStyle } from './flow.ts';
+import { type Flow, isFixed, isRowStyle } from '../flow.ts';
 import { hasOwnHeight } from './pageCut.ts';
 import type { Split, Room } from './split.ts';
 import { splitColumn } from './splitColumn.ts';

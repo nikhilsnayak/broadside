@@ -1,5 +1,5 @@
+import { type Flow, isFixed, isAbsoluteOnce } from '../flow.ts';
 import type { Parent } from './anchor.ts';
-import { type Flow, isFixed, isAbsoluteOnce } from './flow.ts';
 
 export interface Parts {
   readonly current: ReadonlyArray<Flow>;

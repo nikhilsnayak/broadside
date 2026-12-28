@@ -2,8 +2,8 @@
 // - react-pdf: packages/layout/src/node/splitNode.ts,
 //   packages/layout/src/steps/resolvePagination.ts, packages/layout/src/text/splitText.ts
 
-import { hasAutoHeight, type ResolvedStyle } from '../style/resolvedStyle.ts';
-import { numberOrZero } from '../style/units.ts';
+import { hasAutoHeight, type ResolvedStyle } from '../../style/resolvedStyle.ts';
+import { numberOrZero } from '../../style/units.ts';
 import {
   type Flow,
   type FlowText,
@@ -12,7 +12,7 @@ import {
   isInFlow,
   isRowStyle,
   isWrapping,
-} from './flow.ts';
+} from '../flow.ts';
 
 const safetyThreshold = 0.001;
 

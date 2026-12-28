@@ -2,12 +2,12 @@
 // - react-pdf: packages/layout/src/text/getLineTop.ts,
 //   packages/layout/src/text/lineIndexAtHeight.ts, packages/layout/src/text/splitText.ts
 
-import { hasAutoHeight } from '../style/resolvedStyle.ts';
-import { contentArea } from './box.ts';
-import type { FlowText } from './flow.ts';
+import { hasAutoHeight } from '../../style/resolvedStyle.ts';
+import { contentArea } from '../box.ts';
+import type { FlowText } from '../flow.ts';
+import { textHeight } from '../textParagraph.ts';
 import { aboveCut, belowCut, hasOwnHeight, overruns } from './pageCut.ts';
 import type { Room, SplitNode } from './split.ts';
-import { textHeight } from './textParagraph.ts';
 
 function linesWithin({ text: { lines, top } }: FlowText, height: number) {
   const cut = lines.findIndex(({ box }) => overruns(box.y - top + box.height, height));

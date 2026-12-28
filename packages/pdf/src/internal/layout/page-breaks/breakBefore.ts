@@ -2,7 +2,7 @@
 // - react-pdf: packages/layout/src/node/shouldBreak.ts,
 //   packages/layout/src/steps/resolvePagination.ts
 
-import { canWrap, type Flow, isFixed, isInFlow, presenceAhead } from './flow.ts';
+import { canWrap, type Flow, isFixed, isInFlow, presenceAhead } from '../flow.ts';
 import type { Room } from './split.ts';
 
 export function mustBreakBefore(node: Flow) {

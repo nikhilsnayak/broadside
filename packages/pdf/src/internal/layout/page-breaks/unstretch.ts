@@ -1,14 +1,14 @@
 import * as Effect from 'effect/Effect';
 
-import { hasAutoHeight } from '../style/resolvedStyle.ts';
-import { numberOrZero } from '../style/units.ts';
+import { hasAutoHeight } from '../../style/resolvedStyle.ts';
+import { numberOrZero } from '../../style/units.ts';
+import { contentArea } from '../box.ts';
+import { canWrap, type Flow, type FlowView, isFixed, isInFlow, isRowStyle } from '../flow.ts';
+import { layOutAlone } from '../layOutPage.ts';
+import type { Sheet } from '../preparePage.ts';
+import { textHeight } from '../textParagraph.ts';
 import { withBasisKept } from './anchor.ts';
-import { contentArea } from './box.ts';
-import { canWrap, type Flow, type FlowView, isFixed, isInFlow, isRowStyle } from './flow.ts';
-import { layOutAlone } from './layOutPage.ts';
 import { heightsRepeatedAfter, overruns } from './pageCut.ts';
-import type { Sheet } from './preparePage.ts';
-import { textHeight } from './textParagraph.ts';
 
 interface PageEnd {
   readonly height: number;

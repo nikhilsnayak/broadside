@@ -1,5 +1,5 @@
-import { contentArea } from './box.ts';
-import { canWrap, type Flow, isFixed, isInFlow } from './flow.ts';
+import { contentArea } from '../box.ts';
+import { canWrap, type Flow, isFixed, isInFlow } from '../flow.ts';
 import { overruns } from './pageCut.ts';
 import type { Room } from './split.ts';
 

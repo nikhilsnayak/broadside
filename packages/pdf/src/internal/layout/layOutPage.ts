@@ -17,7 +17,13 @@ import { buildView } from './buildPage.ts';
 import type { Built, BuiltText, BuiltView } from './built.ts';
 import { boxOf } from './computedBox.ts';
 import { openNodes } from './engine.ts';
-import { hasClearance, hasFloats, hasSettled, pinFloats, resolveFloats } from './floats.ts';
+import {
+  hasClearance,
+  hasFloats,
+  hasSettled,
+  pinFloats,
+  resolveFloats,
+} from './floats/resolveFloats.ts';
 import type { Flow, FlowText, FlowView } from './flow.ts';
 import type { Sheet } from './preparePage.ts';
 import { type Clearing, restyleView } from './restyle.ts';

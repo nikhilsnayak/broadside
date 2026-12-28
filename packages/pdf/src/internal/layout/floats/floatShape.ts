@@ -1,9 +1,9 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
 // - react-pdf: packages/layout/src/steps/resolveFloats.ts
 
-import type { Scalar, ShapeOutside } from '../style/resolvedStyle.ts';
-import type { Exclusion } from '../text/exclusion.ts';
-import type { Box } from './box.ts';
+import type { Scalar, ShapeOutside } from '../../style/resolvedStyle.ts';
+import type { Exclusion } from '../../text/exclusion.ts';
+import type { Box } from '../box.ts';
 
 function lengthOf(value: Scalar, reference: number) {
   return typeof value === 'number' ? value : (Number.parseFloat(value) / 100) * reference;

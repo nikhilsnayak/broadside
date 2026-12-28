@@ -4,12 +4,15 @@
 
 import * as Effect from 'effect/Effect';
 
+import { type Resolver, resolveDynamicPage } from '../dynamicContent.ts';
+import { finishPage } from '../finishPage.ts';
+import type { Flow, FlowView } from '../flow.ts';
+import { layOutPage } from '../layOutPage.ts';
+import type { PreparedPage, Sheet } from '../preparePage.ts';
+import { restyleView } from '../restyle.ts';
+import { rounding } from '../rounding.ts';
 import { withBasisKept } from './anchor.ts';
-import { type Resolver, resolveDynamicPage } from './dynamicContent.ts';
-import { finishPage } from './finishPage.ts';
-import type { Flow, FlowView } from './flow.ts';
 import { withPlacesKept } from './keepPlaces.ts';
-import { layOutPage } from './layOutPage.ts';
 import {
   canLayOutInParts,
   keepsDynamicHeights,
@@ -18,10 +21,7 @@ import {
   type Remaining,
   withRest,
 } from './leadingContent.ts';
-import type { PreparedPage, Sheet } from './preparePage.ts';
 import { placeFirstWhole, remainingWork } from './progress.ts';
-import { restyleView } from './restyle.ts';
-import { rounding } from './rounding.ts';
 import { hasNextPage } from './split.ts';
 import { splitChildren } from './splitChildren.ts';
 import { unstretchAtPageEnd } from './unstretch.ts';

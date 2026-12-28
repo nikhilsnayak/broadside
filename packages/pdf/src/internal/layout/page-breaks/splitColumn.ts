@@ -1,9 +1,9 @@
 // Ported from, with licenses in THIRD_PARTY_NOTICES.md:
 // - react-pdf: packages/layout/src/steps/resolvePagination.ts
 
+import { canWrap, type Flow, isFixed, isFloating, isInFlow } from '../flow.ts';
 import { belongsOnNextPage, withoutBreak, movedToNextPage } from './breakBefore.ts';
 import { drawnTop, startsUnder, endsOnPage } from './contentPosition.ts';
-import { canWrap, type Flow, isFixed, isFloating, isInFlow } from './flow.ts';
 import { hasOwnHeight, heightsRepeatedAfter, overruns } from './pageCut.ts';
 import { type Split, type Parts, type Room, joinParts, isSplitAlone } from './split.ts';
 import { splitAbsolute } from './splitAbsolute.ts';

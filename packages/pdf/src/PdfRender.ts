@@ -39,7 +39,7 @@ import { hyphenator } from './internal/hyphenation/hyphenate.ts';
 import { makeImageLoader, type ImageLoader } from './internal/image/imageLoader.ts';
 import type { DynamicCall, Resolver } from './internal/layout/dynamicContent.ts';
 import { loadEngine } from './internal/layout/engine.ts';
-import { paginateDocument } from './internal/layout/paginate.ts';
+import { paginateDocument } from './internal/layout/page-breaks/paginate.ts';
 import { preparePage } from './internal/layout/preparePage.ts';
 import { nodesOf, phrasesOf, childNodes, readTree } from './internal/tree/readTree.ts';
 import * as Pdf from './Pdf.ts';
